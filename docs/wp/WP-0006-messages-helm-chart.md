@@ -19,6 +19,11 @@ OCP 4.22 SNO and on kind. Users can log in, receive mail on port 25 and send mai
   - Inbound mail: pymta with a LoadBalancer Service (port 25 → 2525) and a cert-manager certificate.
   - Bootstrap jobs (migrate, search index, buckets/CORS).
   - Exposure and platform objects: Route or Ingress, NetworkPolicies, ServiceMonitors.
+  - Placement per component (`nodeSelector`, `tolerations`, `affinity`,
+    `topologySpreadConstraints`, `priorityClassName`), as in the common values contract of
+    [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md).
+  - The OpenSearch index prefix from [WP-0009](WP-0009-messages-configurable-search-index.md), so
+    that several tenants can share one OpenSearch cluster.
   - An optional `mpa` subchart: stock rspamd, Valkey and unbound, without antivirus.
   - Relay mode for outbound mail.
   - Settings for Keycloak `identity_sync`, using the standard RHBK image. `FEATURE_MAILDOMAIN_MANAGE_TOTP` stays off ([ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md)).
