@@ -1,7 +1,7 @@
 # WP-0002: Bootstrap `lsn-operator`
 
 - Status: done
-- Owner: –
+- Owner: Christophe Larue
 - Created: 2026-12-07 · Updated: 2026-12-07
 - Related: [ADR-0007](../adr/ADR-0007-lsn-operator.md),
   [lsn-operator WP-0001](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0001-bootstrap-operator-project.md)

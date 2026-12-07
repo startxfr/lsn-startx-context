@@ -1,7 +1,7 @@
 # WP-0006: Messages Helm chart
 
 - Status: draft
-- Owner: –
+- Owner: Christophe Larue
 - Created: 2026-12-07 · Updated: 2026-12-07
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
   [messages.md](../analysis/openshift-readiness/messages.md), fork `lsn-messages`, upstream issue

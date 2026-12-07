@@ -1,7 +1,7 @@
 # WP-0009: Messages, configurable OpenSearch index name
 
 - Status: draft
-- Owner: –
+- Owner: Christophe Larue
 - Created: 2026-12-07 · Updated: 2026-12-07
 - Related: [WP-0006](WP-0006-messages-helm-chart.md), [messages.md](../analysis/openshift-readiness/messages.md),
   lsn-operator ADR-0005 (OpenSearch shared per platform), fork `lsn-messages`
