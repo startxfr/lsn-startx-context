@@ -30,4 +30,6 @@ is designed in that repository.
 
 ## Done criteria
 
-- lsn-operator WP-0001 is `done` and its decisions are referenced from ADR-0007.
+- The lsn-operator structure is designed (its ADR-0003 to ADR-0010) and referenced from
+  ADR-0007. The scaffold, API types, CI and kind end-to-end test are tracked in
+  [lsn-operator WP-0001](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0001-bootstrap-operator-project.md).

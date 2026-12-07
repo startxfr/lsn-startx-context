@@ -46,6 +46,14 @@ Chosen option 1.
     `topologySpreadConstraints` and `priorityClassName`. The operator places dev and prod
     environments on one cluster this way (lsn-operator ADR-0010). Docs and Drive already
     expose most of these; the other charts must add the missing ones.
+  - **Keys the operator owns**: connection Secrets, hostnames, `openshift` and placement.
+    Charts take connection details from plain values or existing Secrets
+    (`existingSecret`-style keys), with no hard-coded default that would conflict with what
+    the operator sets. If a user's `spec.values` sets one of these keys, the operator reports
+    `Supported=False` with reason `ValuesConflict` (lsn-operator ADR-0006).
+  - **Job ordering**: the operator orders chart Jobs (`pre` or `post` phase) from its suite
+    release (lsn-operator ADR-0006). Charts need no ordering annotations; existing Helm hooks
+    and Argo CD hooks or sync-waves are kept as upstream ships them.
 - **Defaults**: with `openshift: false`, a chart renders exactly what upstream renders today,
   except for the media proxy.
 - **Upstream**: each change becomes an upstream PR once its WP records the decision (rule R6).

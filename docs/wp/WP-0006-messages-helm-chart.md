@@ -44,6 +44,8 @@ OCP 4.22 SNO and on kind. Users can log in, receive mail on port 25 and send mai
   - Certificate, plus a rollout when the certificate is renewed.
 - [ ] Jobs: `migrate`, `search_index_create`, bucket and CORS creation, and an optional superuser.
 - [ ] `mpa` subchart: rspamd, Valkey and unbound, wired through `SPAM_CONFIG`.
+- [ ] Expose the OpenSearch index setting of [WP-0009](WP-0009-messages-configurable-search-index.md)
+      as a value, defaulting to today's index name.
 - [ ] `openshift` flag, Routes and `oidc.preset`, following the common contract.
 - [ ] Workaround for the hard-coded `SECURE_SSL_REDIRECT`: in-cluster callers go through the frontend Service.
 - [ ] CI: lint and template both profiles.

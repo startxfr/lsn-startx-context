@@ -21,6 +21,10 @@ Messages hard-codes its index name, in `src/backend/core/services/search/mapping
 The name is used in about 20 places in the backend. Without this change, two tenants on the
 same OpenSearch would write to the same index.
 
+Planning: this WP is on the wave 1 critical path only if wave 1 shares OpenSearch between
+tenants. Until it is merged, the operator falls back to `opensearch.dedicated: true` (one
+OpenSearch cluster per Suite), so wave 1 is not blocked.
+
 ## Scope
 
 - In: a setting `OPENSEARCH_INDEX_PREFIX` (or `OPENSEARCH_MESSAGE_INDEX`) that defaults to
