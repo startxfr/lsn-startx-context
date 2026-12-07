@@ -1,0 +1,7 @@
+# STARTX repositories of the workspace that are NOT forks: they have no upstream.
+# They follow the same main/devel model as the forks (ADR-0016), without the
+# upstream steps. One line per repository, tab-separated. '#' lines are ignored.
+#
+# name	repository (owner/repo)	main branch	direct commits on devel (yes|no)
+lsn-startx-context	startxfr/lsn-startx-context	main	yes
+lsn-operator	startxfr/lsn-operator	main	no

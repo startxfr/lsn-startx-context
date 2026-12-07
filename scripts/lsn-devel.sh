@@ -8,6 +8,8 @@
 #
 # devel is created from origin/devel when the fork already has it, otherwise from
 # the local main. An existing local devel is left as it is.
+# STARTX repositories without upstream (repos.tsv, ADR-0016) get a devel branch the
+# same way; --default is ignored for them, because main stays their default branch.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
 
@@ -16,7 +18,7 @@ for a in "$@"; do
   case "$a" in
     --push) push=1 ;;
     --default) default=1; push=1 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     -*) lsn_die "unknown option: $a" ;;
     *) args+=("$a") ;;
   esac
@@ -53,7 +55,9 @@ for name in "${targets[@]}"; do
       lsn_warn "  push of $dev failed"; failed=1; continue
     fi
   fi
-  if ((default)); then
+  if ((default)) && lsn_is_own "$name"; then
+    lsn_info "  $name is a STARTX repository: main stays its default branch (ADR-0016)"
+  elif ((default)); then
     gh repo edit "$fork" --default-branch "$dev" >/dev/null \
       && lsn_ok "  $dev is now the default branch of $fork" \
       || { lsn_warn "  could not set the default branch of $fork"; failed=1; }

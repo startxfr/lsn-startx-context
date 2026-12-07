@@ -1,6 +1,6 @@
 ---
 name: lsn-status
-description: Show the state of the STARTX lsn-* forks of La Suite numérique (clone present, branch, uncommitted files, main versus upstream, devel versus main and the fork, feature branches and push state). Use when the user asks where the forks stand, what needs syncing, or before starting work on a fork.
+description: Show the state of the STARTX lsn-* forks of La Suite numérique and of the STARTX repositories (lsn-startx-context, lsn-operator): clone present, branch, uncommitted files, main versus upstream (or origin), devel versus main and the fork, feature branches and push state. Use when the user asks where the repositories stand, what needs syncing, or before starting work.
 ---
 
 # lsn-status
@@ -42,3 +42,15 @@ The script also (re)configures the remotes: `origin` = `startxfr/lsn-<name>`,
 
 Summarise the result for the user as a short table (fork, main, devel, feature
 branches needing attention) rather than pasting the raw output.
+
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+
+The same script works on the repositories listed in `lsn-startx-context/repos.tsv`. They have no
+upstream, so the upstream steps are skipped (ADR-0016):
+
+- `main` only moves through `lsn-promote`, and stays their GitHub default branch.
+- Commits use Conventional Commits (`docs(adr): ...`), signed with `-S`, without sign-off.
+- `lsn-startx-context` allows small commits directly on `devel`; `lsn-push.sh startx-context`
+  then pushes `devel`. `lsn-operator` requires feature branches.
+
+Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).

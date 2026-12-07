@@ -1,6 +1,6 @@
 ---
 name: lsn-push
-description: Commit (upstream gitmoji convention, signed-off) and push the current feature branch of a STARTX lsn-* fork to startxfr, then hand the user the compare URL against devel. Use when work on a fork feature branch is ready to be saved or shared.
+description: Commit and push the current feature branch to startxfr. In a STARTX lsn-* fork, the commit follows the upstream gitmoji convention and is signed off. In lsn-startx-context / lsn-operator it uses Conventional Commits; in lsn-startx-context it can also commit and push devel directly. Then hand the user the compare URL. Use when work on a feature branch (or a small fix on lsn-startx-context devel) is ready to be saved or shared.
 ---
 
 # lsn-push
@@ -47,3 +47,15 @@ The script prints the compare URL `devel...<branch>` inside the fork, for an
 optional review pull request opened by hand. When the change is finished, merge
 it into `devel` with the **lsn-merge** skill. Pull requests towards upstream
 start from `main`, see the **lsn-promote** skill.
+
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+
+The same script works on the repositories listed in `lsn-startx-context/repos.tsv`. They have no
+upstream, so the upstream steps are skipped (ADR-0016):
+
+- `main` only moves through `lsn-promote`, and stays their GitHub default branch.
+- Commits use Conventional Commits (`docs(adr): ...`), signed with `-S`, without sign-off.
+- `lsn-startx-context` allows small commits directly on `devel`; `lsn-push.sh startx-context`
+  then pushes `devel`. `lsn-operator` requires feature branches.
+
+Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).

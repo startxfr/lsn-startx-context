@@ -41,6 +41,14 @@ Every fork has two long-lived branches
 Nobody commits directly on `main` or `devel`, and they are only pushed by the
 `lsn-*` scripts. Every new fork gets a `devel` branch (`lsn-fork`).
 
+The STARTX repositories without upstream listed in [`repos.tsv`](../repos.tsv)
+(`lsn-startx-context`, `lsn-operator`) follow the same model without the upstream
+steps ([ADR-0016](adr/ADR-0016-devel-branch-in-startx-repositories.md)):
+
+- `main` only moves through `lsn-promote`, and stays their GitHub default branch.
+- Small changes may be committed directly on `devel` where `repos.tsv` allows it.
+  Today that is only `lsn-startx-context`, and `lsn-push` pushes that `devel`.
+
 ## R4. Work on feature branches
 
 Every change lives on a branch named `<type>/<slug>` (types: `feat`, `fix`,
@@ -48,7 +56,9 @@ Every change lives on a branch named `<type>/<slug>` (types: `feat`, `fix`,
 started from a freshly synced `devel` with the `lsn-branch` skill, pushed to the
 fork with the `lsn-push` skill, and merged into `devel` with the `lsn-merge`
 skill. Feature branches are rebased on `devel` when it moves; `main` and `devel`
-are never rebased.
+are never rebased. The same applies to the STARTX repositories of `repos.tsv`, with
+one exception: small changes committed directly on `devel` where `repos.tsv` allows it
+(R3).
 
 ## R5. Pull requests are opened by hand
 
@@ -88,14 +98,15 @@ Documents, code, comments, commit messages, ADRs and WPs are written in English
   with `--signoff`, signed when a key is configured.
 - In STARTX repositories (`lsn-startx-context`, `lsn-operator`):
   [Conventional Commits](https://www.conventionalcommits.org/)
-  (`feat(scope): ...`, `docs: ...`).
+  (`feat(scope): ...`, `docs: ...`), signed with `-S`, without sign-off.
 
 ## R10. Keep the guardrails on
 
 - Every fork's `upstream` remote has its push URL disabled.
 - The Claude Code guard hook ([`scripts/hooks/guard-upstream.sh`](../scripts/hooks/guard-upstream.sh))
-  blocks pushes to upstream, manual pushes of and commits on a fork's `main` or `devel`,
-  `gh pr create`, and GitHub write actions on upstream organisations.
+  blocks pushes to upstream, manual pushes of and commits on the `main` or `devel` of a
+  fork or of a repository listed in `repos.tsv` (except direct commits on `devel` where
+  `repos.tsv` allows them), `gh pr create`, and GitHub write actions on upstream organisations.
 
 Do not bypass them (`--no-verify`, editing remotes, disabling hooks). If a rule
 blocks legitimate work, change the rule through an ADR.

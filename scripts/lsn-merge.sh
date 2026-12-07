@@ -56,14 +56,19 @@ fi
 cur="$(lsn_current_branch "$dir")"
 git -C "$dir" switch --quiet "$dev"
 sign="$(lsn_sign_args "$dir")"
-if ! git -C "$dir" merge --quiet --no-ff --no-edit --signoff ${sign:+"$sign"} "$feature"; then
+signoff="$(lsn_signoff_args "$name")"
+if ! git -C "$dir" merge --quiet --no-ff --no-edit ${signoff:+"$signoff"} ${sign:+"$sign"} "$feature"; then
   lsn_warn "merge of $feature into $dev stopped on conflicts in $dir."
   lsn_die "resolve them, then 'git merge --continue' (or 'git merge --abort'), and push with scripts/lsn-sync.sh $name"
 fi
 lsn_ok "merged $feature into $dev ($(git -C "$dir" rev-parse --short "$dev"))"
 
 if ((push)); then
-  if lsn_has_ref "$dir" "refs/remotes/origin/$dev"; then
+  if lsn_has_ref "$dir" "refs/remotes/origin/$dev" && lsn_is_own "$name"; then
+    # STARTX repository (ADR-0016): main only moves through lsn-promote.sh.
+    git -C "$dir" push --quiet origin "$dev:$dev"
+    lsn_ok "pushed $dev to $fork"
+  elif lsn_has_ref "$dir" "refs/remotes/origin/$dev"; then
     git -C "$dir" push --quiet origin "$branch:$branch" "$dev:$dev"
     lsn_ok "pushed $branch and $dev to $fork"
   else
@@ -72,4 +77,8 @@ if ((push)); then
 fi
 [[ "$cur" == "(detached)" ]] || git -C "$dir" switch --quiet "$cur"
 lsn_info "delete the feature branch when no longer needed: git -C $dir branch -d $feature (and on the fork)"
-lsn_info "promote devel to main before a pull request to upstream: scripts/lsn-promote.sh $name"
+if lsn_is_own "$name"; then
+  lsn_info "promote devel to main when it is reviewed: scripts/lsn-promote.sh $name"
+else
+  lsn_info "promote devel to main before a pull request to upstream: scripts/lsn-promote.sh $name"
+fi

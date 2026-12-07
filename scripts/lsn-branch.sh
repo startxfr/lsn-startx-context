@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Start a feature branch in a fork, from a devel freshly synced with upstream (ADR-0008).
+# Also works for the STARTX repositories without upstream listed in repos.tsv (ADR-0016).
 #
 # Usage: lsn-branch.sh [--no-sync] <fork> <type>/<slug>
 #   type: feat | fix | docs | chore | refactor | test | ci | perf | build
@@ -13,7 +14,7 @@ args=()
 for a in "$@"; do
   case "$a" in
     --no-sync) sync=0 ;;
-    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
     *) args+=("$a") ;;
   esac
 done
@@ -39,5 +40,9 @@ fi
 
 git -C "$dir" switch --quiet -c "$new_branch" "$dev"
 lsn_ok "$name: on $new_branch, based on $dev ($(git -C "$dir" rev-parse --short HEAD))"
-lsn_info "commit with the upstream convention (gitmoji(scope) title), push with scripts/lsn-push.sh $name,"
+if lsn_is_own "$name"; then
+  lsn_info "commit with Conventional Commits (type(scope): title), push with scripts/lsn-push.sh $name,"
+else
+  lsn_info "commit with the upstream convention (gitmoji(scope) title), push with scripts/lsn-push.sh $name,"
+fi
 lsn_info "then merge into $dev with scripts/lsn-merge.sh $name $new_branch"

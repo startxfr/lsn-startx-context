@@ -10,10 +10,14 @@
 # Commits are made with --signoff (DCO), and signed with -S when a signing key is configured.
 # Prints the compare URL against devel. Merging into devel is done with lsn-merge.sh;
 # pull requests to upstream start from main (lsn-promote.sh) and are opened by hand.
+#
+# STARTX repositories without upstream (repos.tsv, ADR-0016): Conventional Commits
+# titles ("docs(adr): add x"), no sign-off; when repos.tsv allows direct commits on
+# devel, devel itself can be committed on and pushed. main never.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
 
-[[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,13p' "$0"; exit 0; }
+[[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,17p' "$0"; exit 0; }
 name="$(lsn_normalize_name "$1")"; shift
 stage_all=0; title=""; body=""
 while (($#)); do
@@ -34,22 +38,48 @@ lsn_ensure_remotes "$name"
 
 cur="$(lsn_current_branch "$dir")"
 [[ "$cur" != "(detached)" ]] || lsn_die "$name is in detached HEAD"
-lsn_is_reserved_branch "$cur" "$branch" \
-  && lsn_die "refusing to commit or push on $cur: work on a feature branch (scripts/lsn-branch.sh)"
-lsn_valid_branch_name "$cur" || lsn_warn "branch '$cur' does not follow <type>/<slug>"
+own=0; lsn_is_own "$name" && own=1
+on_devel=0
+if [[ "$cur" == "$LSN_DEVEL_BRANCH" && "$(lsn_registry_get "$name" direct_devel)" == yes ]]; then
+  on_devel=1   # direct commits on devel allowed for this STARTX repository (ADR-0016)
+elif lsn_is_reserved_branch "$cur" "$branch"; then
+  lsn_die "refusing to commit or push on $cur: work on a feature branch (scripts/lsn-branch.sh)"
+else
+  lsn_valid_branch_name "$cur" || lsn_warn "branch '$cur' does not follow <type>/<slug>"
+fi
 
 if [[ -n "$title" ]]; then
-  # Upstream gitlint rule: <gitmoji>(<scope>) <lowercase title>, max 80 chars.
-  if ! [[ "$title" =~ ^[^[:alnum:][:space:]]+\([a-zA-Z0-9_.-]+\)\ [a-z] ]]; then
+  if ((own)); then
+    # Rule R9: Conventional Commits in STARTX repositories.
+    lsn_valid_conventional_title "$title" \
+      || lsn_warn "title does not look like Conventional Commits '<type>(scope): title'"
+  elif ! [[ "$title" =~ ^[^[:alnum:][:space:]]+\([a-zA-Z0-9_.-]+\)\ [a-z] ]]; then
+    # Upstream gitlint rule: <gitmoji>(<scope>) <lowercase title>, max 80 chars.
     lsn_warn "title does not look like the upstream convention '<gitmoji>(scope) lowercase title'"
   fi
   ((${#title} <= 80)) || lsn_warn "title is longer than 80 characters (${#title})"
   ((stage_all)) && git -C "$dir" add -A
   git -C "$dir" diff --cached --quiet && lsn_die "nothing staged to commit (use -a or git add)"
   sign="$(lsn_sign_args "$dir")"
+  signoff="$(lsn_signoff_args "$name")"
   msg=(-m "$title"); [[ -n "$body" ]] && msg+=(-m "$body")
-  git -C "$dir" commit --quiet --signoff ${sign:+"$sign"} "${msg[@]}"
+  git -C "$dir" commit --quiet ${signoff:+"$signoff"} ${sign:+"$sign"} "${msg[@]}"
   lsn_ok "committed $(git -C "$dir" rev-parse --short HEAD) on $cur"
+fi
+
+if ((on_devel)); then
+  # devel is shared: never force it.
+  git -C "$dir" fetch --quiet origin
+  if lsn_has_ref "$dir" "refs/remotes/origin/$cur"; then
+    lsn_is_ancestor "$dir" "origin/$cur" "$cur" \
+      || lsn_die "origin/$cur has commits not in local $cur; run scripts/lsn-sync.sh $name first"
+  fi
+  git -C "$dir" push --quiet -u origin "$cur:$cur"
+  lsn_ok "pushed $cur to $fork"
+  echo
+  echo "Promote $cur to $branch when ready: scripts/lsn-promote.sh $name"
+  echo "  https://github.com/$fork/compare/$branch...$cur"
+  exit 0
 fi
 
 # --force-with-lease: needed after a rebase on a new devel, safe against overwriting others' pushes.

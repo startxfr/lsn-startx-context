@@ -1,6 +1,6 @@
 ---
 name: lsn-sync
-description: Pull the latest upstream changes (suitenumerique / suiteterritoriale) into the STARTX lsn-* forks - bring upstream into main, then main into devel, push them to the startxfr fork, and optionally rebase a feature branch on devel. Use when the user wants to update a fork, get upstream updates, or rebase their work.
+description: Update the STARTX lsn-* forks and the STARTX repositories (lsn-startx-context, lsn-operator). In a fork, bring upstream (suitenumerique / suiteterritoriale) into main, then main into devel; in a STARTX repository, fast-forward from origin and merge main into devel. Push the result to startxfr, and optionally rebase a feature branch on devel. Use when the user wants to update a fork or repository, get upstream updates, or rebase their work.
 ---
 
 # lsn-sync
@@ -48,3 +48,15 @@ the **lsn-push** skill (`lsn-push.sh <fork>`), which does it.
 - Local and fork branches diverged: explain the commits involved
   (`git log --oneline --left-right main...origin/main`) and ask before any
   `reset`. Never force-push `main` or `devel`.
+
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+
+The same script works on the repositories listed in `lsn-startx-context/repos.tsv`. They have no
+upstream, so the upstream steps are skipped (ADR-0016):
+
+- `main` only moves through `lsn-promote`, and stays their GitHub default branch.
+- Commits use Conventional Commits (`docs(adr): ...`), signed with `-S`, without sign-off.
+- `lsn-startx-context` allows small commits directly on `devel`; `lsn-push.sh startx-context`
+  then pushes `devel`. `lsn-operator` requires feature branches.
+
+Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).

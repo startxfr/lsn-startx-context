@@ -27,15 +27,21 @@ for name in "${targets[@]}"; do
   upstream="$(lsn_registry_get "$name" upstream)"
   branch="$(lsn_registry_get "$name" branch)"
   dir="$(lsn_fork_dir "$name")"
-  echo "== $name  (upstream: $upstream)"
+  echo "== $name  (upstream: ${upstream:-none, STARTX repository})"
   if [[ ! -d "$dir/.git" ]]; then
-    lsn_warn "  not cloned. Run: scripts/lsn-fork.sh --clone-only $name"
+    if [[ -z "$upstream" ]]; then
+      lsn_warn "  not cloned. Run: git clone https://github.com/$(lsn_registry_get "$name" fork).git $dir"
+    else
+      lsn_warn "  not cloned. Run: scripts/lsn-fork.sh --clone-only $name"
+    fi
     continue
   fi
 
   lsn_ensure_remotes "$name"
   if ((fetch)); then
-    git -C "$dir" fetch --quiet --prune upstream || lsn_warn "  fetch upstream failed"
+    if [[ -n "$upstream" ]]; then
+      git -C "$dir" fetch --quiet --prune upstream || lsn_warn "  fetch upstream failed"
+    fi
     git -C "$dir" fetch --quiet --prune origin || lsn_warn "  fetch origin failed"
   fi
 
@@ -47,7 +53,16 @@ for name in "${targets[@]}"; do
   counts() { git -C "$1" rev-list --left-right --count "$2...$3" 2>/dev/null || echo "? ?"; }
   dev="$LSN_DEVEL_BRANCH"
 
-  if lsn_has_ref "$dir" "refs/remotes/upstream/$branch"; then
+  if lsn_is_own "$name"; then
+    # STARTX repository without upstream (ADR-0016): main only moves by promotion.
+    if lsn_has_ref "$dir" "refs/remotes/origin/$branch"; then
+      read -r la ob < <(counts "$dir" "$branch" "origin/$branch")
+      fstate="in sync with origin"
+      [[ "$la" != 0 ]] && fstate="${_c_ylw}$la local commit(s) not on origin (main only moves by lsn-promote)${_c_off}"
+      [[ "$ob" != 0 ]] && fstate="${_c_red}$ob commit(s) on origin not in local $branch (run lsn-sync)${_c_off}"
+      echo "  local $branch    : $fstate"
+    fi
+  elif lsn_has_ref "$dir" "refs/remotes/upstream/$branch"; then
     read -r ahead behind < <(counts "$dir" "$branch" "upstream/$branch")
     state=""
     [[ "$behind" != 0 ]] && state="behind upstream by $behind (run lsn-sync)"
