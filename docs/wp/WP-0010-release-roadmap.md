@@ -33,20 +33,20 @@ Operator releases, 2026–2027. Rules and gates: [ADR-0017](../adr/ADR-0017-rele
 
 | Release | Date | Milestone | Operator | Charts and platform | Bench gate |
 |---|---|---|---|---|---|
-| `v0.1` | Fri 2026-12-11 | | Scaffold and API types, no reconciliation: `operator-sdk init`, `v1alpha1` `SuitePlatform` and `Suite` with CEL validation, empty controllers, Makefile, CI, kind e2e (operator WP-0001) | WP-0001 (kind) starts; WP-0003 starts, SNO lab ordered | CI, kind |
-| `v0.2` | Fri 2026-12-18 | | Controllers and conditions, e2e on kind, multi-arch image on `quay.io/startx-lsn`, automated release (tag, build, push, changelog); operator WP-0001 done | | CI, kind |
-| `v0.3` | Wed 2026-12-23 | | Chart engine, suite release (OCI, calendar version), render and server-side apply (operator WP-0002) | Docs chart from `lsn-docs` `devel` on kind (WP-0004) | CI, kind |
-| `v0.4` | Wed 2026-12-30 | | Infrastructure components: CNPG, Valkey, S3 (operator WP-0003) | SNO lab up, baseline on SNO (WP-0003) | CI, kind, **SNO** |
+| `v0.1` | Fri 2026-12-11 | | Scaffold and API types, no reconciliation: `operator-sdk init`; the six `v1alpha1` kinds (`SuitePlatform`, `Suite`, `Docs`, `Drive`, `Messages`, `FileScanner`) and their shared structs, with CEL validation; empty `SuitePlatform` and `Suite` controllers; Makefile, CI, kind e2e (operator WP-0001). Git tag only, no image published | WP-0001 (kind) starts; WP-0003 starts, SNO lab ordered | CI, kind |
+| `v0.2` | Fri 2026-12-18 | | Controllers and conditions, e2e on kind; automated release (tag, build, changelog) of the multi-arch image, the OLM bundle and the FBC catalog image (channel `alpha`) on `quay.io/startx-lsn`; operator WP-0001 done | | CI, kind |
+| `v0.3` | Wed 2026-12-23 | | Chart engine (operator WP-0002): suite release (OCI, calendar version), render, server-side apply, inventory and prune, `pre`/main/`post` Job phases, drift correction; Docs on kind with hand-written Secrets, chart from a local OCI registry in kind | Docs chart from `lsn-docs` `devel` on kind (WP-0004) | CI, kind |
+| `v0.4` | Wed 2026-12-30 | | Infrastructure components: CNPG, Valkey, S3 (operator WP-0003) | SNO lab up, baseline on SNO (WP-0003) | CI, kind, **SNO** (from the STARTX catalog, upgrade from the previous minor) |
 | `v0.5` | Fri 2027-01-08 | | Identity: Keycloak, realms, clients (operator WP-0004) | Realm template (WP-0007); Docs on SNO | CI, kind, SNO |
-| `v0.6` | Fri 2027-01-15 | **W0 done**, operator MVP | OpenSearch, MetalLB, monitoring components | Drive chart (WP-0005) | CI, kind, SNO |
-| `v0.7` | Fri 2027-01-29 | | Wave 1 app resources (operator WP-0005) | Messages chart and search index (WP-0006, WP-0009) | CI, kind, SNO |
-| `v0.8` | Fri 2027-02-12 | | file-scanner, Messages inbound through MetalLB | MVP integration (WP-0008); compact cluster and OKD ready by 2027-02-15 | CI, kind, SNO |
-| `v1.0.0-rc.1` | Fri 2027-02-26 | | API `v1beta1` and conversion, OLM bundle and catalog (operator WP-0006) | | CI, kind, SNO, compact, OKD |
-| `v1.0.0` | Fri 2027-03-05 | **W1 done** | Published in the catalog (`stable`), level II | | all |
-| `v1.1` | Fri 2027-04-02 | W2 starts | People and Keycloak claims | | all |
-| `v1.2` | Fri 2027-05-07 | | menshen and find on OpenShift | | all |
-| `v1.3` | Fri 2027-06-04 | **W2 done** | Meet and LiveKit | | all |
-| `v1.4` | Fri 2027-07-02 | W3 starts | Conversations, Dictaphone | | all |
+| `v0.6` | Fri 2027-01-15 | **W0 done**, operator MVP | OpenSearch shared per platform (operator WP-0003 done); prerequisite checks as `SuitePlatform` conditions (LoadBalancer available, cert-manager or router certificate) | W0 platform complete on SNO: MetalLB, user workload monitoring (WP-0003); Drive chart (WP-0005) | CI, kind, SNO |
+| `v0.7` | Fri 2027-01-29 | | Wave 1 app resources, `Suite` composition, cross-app wiring (operator WP-0005) | Messages chart and search index (WP-0006, WP-0009) | CI, kind, SNO |
+| `v0.8` | Fri 2027-02-12 | | file-scanner; Messages inbound through the platform LoadBalancer; NetworkPolicies for `Suite` namespaces (operator WP-0005); release upgrade gate (`upgradeFrom`, minimum operator version, downgrade refusal); pre-upgrade CNPG backup and ordered app upgrades | MVP integration (WP-0008); compact cluster and OKD ready by 2027-02-15 | CI, kind, SNO |
+| `v1.0.0-rc.1` | Fri 2027-02-26 | | API `v1beta1` (same schema as `v1alpha1`, no webhook), channel `stable`, bundle validation and scorecard in CI, community pull request content ready (operator WP-0006) | | CI, kind, SNO, compact, OKD |
+| `v1.0.0` | Fri 2027-03-05 | **W1 done** | Published in the STARTX catalog (`quay.io/startx-lsn/lsn-operator-catalog`, channel `stable`), capability level II | | all |
+| `v1.1` | Fri 2027-04-02 | W2 starts | People and Keycloak claims; scheduled CNPG backups and restore into a new `Suite` (level III starts) | | all |
+| `v1.2` | Fri 2027-05-07 | | menshen and find on OpenShift; Keycloak day-2 changes and scaling (level III done) | | all |
+| `v1.3` | Fri 2027-06-04 | **W2 done** | Meet and LiveKit; operator metrics, `ServiceMonitor` and `PrometheusRule` per app (level IV starts) | | all |
+| `v1.4` | Fri 2027-07-02 | W3 starts | Conversations, Dictaphone; alerts and dashboards (level IV) | | all |
 | `v1.5` | Fri 2027-08-06 | | Collabora (dedicated SCC), ClamAV for Messages | | all |
 | `v2.0.0` | Fri 2027-09-03 | **W3 done** | API `v1` | | all |
 
@@ -54,11 +54,12 @@ Patches carry fixes and small changes between minors. Channels are `alpha` up to
 
 ## Tasks
 
-Prerequisites for the user, before `v0.1`:
+Prerequisites for the user:
 
-- [ ] By 2026-12-10: create a `quay.io/startx-lsn` robot account that can push the operator image,
-      the bundle and the catalog, and store it as a GitHub secret on `startxfr/lsn-operator`.
-- [ ] By 2026-12-10: give the go-ahead to start the operator scaffold.
+- [ ] By 2026-12-10 (before `v0.1`): give the go-ahead to start the operator scaffold.
+- [ ] By 2026-12-16 (before `v0.2`, the first release that publishes images): create a
+      `quay.io/startx-lsn` robot account that can push the operator image, the bundle and the
+      catalog, and store it as a GitHub secret on `startxfr/lsn-operator`.
 - [ ] First half of December: provision the AWS account and the SNO lab
       ([WP-0003](WP-0003-openshift-platform-baseline.md)), so that `v0.4` can pass its SNO gate.
 - [ ] By 2026-12-16: assign the "charts and identity" workstream (WP-0004 to WP-0009), since
@@ -69,7 +70,9 @@ Roadmap tasks:
 - [ ] Create the GitHub milestones `W0` to `W3` and the release milestones, and attach the WPs.
 - [ ] Publish the compatibility matrix (operator minor, suite release, chart versions) with each minor.
 - [ ] Compact cluster and OKD 4.22 ready by 2027-02-15 (gate of `v1.0.0-rc.1`).
-- [ ] Decide the `v1alpha1` to `v1beta1` conversion (no-op or webhook) in an lsn-operator ADR, before `v1.0.0-rc.1`.
+- [ ] Decide the `v1alpha1` to `v1beta1` conversion in lsn-operator ADR-0011, during `v0.7` at
+      the latest. Direction: same schema, both versions served, `v1beta1` stored, conversion
+      strategy `None`, storage migration at operator start-up, `v1alpha1` removed in `v1.1` or later.
 - [ ] ADR on Meet/LiveKit exposure (MetalLB vs `hostnetwork-v2`), accepted before wave 2 starts,
       target 2027-03-19, before `v1.1`.
 - [ ] After `v1.0.0`: decide, topic by topic, which chart changes go upstream (rule R6).
@@ -105,7 +108,8 @@ and the pull requests are opened by hand (rule R5).
 - The SNO lab is needed from `v0.4`. If it is late, minors from `v0.4` wait for their gate.
 - The compact cluster and OKD are needed by 2027-02-15. If they are late, `v1.0.0` moves.
 - The ADR on LiveKit exposure must be accepted before `v1.1`, or wave 2 starts late.
-- The `v1beta1` conversion may need a webhook, which the bundle does not have yet.
+- No conversion webhook is needed as long as `v1beta1` keeps the `v1alpha1` schema. Breaking
+  field changes must therefore land during `0.x`; a webhook is only considered for API `v1`.
 - The `community-operators-prod` review is external and its delay is not under our control.
 
 ## Notes
