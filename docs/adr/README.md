@@ -24,6 +24,7 @@ ADR pointing to them ([rule R7](../rules.md#r7-adrs-and-work-packages-live-here-
 | [ADR-0012](ADR-0012-openshift-support-in-upstream-charts.md) | OpenShift support in the upstream charts, through the forks | accepted | 2026-12-07 |
 | [ADR-0013](ADR-0013-media-auth-proxy.md) | In-chart media auth proxy instead of ingress-nginx annotations | accepted | 2026-12-07 |
 | [ADR-0014](ADR-0014-deployment-waves-and-mvp.md) | Deployment waves and MVP scope | accepted | 2026-12-07 |
-| [ADR-0015](ADR-0015-startx-artifact-registry.md) | STARTX artifacts published on `quay.io/startx-lsn` | accepted | 2026-12-07 |
+| [ADR-0015](ADR-0015-startx-artifact-registry.md) | STARTX artifacts published on `quay.io/startx_lsn` | accepted | 2026-12-07 |
 | [ADR-0016](ADR-0016-devel-branch-in-startx-repositories.md) | `devel` integration branch in the STARTX repositories | accepted | 2026-12-07 |
+| [ADR-0017](ADR-0017-release-cadence-and-versioning.md) | Release cadence, versioning and test gates | accepted | 2026-12-07 |
 | [ADR-0018](ADR-0018-secret-scanning-pre-commit-hook.md) | Secret scanning before every commit | accepted | 2026-12-07 |
