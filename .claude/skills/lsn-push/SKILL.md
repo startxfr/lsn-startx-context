@@ -1,11 +1,12 @@
 ---
 name: lsn-push
-description: Commit (upstream gitmoji convention, signed-off) and push the current feature branch of a STARTX lsn-* fork to startxfr, then hand the user the compare URL to open the pull request manually. Use when work on a fork branch is ready to be saved or shared.
+description: Commit (upstream gitmoji convention, signed-off) and push the current feature branch of a STARTX lsn-* fork to startxfr, then hand the user the compare URL against devel. Use when work on a fork feature branch is ready to be saved or shared.
 ---
 
 # lsn-push
 
-Pushes go to the `startxfr` fork only (rule R1). Pull requests are opened by a
+Pushes go to the `startxfr` fork only (rule R1), and only for feature branches:
+the script refuses `main` and `devel` (ADR-0008). Pull requests are opened by a
 person, never by Claude (rule R5): the guard hook blocks `gh pr create`.
 
 ## Run
@@ -42,6 +43,7 @@ trivial.
 
 ## After the push
 
-The script prints two compare URLs: inside the fork, and towards upstream. Give
-them to the user; opening the PR, its title and description stay manual. A PR
-towards upstream is only opened after the team decided to contribute (rule R6).
+The script prints the compare URL `devel...<branch>` inside the fork, for an
+optional review pull request opened by hand. When the change is finished, merge
+it into `devel` with the **lsn-merge** skill. Pull requests towards upstream
+start from `main`, see the **lsn-promote** skill.

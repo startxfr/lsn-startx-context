@@ -1,12 +1,12 @@
 ---
 name: lsn-sync
-description: Pull the latest upstream changes (suitenumerique / suiteterritoriale) into the STARTX lsn-* forks - fast-forward main to upstream, push it to the startxfr fork, and optionally rebase a feature branch on it. Use when the user wants to update a fork, get upstream updates, or rebase their work.
+description: Pull the latest upstream changes (suitenumerique / suiteterritoriale) into the STARTX lsn-* forks - bring upstream into main, then main into devel, push them to the startxfr fork, and optionally rebase a feature branch on devel. Use when the user wants to update a fork, get upstream updates, or rebase their work.
 ---
 
 # lsn-sync
 
-The `main` branch of every fork is a mirror of upstream (rule R3). Syncing is a
-fast-forward only: it never merges, never creates a commit on main.
+Each fork has `main` (exchanges with upstream) and `devel` (integration of our
+work), see rule R3 and ADR-0008. Syncing never rebases or force-pushes them.
 
 ## Run
 
@@ -15,20 +15,23 @@ From the workspace root:
 ```bash
 lsn-startx-context/scripts/lsn-sync.sh                         # every registered fork
 lsn-startx-context/scripts/lsn-sync.sh docs drive              # some forks
-lsn-startx-context/scripts/lsn-sync.sh --no-push docs          # update the local main only
-lsn-startx-context/scripts/lsn-sync.sh --rebase feat/my-change docs   # then rebase that branch
+lsn-startx-context/scripts/lsn-sync.sh --no-push docs          # update the local branches only
+lsn-startx-context/scripts/lsn-sync.sh --rebase feat/my-change docs   # then rebase that branch on devel
 ```
 
 What it does for each fork:
 
 1. `git fetch upstream` and `git fetch origin`.
-2. Stops if `origin/main` contains commits not in `upstream/main` (fork no longer a mirror).
-3. Fast-forwards the local `main` to `upstream/main`, without checking it out when
-   another branch is active.
-4. Pushes `main` to the fork (`origin`). This is the only allowed push of `main`;
-   the guard hook lets it through because it runs inside `lsn-sync.sh`.
-5. With `--rebase <branch>`: switches to the branch and rebases it onto the new
-   main. The working tree must be clean.
+2. `main` ← `origin/main` (fast-forward only; stops if they diverged).
+3. `main` ← `upstream/main`: fast-forward, or a signed merge commit when `main`
+   carries promoted STARTX work.
+4. `devel` ← `origin/devel` (fast-forward only), then `devel` ← `main`
+   (fast-forward or signed merge commit). Warns if the fork has no `devel`.
+5. Pushes `main`, and `devel` if it already exists on the fork (a local-only
+   `devel` is published with `lsn-devel.sh --push <fork>`, on the user's request).
+   The guard hook lets these pushes through because they run inside the script.
+6. With `--rebase <branch>`: switches to the feature branch and rebases it onto
+   the new `devel`. The working tree must be clean.
 
 ## After a rebase
 
@@ -37,7 +40,11 @@ the **lsn-push** skill (`lsn-push.sh <fork>`), which does it.
 
 ## When it stops
 
-- Rebase conflicts: tell the user which files conflict, help resolve them, then
-  `git rebase --continue`. Never use `--skip` or `--abort` without asking.
-- Diverged main or a non fast-forward: explain the situation and the commits
-  involved, and ask before any `reset`. Never force-push `main`.
+- Merge conflicts on `main` or `devel`: the repository is left on that branch with
+  the merge in progress. Tell the user which files conflict, help resolve them,
+  then `git merge --continue` and run the sync again. Never `--abort` without asking.
+- Rebase conflicts: same, with `git rebase --continue`. Never `--skip` or `--abort`
+  without asking.
+- Local and fork branches diverged: explain the commits involved
+  (`git log --oneline --left-right main...origin/main`) and ask before any
+  `reset`. Never force-push `main` or `devel`.

@@ -19,7 +19,7 @@ STARTX forks and the tools that keep those forks in sync with upstream.
 | [docs/adr/](docs/adr/) | Architecture decision records (MADR) |
 | [docs/wp/](docs/wp/) | Work packages |
 | [forks.tsv](forks.tsv) | Registry of `startxfr/lsn-*` forks and their upstream |
-| [scripts/](scripts/) | `lsn-status`, `lsn-sync`, `lsn-fork`, `lsn-branch`, `lsn-push`, workspace setup, guard hook |
+| [scripts/](scripts/) | `lsn-status`, `lsn-sync`, `lsn-fork`, `lsn-devel`, `lsn-branch`, `lsn-push`, `lsn-merge`, `lsn-promote`, workspace setup, guard hook |
 | [.claude/skills/](.claude/skills/) | Claude Code skills wrapping the scripts |
 | [environments/kind/](environments/kind/) | Local kind test environment ([WP-0001](docs/wp/WP-0001-local-kind-environment.md)) |
 | [CLAUDE.md](CLAUDE.md) | Instructions for Claude Code sessions |

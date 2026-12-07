@@ -3,9 +3,12 @@
 # workspace, configure its remotes and register it in forks.tsv.
 #
 # Usage:
-#   lsn-fork.sh <upstream-owner>/<repo>      fork (if needed), clone, register
+#   lsn-fork.sh <upstream-owner>/<repo>      fork (if needed), clone, register, and
+#                                            create devel, push it and make it the
+#                                            fork's default branch (ADR-0008)
 #   lsn-fork.sh --clone-only <fork>          clone an already registered fork
 #   lsn-fork.sh --clone-only --all           clone every registered fork missing locally
+#   (a clone also gets a local devel, from origin/devel when the fork has one)
 #
 # Only repositories owned by an upstream organisation (see lib.sh) are accepted.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -23,11 +26,12 @@ clone_fork() {
   fi
   lsn_ensure_remotes "$name"
   git -C "$dir" fetch --quiet upstream
-  lsn_ok "$name ready: origin=$fork, upstream=$(lsn_registry_get "$name" upstream) (push disabled)"
+  "$LSN_CONTEXT_DIR/scripts/lsn-devel.sh" "$name" >/dev/null
+  lsn_ok "$name ready: origin=$fork, upstream=$(lsn_registry_get "$name" upstream) (push disabled), local $LSN_DEVEL_BRANCH"
 }
 
 case "${1:-}" in
-  ""|-h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+  ""|-h|--help) sed -n '2,14p' "$0"; exit 0 ;;
   --clone-only)
     shift
     [[ $# -gt 0 ]] || lsn_die "--clone-only needs a fork name or --all"
@@ -86,3 +90,4 @@ else
 fi
 
 clone_fork "$name"
+"$LSN_CONTEXT_DIR/scripts/lsn-devel.sh" --default "$name"

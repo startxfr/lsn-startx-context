@@ -1,6 +1,6 @@
 ---
 name: lsn-status
-description: Show the state of the STARTX lsn-* forks of La Suite numérique (clone present, branch, uncommitted files, main behind/diverged from upstream, feature branches and push state). Use when the user asks where the forks stand, what needs syncing, or before starting work on a fork.
+description: Show the state of the STARTX lsn-* forks of La Suite numérique (clone present, branch, uncommitted files, main versus upstream, devel versus main and the fork, feature branches and push state). Use when the user asks where the forks stand, what needs syncing, or before starting work on a fork.
 ---
 
 # lsn-status
@@ -25,13 +25,20 @@ The script also (re)configures the remotes: `origin` = `startxfr/lsn-<name>`,
 ## Reading the output
 
 - `local main: behind upstream by N`: run the **lsn-sync** skill.
-- `DIVERGED`: the fork's main holds commits that upstream does not have. This
-  breaks rule R3 (main mirrors upstream). Do not fix it automatically: show the
-  commits (`git log upstream/main..main`) and ask the user how to move them to a
-  feature branch.
+- `local main: N commit(s) not in upstream (promoted work)`: normal once `devel`
+  was promoted (ADR-0008); it is what a pull request to upstream would carry.
+- `fork main/devel: N commit(s) to push`: run **lsn-sync** (it pushes them).
+- `N commit(s) on the fork not in local ...`: someone else pushed; **lsn-sync**
+  fast-forwards. If it reports a divergence, show the commits and ask the user.
+- `local devel: missing`: offer `lsn-startx-context/scripts/lsn-devel.sh <name>`.
+  `local only`: `devel` is not published yet; publish only on the user's request
+  (`lsn-devel.sh --push <name>`).
+- `local devel: +N commit(s) to promote`: merged work not yet in `main`
+  (**lsn-promote** when the team wants to propose it upstream).
+- Feature branch `(merged into devel)`: can be deleted, ask the user first.
 - `not cloned`: offer `lsn-startx-context/scripts/lsn-fork.sh --clone-only <name>`.
 - A feature branch flagged `name does not follow <type>/<slug>`: mention it, do
   not rename it without asking.
 
-Summarise the result for the user as a short table (fork, main state, feature
+Summarise the result for the user as a short table (fork, main, devel, feature
 branches needing attention) rather than pasting the raw output.

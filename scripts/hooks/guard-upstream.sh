@@ -19,9 +19,9 @@ deny() {
   exit 2
 }
 
-# The sync script is the only allowed way to push the mirror branch.
+# A fork's main and devel (ADR-0008) are only pushed by these scripts.
 allow_main_push=0
-[[ "$cmd" =~ lsn-sync\.sh ]] && allow_main_push=1
+[[ "$cmd" =~ lsn-(sync|merge|promote|devel)\.sh ]] && allow_main_push=1
 
 # target_repo SUBCOMMAND: top level of the repository a `git [-C dir] SUBCOMMAND`
 # acts on, taking a leading `cd dir &&` into account. Empty if unknown.
@@ -38,7 +38,8 @@ target_repo() {
   [[ -n "$dir" ]] && git -C "$dir" rev-parse --show-toplevel 2>/dev/null || true
 }
 
-# is_fork TOP: the repository has an `upstream` remote, so its main mirrors upstream.
+# is_fork TOP: the repository has an `upstream` remote, so it is a fork whose
+# main and devel are managed by the lsn-* scripts.
 is_fork() { git -C "$1" remote get-url upstream >/dev/null 2>&1; }
 
 # --- git push --------------------------------------------------------------
@@ -49,20 +50,20 @@ if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push ]]
   if [[ "$cmd" =~ github\.com[:/]$UPSTREAM_ORGS_RE/ ]]; then
     deny "pushing to an upstream organisation repository is forbidden."
   fi
-  # Only forks (repositories with an `upstream` remote) have a mirror main.
+  # Only forks (repositories with an `upstream` remote) are concerned.
   # lsn-startx-context and lsn-operator have none: main is their work branch.
   # If the target repository cannot be determined, refuse to be safe.
-  if ((allow_main_push == 0)) && [[ "$cmd" =~ push[^\;\&\|]*([[:space:]]|:)(main|master)([[:space:]]|$) ]]; then
+  if ((allow_main_push == 0)) && [[ "$cmd" =~ push[^\;\&\|]*([[:space:]]|:)(main|master|devel)([[:space:]]|$) ]]; then
     top="$(target_repo push)"
     if [[ -z "$top" ]] || is_fork "$top"; then
-      deny "pushing main by hand is forbidden: main mirrors upstream. Use scripts/lsn-sync.sh, or work on a feature branch."
+      deny "pushing a fork's main or devel by hand is forbidden. Use scripts/lsn-sync.sh, lsn-merge.sh, lsn-promote.sh or lsn-devel.sh, or push a feature branch with lsn-push.sh."
     fi
   fi
 fi
 
 # --- pull requests stay manual ---------------------------------------------
 if [[ "$cmd" =~ gh[[:space:]]+pr[[:space:]]+(create|merge|review|comment|edit|close|reopen|ready) ]]; then
-  deny "pull requests are opened and managed by hand for now. Give the compare URL printed by scripts/lsn-push.sh to the user."
+  deny "pull requests are opened and managed by hand for now. Give the user the compare URL printed by scripts/lsn-promote.sh (to upstream) or scripts/lsn-push.sh (inside the fork)."
 fi
 
 # --- any GitHub write on upstream organisations ----------------------------
@@ -75,13 +76,13 @@ if [[ "$cmd" =~ gh[[:space:]] && "$cmd" =~ $UPSTREAM_ORGS_RE/ ]]; then
   fi
 fi
 
-# --- no commit on the mirror branch of a fork -------------------------------
+# --- no commit on main or devel of a fork ----------------------------------
 if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit ]] && [[ -n "$cwd" ]]; then
   top="$(target_repo commit)"
   if [[ -n "$top" && "$(basename "$top")" == lsn-* ]] && is_fork "$top"; then
     br="$(git -C "$top" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
-    if [[ "$br" == "main" || "$br" == "master" ]]; then
-      deny "committing on $br of $(basename "$top") is forbidden: it mirrors upstream. Start a branch with scripts/lsn-branch.sh."
+    if [[ "$br" == "main" || "$br" == "master" || "$br" == "devel" ]]; then
+      deny "committing on $br of $(basename "$top") is forbidden: work on a feature branch (scripts/lsn-branch.sh) and merge it with scripts/lsn-merge.sh."
     fi
   fi
 fi

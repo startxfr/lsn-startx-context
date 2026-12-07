@@ -26,25 +26,36 @@ To change the code of an upstream repository, fork it into the
 workspace. Create forks with the `lsn-fork` skill
 ([`scripts/lsn-fork.sh`](../scripts/lsn-fork.sh)).
 
-## R3. The fork's `main` mirrors upstream
+## R3. The fork's `main` belongs to upstream exchanges, `devel` to our work
 
-The default branch of a fork only ever contains upstream commits. It is updated by
-fast-forward with the `lsn-sync` skill and never receives a STARTX commit
-([ADR-0003](adr/ADR-0003-fork-branching-and-upstream-sync.md)).
+Every fork has two long-lived branches
+([ADR-0008](adr/ADR-0008-devel-integration-branch.md)):
+
+- `main` (the upstream default branch) only receives upstream, through the
+  `lsn-sync` skill (fast-forward, or a merge commit once it carries promoted
+  work), and `devel`, through the `lsn-promote` skill (fast-forward only). It is
+  the source of pull requests towards upstream.
+- `devel` is the integration branch: it receives feature branches through the
+  `lsn-merge` skill and `main` through `lsn-sync`.
+
+Nobody commits directly on `main` or `devel`, and they are only pushed by the
+`lsn-*` scripts. Every new fork gets a `devel` branch (`lsn-fork`).
 
 ## R4. Work on feature branches
 
 Every change lives on a branch named `<type>/<slug>` (types: `feat`, `fix`,
 `docs`, `chore`, `refactor`, `test`, `ci`, `perf`, `build`; kebab-case slug),
-started from a freshly synced `main` with the `lsn-branch` skill, and pushed to
-the fork with the `lsn-push` skill. Feature branches are rebased on `main` when
-upstream moves.
+started from a freshly synced `devel` with the `lsn-branch` skill, pushed to the
+fork with the `lsn-push` skill, and merged into `devel` with the `lsn-merge`
+skill. Feature branches are rebased on `devel` when it moves; `main` and `devel`
+are never rebased.
 
 ## R5. Pull requests are opened by hand
 
-Contributions go through a pull request from a feature branch of the fork. For
-now, pull requests (inside the fork or towards upstream) are created manually;
-`lsn-push` prints the compare URLs.
+Pull requests towards upstream start from the fork's `main`, after `devel` has
+been promoted to it; `lsn-promote` prints the compare URL. They are always
+created by a person, never by automation; so are review pull requests inside the
+fork (`lsn-push` prints their URL).
 
 ## R6. Contributing upstream is a decision
 
@@ -83,7 +94,7 @@ Documents, code, comments, commit messages, ADRs and WPs are written in English
 
 - Every fork's `upstream` remote has its push URL disabled.
 - The Claude Code guard hook ([`scripts/hooks/guard-upstream.sh`](../scripts/hooks/guard-upstream.sh))
-  blocks pushes to upstream, manual pushes of a fork's `main`, commits on a fork's `main`,
+  blocks pushes to upstream, manual pushes of and commits on a fork's `main` or `devel`,
   `gh pr create`, and GitHub write actions on upstream organisations.
 
 Do not bypass them (`--no-verify`, editing remotes, disabling hooks). If a rule

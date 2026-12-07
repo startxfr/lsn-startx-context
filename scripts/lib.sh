@@ -115,3 +115,66 @@ lsn_is_clean() { [[ -z "$(git -C "$1" status --porcelain --untracked-files=no)" 
 # Feature branch naming rule: <type>/<kebab-case-slug>
 LSN_BRANCH_TYPES="feat|fix|docs|chore|refactor|test|ci|perf|build"
 lsn_valid_branch_name() { [[ "$1" =~ ^($LSN_BRANCH_TYPES)/[a-z0-9]+(-[a-z0-9]+)*$ ]]; }
+
+# Integration branch of every fork (ADR-0008): feature branches merge into it,
+# it is promoted to main, and main is the source of pull requests to upstream.
+LSN_DEVEL_BRANCH="devel"
+# Branches of a fork that are not feature branches.
+lsn_is_reserved_branch() { [[ "$1" == "$2" || "$1" == "$LSN_DEVEL_BRANCH" ]]; } # <branch> <main>
+
+lsn_has_ref() { git -C "$1" rev-parse --verify --quiet "$2" >/dev/null; } # <dir> <ref>
+lsn_is_ancestor() { git -C "$1" merge-base --is-ancestor "$2" "$3"; }      # <dir> <a> <b>
+
+# Print "-S" if a usable signing key is configured for the repository, else warn.
+lsn_sign_args() {
+  local dir="$1" key fmt usable=0
+  key="$(git -C "$dir" config --get user.signingkey || true)"
+  fmt="$(git -C "$dir" config --get gpg.format || echo openpgp)"
+  if [[ -n "$key" ]]; then
+    if [[ "$fmt" == "ssh" ]]; then
+      [[ -f "${key/#\~/$HOME}" || "$key" == key::* || "$key" == ssh-* ]] && usable=1
+    else
+      gpg --batch --list-secret-keys "$key" >/dev/null 2>&1 && usable=1
+    fi
+  fi
+  if ((usable)); then
+    echo "-S"
+  elif [[ -n "$key" ]]; then
+    lsn_warn "signing key '$key' is configured but not usable on this machine: commit is signed off, not signed (upstream asks for -S)"
+  else
+    lsn_warn "no user.signingkey configured: commit is signed off, not signed (upstream asks for -S)"
+  fi
+}
+
+# lsn_integrate <dir> <target-branch> <source-ref> <ff-only|merge>
+# Bring <source-ref> into the local <target-branch>: fast-forward when possible;
+# otherwise, in merge mode, a signed-off (and signed) merge commit. The target is
+# checked out only when a real merge is needed, and the previous branch restored.
+# Returns 0 when done or already up to date, 1 when refused, 2 on merge conflicts
+# (the repository is then left on <target-branch> with the merge in progress).
+lsn_integrate() {
+  local dir="$1" target="$2" src="$3" mode="$4" cur sign
+  lsn_is_ancestor "$dir" "$src" "$target" && return 0          # already contained
+  cur="$(lsn_current_branch "$dir")"
+  if lsn_is_ancestor "$dir" "$target" "$src"; then             # fast-forward
+    if [[ "$cur" == "$target" ]]; then
+      lsn_is_clean "$dir" || { lsn_warn "  $target is checked out with uncommitted changes"; return 1; }
+      git -C "$dir" merge --quiet --ff-only "$src"
+    else
+      git -C "$dir" update-ref "refs/heads/$target" "$(git -C "$dir" rev-parse "$src^{commit}")" \
+        "$(git -C "$dir" rev-parse "refs/heads/$target")"
+    fi
+    return 0
+  fi
+  [[ "$mode" == merge ]] || { lsn_warn "  $target has diverged from $src (fast-forward impossible)"; return 1; }
+  lsn_is_clean "$dir" || { lsn_warn "  working tree is not clean; cannot merge $src into $target"; return 1; }
+  [[ "$cur" == "$target" ]] || git -C "$dir" switch --quiet "$target"
+  sign="$(lsn_sign_args "$dir")"
+  if ! git -C "$dir" merge --quiet --no-ff --no-edit --signoff ${sign:+"$sign"} "$src"; then
+    lsn_warn "  merge of $src into $target stopped on conflicts in $dir."
+    lsn_warn "  Resolve them, then 'git merge --continue' (or 'git merge --abort')."
+    return 2
+  fi
+  [[ "$cur" == "$target" || "$cur" == "(detached)" ]] || git -C "$dir" switch --quiet "$cur"
+  return 0
+}

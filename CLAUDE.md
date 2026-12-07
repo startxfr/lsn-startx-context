@@ -19,12 +19,15 @@ The workspace is the folder that contains this repository. Next to it:
    `suitenumerique/*` or `suiteterritoriale/*` from automation.
 2. Upstream code changes happen only in a `startxfr/lsn-<name>` fork. Create it
    with the `lsn-fork` skill.
-3. A fork's `main` mirrors upstream: never commit on it; update it only with the
-   `lsn-sync` skill (fast-forward).
-4. Work on `<type>/<slug>` feature branches (`lsn-branch` skill), push them to the
-   fork with the `lsn-push` skill.
-5. Pull requests are opened by hand. Never run `gh pr create`; give the user the
-   compare URL printed by `lsn-push`.
+3. A fork has two long-lived branches (ADR-0008): `main` exchanges with upstream
+   (updated by `lsn-sync`, receives `devel` by `lsn-promote`, source of PRs to
+   upstream) and `devel` integrates our work. Never commit on or push them by hand.
+   Every new fork gets a `devel` branch.
+4. Work on `<type>/<slug>` feature branches started from `devel` (`lsn-branch`),
+   push them with `lsn-push`, merge them into `devel` with `lsn-merge`.
+5. Pull requests are opened by hand, from the fork's `main` towards upstream.
+   Never create them from automation; give the user the compare URL printed by
+   `lsn-promote`.
 6. A PR towards upstream needs a team decision recorded in a WP or ADR here, and
    follows the upstream `CONTRIBUTING.md` (gitmoji commits, `--signoff`, `-S`,
    changelog, tests).
@@ -42,10 +45,12 @@ The workspace is the folder that contains this repository. Next to it:
 | Skill | Use it to |
 |---|---|
 | `lsn-status` | see the state of all forks versus upstream |
-| `lsn-sync` | fast-forward forks to upstream, rebase a feature branch |
-| `lsn-fork` | create and register a new fork, or clone a missing one |
-| `lsn-branch` | start a feature branch from a synced main |
-| `lsn-push` | commit with the upstream convention and push to the fork |
+| `lsn-sync` | bring upstream into `main` then `devel`, rebase a feature branch |
+| `lsn-fork` | create and register a new fork (with `devel`), or clone a missing one |
+| `lsn-branch` | start a feature branch from a synced `devel` |
+| `lsn-push` | commit with the upstream convention and push a feature branch to the fork |
+| `lsn-merge` | merge a feature branch into `devel` |
+| `lsn-promote` | promote `devel` to `main` and print the upstream PR URL |
 
 Scripts behind them: `scripts/lsn-*.sh` (usable without Claude, `--help` on each).
 

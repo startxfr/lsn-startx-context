@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Start a feature branch in a fork, from a main freshly synced with upstream.
+# Start a feature branch in a fork, from a devel freshly synced with upstream (ADR-0008).
 #
 # Usage: lsn-branch.sh [--no-sync] <fork> <type>/<slug>
 #   type: feat | fix | docs | chore | refactor | test | ci | perf | build
 #   slug: lowercase kebab-case, e.g. feat/helm-extra-env-vars
-#   --no-sync  branch from the local main without syncing it first
+#   --no-sync  branch from the local devel without syncing it first
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
 
@@ -24,17 +24,20 @@ new_branch="${args[1]}"
 lsn_require_clone "$name"
 dir="$(lsn_fork_dir "$name")"
 branch="$(lsn_registry_get "$name" branch)"
+dev="$LSN_DEVEL_BRANCH"
 
 lsn_valid_branch_name "$new_branch" \
   || lsn_die "invalid branch name '$new_branch'. Expected <type>/<slug> with type in ${LSN_BRANCH_TYPES//|/, } and a kebab-case slug"
 git -C "$dir" rev-parse --verify --quiet "refs/heads/$new_branch" >/dev/null \
   && lsn_die "branch $new_branch already exists in $name"
 lsn_is_clean "$dir" || lsn_die "working tree of $name is not clean; commit or stash first"
+lsn_has_ref "$dir" "refs/heads/$dev" || lsn_die "no $dev branch in $name; create it with scripts/lsn-devel.sh $name"
 
 if ((sync)); then
   "$LSN_CONTEXT_DIR/scripts/lsn-sync.sh" "$name"
 fi
 
-git -C "$dir" switch --quiet -c "$new_branch" "$branch"
-lsn_ok "$name: on $new_branch, based on $branch ($(git -C "$dir" rev-parse --short HEAD))"
-lsn_info "commit with the upstream convention (gitmoji(scope) title), then: scripts/lsn-push.sh $name"
+git -C "$dir" switch --quiet -c "$new_branch" "$dev"
+lsn_ok "$name: on $new_branch, based on $dev ($(git -C "$dir" rev-parse --short HEAD))"
+lsn_info "commit with the upstream convention (gitmoji(scope) title), push with scripts/lsn-push.sh $name,"
+lsn_info "then merge into $dev with scripts/lsn-merge.sh $name $new_branch"

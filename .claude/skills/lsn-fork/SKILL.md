@@ -1,12 +1,13 @@
 ---
 name: lsn-fork
-description: Create a new STARTX fork (startxfr/lsn-<repo>) of a La Suite numérique upstream repository, or clone an existing registered fork, with remotes and guardrails configured and the fork registered in forks.tsv. Use when the user needs to work on an upstream repo that has no lsn- fork yet, or when a fork is missing locally.
+description: Create a new STARTX fork (startxfr/lsn-<repo>) of a La Suite numérique upstream repository with its devel branch, or clone an existing registered fork, with remotes and guardrails configured and the fork registered in forks.tsv. Also publishes the devel branch of existing forks. Use when the user needs to work on an upstream repo that has no lsn- fork yet, when a fork is missing locally, or when devel must be created or published.
 ---
 
 # lsn-fork
 
 Rule R2: any code change on an upstream repository happens in a fork named
-`lsn-<upstream repo name>` under the `startxfr` GitHub account.
+`lsn-<upstream repo name>` under the `startxfr` GitHub account. Rule R3: every
+fork has a `devel` integration branch next to `main` (ADR-0008).
 
 ## New fork
 
@@ -26,10 +27,12 @@ The script:
 3. Appends the fork to `lsn-startx-context/forks.tsv`.
 4. Clones it (full history) next to `lsn-startx-context`, sets `origin` and
    `upstream`, and disables pushes to `upstream`.
+5. Creates `devel` from `main`, pushes it and makes it the default branch of the
+   fork on GitHub (`lsn-devel.sh --default`).
 
 Then commit the registry change in `lsn-startx-context` (Conventional Commits,
 e.g. `chore(forks): register lsn-find`), and add the fork to the table in
-`docs/forks.md`.
+`docs/workflow.md`.
 
 ## Existing fork, missing locally
 
@@ -37,6 +40,19 @@ e.g. `chore(forks): register lsn-find`), and add the fork to the table in
 lsn-startx-context/scripts/lsn-fork.sh --clone-only lsn-docs
 lsn-startx-context/scripts/lsn-fork.sh --clone-only --all
 ```
+
+The clone also gets a local `devel` (tracking `origin/devel` when the fork has one).
+
+## devel of existing forks
+
+```bash
+lsn-startx-context/scripts/lsn-devel.sh                       # local devel on every cloned fork
+lsn-startx-context/scripts/lsn-devel.sh --push docs           # publish it to startxfr
+lsn-startx-context/scripts/lsn-devel.sh --default docs        # publish and make it the default branch
+```
+
+An existing local `devel` is never changed. Publishing writes to GitHub: only on
+the user's request.
 
 ## Do not
 

@@ -1,0 +1,47 @@
+---
+name: lsn-merge
+description: Merge a finished feature branch of a STARTX lsn-* fork into its devel integration branch (signed --no-ff merge commit) and push devel to startxfr. Use when a change on a fork feature branch is done and must join devel.
+---
+
+# lsn-merge
+
+Rule R4 and ADR-0008: feature branches `<type>/<slug>` are integrated into
+`devel` by a local merge commit, never by committing on `devel`.
+
+## Run
+
+```bash
+lsn-startx-context/scripts/lsn-merge.sh docs feat/helm-extra-env-vars
+lsn-startx-context/scripts/lsn-merge.sh --no-push docs feat/helm-extra-env-vars   # keep it local
+lsn-startx-context/scripts/lsn-merge.sh --no-sync docs feat/helm-extra-env-vars   # skip lsn-sync
+```
+
+The script:
+
+1. Refuses `main`/`devel`, a dirty working tree, and a feature branch that is not
+   pushed or has unpushed commits (run **lsn-push** first).
+2. Runs `lsn-sync.sh --no-push <fork>` so `devel` holds the latest upstream.
+3. Merges the branch into `devel` with `--no-ff --signoff` (and `-S` when a key
+   is configured), default merge message.
+4. Pushes `main` and `devel` if `devel` exists on the fork; otherwise keeps it
+   local and says how to publish it.
+5. Switches back to the branch that was checked out.
+
+## Before merging
+
+- Confirm with the user that the change is finished (tests and linters of the
+  upstream project pass). Merging is easy to do and harder to undo: once
+  promoted to `main`, a merged feature can only be reverted.
+- If the feature branch is far behind `devel`, consider
+  `lsn-sync.sh --rebase <branch> <fork>` and `lsn-push.sh <fork>` first.
+
+## When it stops
+
+Merge conflicts: the repository is left on `devel` with the merge in progress.
+Help the user resolve them, then `git merge --continue`, and push with
+`lsn-sync.sh <fork>`. Never `git merge --abort` without asking.
+
+## After
+
+Offer to delete the merged feature branch (locally and on the fork) and, when the
+team wants to contribute it upstream, the **lsn-promote** skill.

@@ -6,13 +6,14 @@
 #   -m   commit message title (upstream convention); without -m nothing is committed
 #   -b   commit message body
 #
-# Refuses to push the main branch and anything to the upstream remote.
+# Refuses to commit on or push main and devel, and anything to the upstream remote.
 # Commits are made with --signoff (DCO), and signed with -S when a signing key is configured.
-# Prints the GitHub compare URL so the pull request can be opened by hand.
+# Prints the compare URL against devel. Merging into devel is done with lsn-merge.sh;
+# pull requests to upstream start from main (lsn-promote.sh) and are opened by hand.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
 
-[[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,12p' "$0"; exit 0; }
+[[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,13p' "$0"; exit 0; }
 name="$(lsn_normalize_name "$1")"; shift
 stage_all=0; title=""; body=""
 while (($#)); do
@@ -28,13 +29,13 @@ done
 lsn_require_clone "$name"
 dir="$(lsn_fork_dir "$name")"
 branch="$(lsn_registry_get "$name" branch)"
-upstream="$(lsn_registry_get "$name" upstream)"
 fork="$(lsn_registry_get "$name" fork)"
 lsn_ensure_remotes "$name"
 
 cur="$(lsn_current_branch "$dir")"
 [[ "$cur" != "(detached)" ]] || lsn_die "$name is in detached HEAD"
-[[ "$cur" != "$branch" ]] || lsn_die "refusing to commit or push on $branch: it mirrors upstream. Use scripts/lsn-branch.sh first"
+lsn_is_reserved_branch "$cur" "$branch" \
+  && lsn_die "refusing to commit or push on $cur: work on a feature branch (scripts/lsn-branch.sh)"
 lsn_valid_branch_name "$cur" || lsn_warn "branch '$cur' does not follow <type>/<slug>"
 
 if [[ -n "$title" ]]; then
@@ -45,33 +46,16 @@ if [[ -n "$title" ]]; then
   ((${#title} <= 80)) || lsn_warn "title is longer than 80 characters (${#title})"
   ((stage_all)) && git -C "$dir" add -A
   git -C "$dir" diff --cached --quiet && lsn_die "nothing staged to commit (use -a or git add)"
-  sign=()
-  key="$(git -C "$dir" config --get user.signingkey || true)"
-  fmt="$(git -C "$dir" config --get gpg.format || echo openpgp)"
-  usable=0
-  if [[ -n "$key" ]]; then
-    if [[ "$fmt" == "ssh" ]]; then
-      [[ -f "${key/#\~/$HOME}" || "$key" == key::* || "$key" == ssh-* ]] && usable=1
-    else
-      gpg --batch --list-secret-keys "$key" >/dev/null 2>&1 && usable=1
-    fi
-  fi
-  if ((usable)); then
-    sign=(-S)
-  elif [[ -n "$key" ]]; then
-    lsn_warn "signing key '$key' is configured but not usable on this machine (no secret key): commit is signed off, not signed (upstream asks for -S)"
-  else
-    lsn_warn "no user.signingkey configured: commit is signed off, not signed (upstream asks for -S)"
-  fi
+  sign="$(lsn_sign_args "$dir")"
   msg=(-m "$title"); [[ -n "$body" ]] && msg+=(-m "$body")
-  git -C "$dir" commit --quiet --signoff "${sign[@]+"${sign[@]}"}" "${msg[@]}"
+  git -C "$dir" commit --quiet --signoff ${sign:+"$sign"} "${msg[@]}"
   lsn_ok "committed $(git -C "$dir" rev-parse --short HEAD) on $cur"
 fi
 
-# --force-with-lease: needed after a rebase on a new upstream main, safe against overwriting others' pushes.
+# --force-with-lease: needed after a rebase on a new devel, safe against overwriting others' pushes.
 git -C "$dir" push --quiet --force-with-lease -u origin "$cur:$cur"
 lsn_ok "pushed $cur to $fork"
 echo
-echo "Open the pull request by hand when ready (it is never created automatically):"
-echo "  inside the fork : https://github.com/$fork/compare/$branch...$cur"
-echo "  towards upstream: https://github.com/$upstream/compare/$branch...${fork%%/*}:$name:$cur"
+echo "Review the change (optional, the pull request is opened by hand):"
+echo "  https://github.com/$fork/compare/$LSN_DEVEL_BRANCH...$cur"
+echo "Merge it into $LSN_DEVEL_BRANCH when ready: scripts/lsn-merge.sh $name $cur"

@@ -1,6 +1,6 @@
 # ADR-0003: Fork branching and upstream sync
 
-- Status: accepted
+- Status: superseded by [ADR-0008](ADR-0008-devel-integration-branch.md)
 - Date: 2026-12-07
 - Deciders: STARTX La Suite numérique team
 - Related: [rules R3, R4](../rules.md), [workflow](../workflow.md), skills `lsn-sync`, `lsn-branch`, `lsn-push`

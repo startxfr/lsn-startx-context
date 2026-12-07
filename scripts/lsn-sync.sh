@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Bring fork main up to date with upstream (fast-forward only) and push it to the fork.
+# Bring the fork's main and devel up to date with upstream and push them to the fork.
 #
 # Usage: lsn-sync.sh [--no-push] [--rebase <branch>] [fork ...]
 #   (no fork)          sync every registered fork
-#   --no-push          update the local main only
-#   --rebase <branch>  then rebase that feature branch onto the new main
+#   --no-push          update the local branches only
+#   --rebase <branch>  then rebase that feature branch onto the new devel
 #                      (needs exactly one fork and a clean working tree)
 #
-# The fork main is a mirror of upstream: if it holds commits that upstream
-# does not have, the script stops and asks for a manual decision.
+# For each fork (ADR-0008):
+#   1. main  <- origin/main   fast-forward only (someone else may have pushed it)
+#   2. main  <- upstream/main fast-forward, or a signed merge commit when main
+#                             carries promoted STARTX work
+#   3. devel <- origin/devel  fast-forward only
+#   4. devel <- main          fast-forward, or a signed merge commit
+# then pushes main, and devel when it already exists on the fork.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
 
@@ -19,7 +24,8 @@ while (($#)); do
   case "$1" in
     --no-push) push=0 ;;
     --rebase) shift; rebase_branch="${1:-}"; [[ -n "$rebase_branch" ]] || lsn_die "--rebase needs a branch name" ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    -*) lsn_die "unknown option: $1" ;;
     *) args+=("$1") ;;
   esac
   shift
@@ -29,6 +35,24 @@ mapfile -t targets < <(lsn_targets "${args[@]+"${args[@]}"}")
 if [[ -n "$rebase_branch" && ${#targets[@]} -ne 1 ]]; then
   lsn_die "--rebase needs exactly one fork"
 fi
+dev="$LSN_DEVEL_BRANCH"
+
+# step <dir> <target> <source> <mode> <label>: integrate and report; exits on conflicts.
+step() {
+  local before after rc=0
+  before="$(git -C "$1" rev-parse --short "$2")"
+  lsn_integrate "$1" "$2" "$3" "$4" || rc=$?
+  ((rc == 2)) && exit 1
+  ((rc == 0)) || return 1
+  after="$(git -C "$1" rev-parse --short "$2")"
+  if [[ "$before" == "$after" ]]; then
+    lsn_ok "  $2 already contains $5"
+  elif [[ "$(git -C "$1" rev-parse "$2")" == "$(git -C "$1" rev-parse "$3^{commit}")" ]]; then
+    lsn_ok "  $2 fast-forwarded to $5 ($before..$after)"
+  else
+    lsn_ok "  $2 merged $5 ($after)"
+  fi
+}
 
 failed=0
 for name in "${targets[@]}"; do
@@ -39,47 +63,60 @@ for name in "${targets[@]}"; do
   fi
   dir="$(lsn_fork_dir "$name")"
   branch="$(lsn_registry_get "$name" branch)"
+  fork="$(lsn_registry_get "$name" fork)"
   lsn_ensure_remotes "$name"
 
   git -C "$dir" fetch --quiet --prune upstream
   git -C "$dir" fetch --quiet --prune origin
 
-  # The fork's main must never contain commits that upstream does not have.
-  if git -C "$dir" rev-parse --verify --quiet "origin/$branch" >/dev/null \
-     && ! git -C "$dir" merge-base --is-ancestor "origin/$branch" "upstream/$branch"; then
-    lsn_warn "  origin/$branch has commits that are not in upstream/$branch. The fork main is no longer a mirror."
-    lsn_warn "  Move those commits to a feature branch, then reset the fork main by hand. Skipped."
-    failed=1; continue
+  # --- main ---------------------------------------------------------------
+  if ! lsn_has_ref "$dir" "refs/heads/$branch"; then
+    start="upstream/$branch"; lsn_has_ref "$dir" "refs/remotes/origin/$branch" && start="origin/$branch"
+    git -C "$dir" branch --quiet --no-track "$branch" "$start"
   fi
+  if lsn_has_ref "$dir" "refs/remotes/origin/$branch"; then
+    step "$dir" "$branch" "origin/$branch" ff-only "origin/$branch" \
+      || { lsn_warn "  local $branch and origin/$branch have diverged: a person must decide. Skipped."; failed=1; continue; }
+  fi
+  step "$dir" "$branch" "upstream/$branch" merge "upstream/$branch" || { failed=1; continue; }
 
-  cur="$(lsn_current_branch "$dir")"
-  if git -C "$dir" rev-parse --verify --quiet "refs/heads/$branch" >/dev/null; then
-    if [[ "$cur" == "$branch" ]]; then
-      lsn_is_clean "$dir" || { lsn_warn "  $branch is checked out with uncommitted changes. Skipped."; failed=1; continue; }
-      git -C "$dir" merge --quiet --ff-only "upstream/$branch" \
-        || { lsn_warn "  local $branch cannot fast-forward to upstream. Skipped."; failed=1; continue; }
-    else
-      # Update the branch without checking it out; refuses anything but a fast-forward.
-      git -C "$dir" fetch --quiet upstream "$branch:$branch" \
-        || { lsn_warn "  local $branch cannot fast-forward to upstream. Skipped."; failed=1; continue; }
+  # --- devel --------------------------------------------------------------
+  has_dev=0
+  if lsn_has_ref "$dir" "refs/heads/$dev"; then
+    has_dev=1
+    if lsn_has_ref "$dir" "refs/remotes/origin/$dev"; then
+      step "$dir" "$dev" "origin/$dev" ff-only "origin/$dev" \
+        || { lsn_warn "  local $dev and origin/$dev have diverged: a person must decide. Skipped."; failed=1; continue; }
     fi
+    step "$dir" "$dev" "$branch" merge "$branch" || { failed=1; continue; }
   else
-    git -C "$dir" branch --quiet --track "$branch" "upstream/$branch"
+    lsn_warn "  no local $dev branch. Create it with: scripts/lsn-devel.sh $name"
   fi
-  lsn_ok "  local $branch = upstream/$branch ($(git -C "$dir" rev-parse --short "$branch"))"
 
+  # --- push ---------------------------------------------------------------
   if ((push)); then
     git -C "$dir" push --quiet origin "$branch:$branch" \
-      && lsn_ok "  pushed $branch to $(lsn_registry_get "$name" fork)" \
+      && lsn_ok "  pushed $branch to $fork" \
       || { lsn_warn "  push of $branch to the fork failed"; failed=1; }
+    if ((has_dev)); then
+      if lsn_has_ref "$dir" "refs/remotes/origin/$dev"; then
+        git -C "$dir" push --quiet origin "$dev:$dev" \
+          && lsn_ok "  pushed $dev to $fork" \
+          || { lsn_warn "  push of $dev to the fork failed"; failed=1; }
+      else
+        lsn_info "  $dev is local only; publish it with: scripts/lsn-devel.sh --push $name"
+      fi
+    fi
   fi
 
+  # --- rebase a feature branch ---------------------------------------------
   if [[ -n "$rebase_branch" ]]; then
-    [[ "$rebase_branch" != "$branch" ]] || lsn_die "refusing to rebase $branch onto itself"
+    lsn_is_reserved_branch "$rebase_branch" "$branch" && lsn_die "refusing to rebase $rebase_branch: only feature branches are rebased"
+    ((has_dev)) || lsn_die "no $dev branch to rebase onto; run scripts/lsn-devel.sh $name"
     lsn_is_clean "$dir" || lsn_die "working tree of $name is not clean; commit or stash first"
     git -C "$dir" switch --quiet "$rebase_branch"
-    if git -C "$dir" rebase --quiet "$branch"; then
-      lsn_ok "  rebased $rebase_branch onto $branch. Push it with: scripts/lsn-push.sh $name"
+    if git -C "$dir" rebase --quiet "$dev"; then
+      lsn_ok "  rebased $rebase_branch onto $dev. Push it with: scripts/lsn-push.sh $name"
     else
       lsn_warn "  rebase stopped on conflicts in $dir. Resolve them, then 'git rebase --continue' (or '--abort')."
       exit 1

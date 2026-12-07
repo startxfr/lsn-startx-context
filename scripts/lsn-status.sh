@@ -4,9 +4,10 @@
 # Usage: lsn-status.sh [--no-fetch] [fork ...]
 #   --no-fetch   do not contact GitHub, use the last fetched refs
 #
-# For each fork: clone present, current branch, uncommitted changes,
-# main vs upstream (behind = upstream commits to sync, ahead = must be 0),
-# and every local feature branch with its commits ahead of main and push state.
+# For each fork (ADR-0008): clone present, current branch, uncommitted changes,
+# main vs upstream (behind = to sync, ahead = promoted STARTX work), devel vs main
+# and vs the fork, and every local feature branch with its commits ahead of devel
+# and push state.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
 
@@ -15,7 +16,7 @@ args=()
 for a in "$@"; do
   case "$a" in
     --no-fetch) fetch=0 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *) args+=("$a") ;;
   esac
 done
@@ -42,39 +43,63 @@ for name in "${targets[@]}"; do
   dirty="$(git -C "$dir" status --porcelain | wc -l | tr -d ' ')"
   echo "  current branch : $cur   uncommitted files: $dirty"
 
-  if git -C "$dir" rev-parse --verify --quiet "upstream/$branch" >/dev/null; then
-    read -r ahead behind < <(git -C "$dir" rev-list --left-right --count "$branch...upstream/$branch" 2>/dev/null || echo "? ?")
-    state="in sync"
+  # counts <dir> <a> <b>: "<a-only> <b-only>"
+  counts() { git -C "$1" rev-list --left-right --count "$2...$3" 2>/dev/null || echo "? ?"; }
+  dev="$LSN_DEVEL_BRANCH"
+
+  if lsn_has_ref "$dir" "refs/remotes/upstream/$branch"; then
+    read -r ahead behind < <(counts "$dir" "$branch" "upstream/$branch")
+    state=""
     [[ "$behind" != 0 ]] && state="behind upstream by $behind (run lsn-sync)"
-    [[ "$ahead" != 0 ]] && state="${_c_red}DIVERGED: $ahead local commit(s) on $branch not in upstream${_c_off}"
-    echo "  local $branch    : $state"
-    if git -C "$dir" rev-parse --verify --quiet "origin/$branch" >/dev/null; then
-      read -r fa fb < <(git -C "$dir" rev-list --left-right --count "origin/$branch...upstream/$branch")
-      fstate="in sync"
-      [[ "$fb" != 0 ]] && fstate="behind upstream by $fb"
-      [[ "$fa" != 0 ]] && fstate="${_c_red}DIVERGED: $fa commit(s) on fork $branch not in upstream${_c_off}"
+    [[ "$ahead" != 0 ]] && state="${state:+$state, }$ahead commit(s) not in upstream (promoted work)"
+    echo "  local $branch    : ${state:-in sync with upstream}"
+    if lsn_has_ref "$dir" "refs/remotes/origin/$branch"; then
+      read -r la ob < <(counts "$dir" "$branch" "origin/$branch")
+      fstate="in sync with local"
+      [[ "$la" != 0 ]] && fstate="$la commit(s) to push"
+      [[ "$ob" != 0 ]] && fstate="${_c_red}$ob commit(s) on the fork not in local $branch${_c_off}"
       echo "  fork $branch     : $fstate"
     fi
   else
     lsn_warn "  upstream/$branch unknown (fetch first)"
   fi
 
-  mapfile -t features < <(git -C "$dir" for-each-ref --format='%(refname:short)' refs/heads | grep -vx "$branch" || true)
+  if lsn_has_ref "$dir" "refs/heads/$dev"; then
+    read -r da db < <(counts "$dir" "$dev" "$branch")
+    dstate="+$da commit(s) to promote"
+    [[ "$da" == 0 ]] && dstate="nothing to promote"
+    [[ "$db" != 0 ]] && dstate="$dstate, ${_c_ylw}behind $branch by $db (run lsn-sync)${_c_off}"
+    if lsn_has_ref "$dir" "refs/remotes/origin/$dev"; then
+      read -r la ob < <(counts "$dir" "$dev" "origin/$dev")
+      push="pushed"
+      [[ "$la" != 0 ]] && push="$la to push"
+      [[ "$ob" != 0 ]] && push="${_c_red}$ob on the fork not in local $dev${_c_off}"
+    else
+      push="local only"
+    fi
+    echo "  local $dev   : $dstate; $push"
+  else
+    echo "  local $dev   : ${_c_ylw}missing (run lsn-devel.sh $name)${_c_off}"
+  fi
+
+  base="$dev"; lsn_has_ref "$dir" "refs/heads/$dev" || base="$branch"
+  mapfile -t features < <(git -C "$dir" for-each-ref --format='%(refname:short)' refs/heads \
+    | grep -vx -e "$branch" -e "$dev" || true)
   if ((${#features[@]} == 0)); then
     echo "  feature branches: none"
   else
     echo "  feature branches:"
     for fb_name in "${features[@]}"; do
-      n_ahead="$(git -C "$dir" rev-list --count "$branch..$fb_name" 2>/dev/null || echo '?')"
-      n_base="$(git -C "$dir" rev-list --count "$fb_name..$branch" 2>/dev/null || echo '?')"
-      if git -C "$dir" rev-parse --verify --quiet "origin/$fb_name" >/dev/null; then
+      read -r n_ahead n_base < <(counts "$dir" "$fb_name" "$base")
+      merged=""; [[ "$n_ahead" == 0 ]] && merged=" (merged into $base)"
+      if lsn_has_ref "$dir" "refs/remotes/origin/$fb_name"; then
         unpushed="$(git -C "$dir" rev-list --count "origin/$fb_name..$fb_name")"
         push="pushed"; [[ "$unpushed" != 0 ]] && push="$unpushed unpushed"
       else
         push="not on fork"
       fi
       flag=""; lsn_valid_branch_name "$fb_name" || flag="  ${_c_ylw}(name does not follow <type>/<slug>)${_c_off}"
-      printf '    %-45s +%s commits, %s behind %s, %s%s\n' "$fb_name" "$n_ahead" "$n_base" "$branch" "$push" "$flag"
+      printf '    %-45s +%s commits, %s behind %s, %s%s%s\n' "$fb_name" "$n_ahead" "$n_base" "$base" "$push" "$merged" "$flag"
     done
   fi
 done
