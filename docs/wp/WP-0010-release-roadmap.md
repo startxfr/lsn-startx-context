@@ -1,7 +1,7 @@
 # WP-0010: Release roadmap, December 2026 to September 2027
 
-- Status: draft
-- Owner: –
+- Status: ready
+- Owner: lsn-main (Claude session, coordination)
 - Created: 2026-12-07 · Updated: 2026-12-07
 - Related: [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
   [WP-0001](WP-0001-local-kind-environment.md), [WP-0003](WP-0003-openshift-platform-baseline.md),
@@ -61,6 +61,8 @@ Prerequisites for the user, before `v0.1`:
 - [ ] By 2026-12-10: give the go-ahead to start the operator scaffold.
 - [ ] First half of December: provision the AWS account and the SNO lab
       ([WP-0003](WP-0003-openshift-platform-baseline.md)), so that `v0.4` can pass its SNO gate.
+- [ ] By 2026-12-16: assign the "charts and identity" workstream (WP-0004 to WP-0009), since
+      `v0.3` (2026-12-23) already needs the Docs chart from `lsn-docs` `devel` (WP-0004).
 
 Roadmap tasks:
 

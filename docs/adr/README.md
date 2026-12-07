@@ -26,5 +26,5 @@ ADR pointing to them ([rule R7](../rules.md#r7-adrs-and-work-packages-live-here-
 | [ADR-0014](ADR-0014-deployment-waves-and-mvp.md) | Deployment waves and MVP scope | accepted | 2026-12-07 |
 | [ADR-0015](ADR-0015-startx-artifact-registry.md) | STARTX artifacts published on `quay.io/startx-lsn` | accepted | 2026-12-07 |
 | [ADR-0016](ADR-0016-devel-branch-in-startx-repositories.md) | `devel` integration branch in the STARTX repositories | accepted | 2026-12-07 |
-| [ADR-0017](ADR-0017-release-cadence-and-versioning.md) | Release cadence, versioning and test gates | proposed | 2026-12-07 |
+| [ADR-0017](ADR-0017-release-cadence-and-versioning.md) | Release cadence, versioning and test gates | accepted | 2026-12-07 |
 | [ADR-0018](ADR-0018-secret-scanning-pre-commit-hook.md) | Secret scanning before every commit | accepted | 2026-12-07 |

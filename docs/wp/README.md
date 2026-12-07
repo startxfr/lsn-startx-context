@@ -15,7 +15,7 @@ upstream pull request records the decision and the PR link (rule R6).
 | [WP-0007](WP-0007-identity-keycloak-realm.md) | Keycloak realm and ProConnect brokering | draft | – |
 | [WP-0008](WP-0008-mvp-integration-openshift.md) | MVP integration on OpenShift: Docs, Drive, Messages | draft | – |
 | [WP-0009](WP-0009-messages-configurable-search-index.md) | Messages: configurable OpenSearch index name | draft | – |
-| [WP-0010](WP-0010-release-roadmap.md) | Release roadmap, December 2026 to September 2027 | draft | – |
+| [WP-0010](WP-0010-release-roadmap.md) | Release roadmap, December 2026 to September 2027 | ready | lsn-main |
 
 ## Planned
 

@@ -1,6 +1,6 @@
 # ADR-0017: Release cadence, versioning and test gates
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-07
 - Deciders: STARTX La Suite numérique team
 - Related: [WP-0010](../wp/WP-0010-release-roadmap.md), [ADR-0014](ADR-0014-deployment-waves-and-mvp.md),
@@ -45,7 +45,11 @@ A release is cut only if its gates pass. A missed gate moves the release, not th
   (lsn-operator ADR-0009). It is not redefined here.
 - Suite release: calendar versioning such as `2027.1.0`, an OCI manifest that names the
   minimum operator version and the releases it upgrades from (lsn-operator ADR-0006).
-- Fork charts: SemVer, published from the `devel` branch of each fork.
+- Fork charts: SemVer, published from the `devel` branch of each fork
+  ([ADR-0015](ADR-0015-startx-artifact-registry.md)). The version is the upstream chart
+  version with a `-startx.N` pre-release suffix (e.g. `4.2.0-startx.3`), so that a fork
+  chart is never mistaken for the upstream release with the same number. The suite release
+  pins each chart by digest, so the pre-release ordering does not affect the operator.
 - Compatibility matrix: which operator minor supports which suite release and chart
   versions. It is updated at every operator minor and published with the release notes.
 
@@ -72,7 +76,8 @@ published in its catalog (capability level II, lsn-operator ADR-0009). The API m
 **Charts and upstream.** Until `v1.0`, the operator consumes charts from the `devel` branch
 of the forks ([ADR-0012](ADR-0012-openshift-support-in-upstream-charts.md)). Pull requests
 towards upstream are decided one topic at a time (rule R6) and opened by hand, after `v1.0`.
-The `community-operators-prod` pull request is opened by the user, not by automation (rule R5).
+The `community-operators-prod` pull request is opened by the user, not by automation (same
+principle as rule R5).
 
 ## Consequences
 
