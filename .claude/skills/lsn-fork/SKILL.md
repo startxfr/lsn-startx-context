@@ -27,8 +27,8 @@ The script:
 3. Appends the fork to `lsn-startx-context/forks.tsv`.
 4. Clones it (full history) next to `lsn-startx-context`, sets `origin` and
    `upstream`, and disables pushes to `upstream`.
-5. Creates `devel` from `main`, pushes it and makes it the default branch of the
-   fork on GitHub (`lsn-devel.sh --default`).
+5. Creates `devel` from `main`, pushes it, and leaves the clone on `devel`. `main`
+   stays the fork's GitHub default branch (ADR-0019).
 
 Then commit the registry change in `lsn-startx-context` (Conventional Commits,
 e.g. `chore(forks): register lsn-find`), and add the fork to the table in
@@ -48,7 +48,6 @@ The clone also gets a local `devel` (tracking `origin/devel` when the fork has o
 ```bash
 lsn-startx-context/scripts/lsn-devel.sh                       # local devel on every cloned fork
 lsn-startx-context/scripts/lsn-devel.sh --push docs           # publish it to startxfr
-lsn-startx-context/scripts/lsn-devel.sh --default docs        # publish and make it the default branch
 ```
 
 An existing local `devel` is never changed. Publishing writes to GitHub: only on

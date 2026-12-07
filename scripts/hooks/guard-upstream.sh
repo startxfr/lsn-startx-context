@@ -42,9 +42,8 @@ target_repo() {
 # main and devel are managed by the lsn-* scripts.
 is_fork() { git -C "$1" remote get-url upstream >/dev/null 2>&1; }
 
-# own_direct_devel TOP: for a STARTX repository without upstream listed in
-# repos.tsv (ADR-0016), print its "direct commits on devel" flag (yes|no);
-# print nothing for any other repository.
+# own_direct_devel TOP: for a STARTX repository listed in repos.tsv (ADR-0016),
+# print its 4th column (now "yes" for all, ADR-0019); nothing for other repositories.
 LSN_CTX_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 own_direct_devel() {
   [[ -f "$LSN_CTX_DIR/repos.tsv" ]] || return 0
@@ -68,7 +67,7 @@ if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push ]]
   if ((allow_main_push == 0)) && [[ "$cmd" =~ push[^\;\&\|]*([[:space:]]|:)(main|master|devel)([[:space:]]|$) ]]; then
     top="$(target_repo push)"
     if [[ -z "$top" ]] || is_managed "$top"; then
-      deny "pushing main or devel of $(basename "${top:-this repository}") by hand is forbidden. Use scripts/lsn-sync.sh, lsn-merge.sh, lsn-promote.sh or lsn-devel.sh, or lsn-push.sh (feature branches, and devel where repos.tsv allows direct commits)."
+      deny "pushing main or devel of $(basename "${top:-this repository}") by hand is forbidden. Push devel with scripts/lsn-push.sh (ADR-0019); main moves with scripts/lsn-sync.sh and lsn-promote.sh."
     fi
   fi
 fi
@@ -88,16 +87,14 @@ if [[ "$cmd" =~ gh[[:space:]] && "$cmd" =~ $UPSTREAM_ORGS_RE/ ]]; then
   fi
 fi
 
-# --- no commit on main or devel of a fork or STARTX repository --------------
-# Exception (ADR-0016): direct commits on devel where repos.tsv says "yes".
+# --- no commit on main of a fork or STARTX repository ---------------------
+# devel is the single working branch (ADR-0019): direct commits on it are allowed.
 if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit ]] && [[ -n "$cwd" ]]; then
   top="$(target_repo commit)"
   if [[ -n "$top" && "$(basename "$top")" == lsn-* ]] && is_managed "$top"; then
     br="$(git -C "$top" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
-    if [[ "$br" == "devel" && "$(own_direct_devel "$top")" == "yes" ]]; then
-      :
-    elif [[ "$br" == "main" || "$br" == "master" || "$br" == "devel" ]]; then
-      deny "committing on $br of $(basename "$top") is forbidden: work on a feature branch (scripts/lsn-branch.sh) and merge it with scripts/lsn-merge.sh; main only moves with scripts/lsn-promote.sh."
+    if [[ "$br" == "main" || "$br" == "master" ]]; then
+      deny "committing on $br of $(basename "$top") is forbidden: work on devel (ADR-0019); main only receives devel (scripts/lsn-promote.sh) and upstream (scripts/lsn-sync.sh)."
     fi
   fi
 fi

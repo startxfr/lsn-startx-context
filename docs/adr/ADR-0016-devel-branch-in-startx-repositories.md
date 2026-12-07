@@ -1,6 +1,6 @@
 # ADR-0016: `devel` integration branch in the STARTX repositories
 
-- Status: accepted
+- Status: accepted, amended by [ADR-0019](ADR-0019-devel-single-working-branch.md) (direct commits on `devel`, `main` stays the GitHub default branch)
 - Date: 2026-12-07
 - Deciders: STARTX La Suite numérique team
 - Related: extends [ADR-0008](ADR-0008-devel-integration-branch.md),

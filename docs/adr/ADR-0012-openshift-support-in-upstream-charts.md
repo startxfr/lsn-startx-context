@@ -30,8 +30,8 @@ in a STARTX overlay repository, or inside the operator.
 
 Chosen option 1.
 
-- **Where the work happens**: chart changes are made on feature branches of the `lsn-*` forks
-  and merged into `devel` ([ADR-0008](ADR-0008-devel-integration-branch.md)).
+- **Where the work happens**: chart changes are made on `devel` of the `lsn-*` forks
+  ([ADR-0008](ADR-0008-devel-integration-branch.md), [ADR-0019](ADR-0019-devel-single-working-branch.md)).
   - Missing charts are written in the fork too, at the usual path. Messages goes in
     `src/helm/messages`, under the MIT licence.
 - **Common values contract** across the charts:

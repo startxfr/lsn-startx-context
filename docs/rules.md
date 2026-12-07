@@ -38,28 +38,29 @@ Every fork has two long-lived branches
 - `devel` is the integration branch: it receives feature branches through the
   `lsn-merge` skill and `main` through `lsn-sync`.
 
-Nobody commits directly on `main` or `devel`, and they are only pushed by the
-`lsn-*` scripts. Every new fork gets a `devel` branch (`lsn-fork`).
+Nobody commits on `main`. `devel` is the single working branch, checked out in every
+clone, and changes are committed directly on it
+([ADR-0019](adr/ADR-0019-devel-single-working-branch.md)). Both are only pushed by the
+`lsn-*` scripts. Every new fork gets a `devel` branch (`lsn-fork`), and `main` stays the
+GitHub default branch of every repository.
 
 The STARTX repositories without upstream listed in [`repos.tsv`](../repos.tsv)
 (`lsn-startx-context`, `lsn-operator`) follow the same model without the upstream
 steps ([ADR-0016](adr/ADR-0016-devel-branch-in-startx-repositories.md)):
 
 - `main` only moves through `lsn-promote`, and stays their GitHub default branch.
-- Small changes may be committed directly on `devel` where `repos.tsv` allows it.
-  Today that is only `lsn-startx-context`, and `lsn-push` pushes that `devel`.
+- Changes are committed directly on `devel`, as in the forks, and `lsn-push` pushes it.
 
-## R4. Work on feature branches
+## R4. Work on devel
 
-Every change lives on a branch named `<type>/<slug>` (types: `feat`, `fix`,
-`docs`, `chore`, `refactor`, `test`, `ci`, `perf`, `build`; kebab-case slug),
-started from a freshly synced `devel` with the `lsn-branch` skill, committed with
-the `lsn-push` skill, and merged into `devel` with the `lsn-merge` skill, which then
-deletes it locally and on the fork. A feature branch may stay local (`lsn-push --local`):
-only `main` and `devel` must be on the fork. Push it only to share or back it up. Feature branches are rebased on `devel` when it moves; `main` and `devel`
-are never rebased. The same applies to the STARTX repositories of `repos.tsv`, with
-one exception: small changes committed directly on `devel` where `repos.tsv` allows it
-(R3).
+Changes are committed directly on `devel` with the `lsn-push` skill: `--local` commits
+without pushing, and a plain `lsn-push` pushes `devel` (never forced) once the change is
+reviewed. Several sessions may share a checkout: stage only your own files (`git add
+<paths>`, not `-a`). Commit messages follow R9.
+
+A feature branch `<type>/<slug>` is optional, for an experiment that may be dropped. It
+stays local, starts from a synced `devel` (`lsn-branch`), and is merged and deleted by
+`lsn-merge`. `main` and `devel` are never rebased.
 
 ## R5. Pull requests are opened by hand
 
@@ -105,9 +106,8 @@ Documents, code, comments, commit messages, ADRs and WPs are written in English
 
 - Every fork's `upstream` remote has its push URL disabled.
 - The Claude Code guard hook ([`scripts/hooks/guard-upstream.sh`](../scripts/hooks/guard-upstream.sh))
-  blocks pushes to upstream, manual pushes of and commits on the `main` or `devel` of a
-  fork or of a repository listed in `repos.tsv` (except direct commits on `devel` where
-  `repos.tsv` allows them), `gh pr create`, and GitHub write actions on upstream organisations.
+  blocks pushes to upstream, manual pushes of `main` or `devel` and commits on `main` of a
+  fork or of a repository listed in `repos.tsv` (commits on `devel` are the norm, ADR-0019), `gh pr create`, and GitHub write actions on upstream organisations.
 - Every workspace repository has a secret-scanning git pre-commit hook (gitleaks,
   [ADR-0018](adr/ADR-0018-secret-scanning-pre-commit-hook.md)), installed by `scripts/lsn-hooks.sh`.
   The guard hook refuses `git commit --no-verify`, `core.hooksPath` changes and hand edits of

@@ -50,7 +50,7 @@ upstream, so the upstream steps are skipped (ADR-0016):
 
 - `main` only moves through `lsn-promote`, and stays their GitHub default branch.
 - Commits use Conventional Commits (`docs(adr): ...`), signed with `-S`, without sign-off.
-- `lsn-startx-context` allows small commits directly on `devel`; `lsn-push.sh startx-context`
-  then pushes `devel`. `lsn-operator` requires feature branches.
+- Like the forks, both commit directly on `devel` (ADR-0019); `lsn-push.sh <repo> --local`
+  commits, `lsn-push.sh <repo>` pushes `devel`. Feature branches are optional.
 
 Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).

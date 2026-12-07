@@ -9,8 +9,7 @@ behind it are in [rules.md](rules.md).
 flowchart LR
   U["upstream<br/>suitenumerique/docs"] -- "lsn-sync<br/>(fast-forward or merge)" --> M["main<br/>startxfr/lsn-docs"]
   M -- "lsn-sync<br/>(merge main)" --> D["devel"]
-  D -- "lsn-branch" --> FB["feature branch<br/>feat/my-change"]
-  FB -- "lsn-merge<br/>(--no-ff)" --> D
+  D -- "lsn-push<br/>(commit on devel)" --> D
   D -- "lsn-promote<br/>(fast-forward)" --> M
   M -. "PR opened by hand,<br/>after a team decision" .-> U
 ```
@@ -20,13 +19,14 @@ flowchart LR
   (`git remote get-url --push upstream` shows `DISABLED-no-push-to-upstream`).
 - `main` = upstream plus the work we promoted; the source of pull requests to
   upstream. Moved only by `lsn-sync` and `lsn-promote`.
-- `devel` = integration branch of our features. Moved only by `lsn-sync` and
-  `lsn-merge`.
-- `<type>/<slug>` = one change, started from `devel`, committed with `lsn-push`
-  (`--local` keeps it off the fork), merged back into `devel` by `lsn-merge`, which
-  deletes it. Only `main` and `devel` must be on the fork.
+- `devel` = the single working branch, checked out in every clone. Changes are
+  committed on it with `lsn-push --local` and pushed with `lsn-push` (never forced).
+- `main` stays the GitHub default branch of every fork.
+- `<type>/<slug>` = optional local feature branch for an experiment (`lsn-branch`),
+  merged and deleted by `lsn-merge`.
 
-Decision and trade-offs: [ADR-0008](adr/ADR-0008-devel-integration-branch.md).
+Decision and trade-offs: [ADR-0008](adr/ADR-0008-devel-integration-branch.md),
+[ADR-0019](adr/ADR-0019-devel-single-working-branch.md).
 
 ## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
 
@@ -37,17 +37,14 @@ their options are in [`repos.tsv`](../repos.tsv).
 
 ```mermaid
 flowchart LR
-  FB["feature branch<br/>docs/my-change"] -- "lsn-merge<br/>(--no-ff, signed)" --> D["devel"]
-  D -- "lsn-branch" --> FB
+  D["devel"] -- "lsn-push<br/>(commit on devel)" --> D
   D -- "lsn-promote<br/>(fast-forward)" --> M["main<br/>(GitHub default)"]
 ```
 
 | I want to… | Command |
 |---|---|
-| Start a change | `scripts/lsn-branch.sh startx-context docs/my-change` |
-| Commit and push it | `scripts/lsn-push.sh startx-context -a -m "docs(adr): add ADR-0017"` |
-| Merge it into devel | `scripts/lsn-merge.sh startx-context docs/my-change` |
-| Small fix straight on devel (lsn-startx-context only) | `git switch devel`, then `scripts/lsn-push.sh startx-context -a -m "docs: fix typo"` |
+| Commit a change on devel | `git add <files>`, then `scripts/lsn-push.sh startx-context --local -m "docs(adr): add ADR-0020"` |
+| Push devel once reviewed | `scripts/lsn-push.sh startx-context` |
 | Publish reviewed work on main | `scripts/lsn-promote.sh startx-context` |
 
 Commits use Conventional Commits, signed with `-S`, without sign-off. Use `operator`
@@ -89,14 +86,13 @@ script. Run `make help` for the list, for example
 |---|---|---|
 | Where do we stand? | `lsn-startx-context/scripts/lsn-status.sh` | `lsn-status` |
 | Get upstream updates | `lsn-startx-context/scripts/lsn-sync.sh` | `lsn-sync` |
-| Start a change | `lsn-startx-context/scripts/lsn-branch.sh docs feat/my-change` | `lsn-branch` |
-| Commit and push | `lsn-startx-context/scripts/lsn-push.sh docs -a -m "✨(scope) title"` | `lsn-push` |
-| Upstream or devel moved | `lsn-startx-context/scripts/lsn-sync.sh --rebase feat/my-change docs` then `lsn-push.sh docs` | `lsn-sync`, `lsn-push` |
-| Change finished | `lsn-startx-context/scripts/lsn-merge.sh docs feat/my-change` | `lsn-merge` |
+| Commit on devel | `git -C lsn-docs add <files>`, then `lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(scope) title"` | `lsn-push` |
+| Push devel | `lsn-startx-context/scripts/lsn-push.sh docs` | `lsn-push` |
+| Optional experiment branch | `lsn-branch.sh docs feat/my-try`, later `lsn-merge.sh docs feat/my-try` | `lsn-branch`, `lsn-merge` |
 | Prepare an upstream PR | `lsn-startx-context/scripts/lsn-promote.sh docs` | `lsn-promote` |
 | Open the upstream PR | by hand, from the URL printed by `lsn-promote.sh` | – |
 | New upstream repo | `lsn-startx-context/scripts/lsn-fork.sh suitenumerique/find` | `lsn-fork` |
-| Publish devel of a fork | `lsn-startx-context/scripts/lsn-devel.sh --push --default docs` | `lsn-fork` |
+| Publish devel of a fork | `lsn-startx-context/scripts/lsn-devel.sh --push docs` | `lsn-fork` |
 
 ## Contributing a change upstream
 

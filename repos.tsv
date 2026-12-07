@@ -4,4 +4,4 @@
 #
 # name	repository (owner/repo)	main branch	direct commits on devel (yes|no)
 lsn-startx-context	startxfr/lsn-startx-context	main	yes
-lsn-operator	startxfr/lsn-operator	main	no
+lsn-operator	startxfr/lsn-operator	main	yes

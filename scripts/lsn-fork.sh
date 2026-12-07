@@ -4,8 +4,8 @@
 #
 # Usage:
 #   lsn-fork.sh <upstream-owner>/<repo>      fork (if needed), clone, register, and
-#                                            create devel, push it and make it the
-#                                            fork's default branch (ADR-0008)
+#                                            create devel and push it; main stays the
+#                                            fork's GitHub default branch (ADR-0019)
 #   lsn-fork.sh --clone-only <fork>          clone an already registered fork
 #   lsn-fork.sh --clone-only --all           clone every registered fork missing locally
 #   (a clone also gets a local devel, from origin/devel when the fork has one)
@@ -28,6 +28,10 @@ clone_fork() {
   git -C "$dir" fetch --quiet upstream
   "$LSN_CONTEXT_DIR/scripts/lsn-devel.sh" "$name" >/dev/null
   "$LSN_CONTEXT_DIR/scripts/lsn-hooks.sh" "$name" >/dev/null
+  # devel is the single local working branch (ADR-0019).
+  if [[ "$(lsn_current_branch "$dir")" == "$(lsn_registry_get "$name" branch)" ]] && lsn_is_clean "$dir"; then
+    git -C "$dir" switch --quiet "$LSN_DEVEL_BRANCH"
+  fi
   lsn_ok "$name ready: origin=$fork, upstream=$(lsn_registry_get "$name" upstream) (push disabled), local $LSN_DEVEL_BRANCH"
 }
 
@@ -91,4 +95,4 @@ else
 fi
 
 clone_fork "$name"
-"$LSN_CONTEXT_DIR/scripts/lsn-devel.sh" --default "$name"
+"$LSN_CONTEXT_DIR/scripts/lsn-devel.sh" --push "$name"

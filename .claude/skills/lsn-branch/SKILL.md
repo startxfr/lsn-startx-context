@@ -1,12 +1,13 @@
 ---
 name: lsn-branch
-description: Start a feature branch in a STARTX lsn-* fork, or in lsn-startx-context / lsn-operator, from a freshly synced devel, with the <type>/<slug> naming rule enforced. Use whenever code or documents are about to be changed in a fork of La Suite numérique or in a STARTX repository.
+description: Start an optional local feature branch in a STARTX lsn-* fork, or in lsn-startx-context / lsn-operator, from a freshly synced devel, with the <type>/<slug> naming rule enforced. Changes normally go directly on devel (ADR-0019); use this only for an experiment that may be dropped, or when the user asks for a branch.
 ---
 
 # lsn-branch
 
-Rule R4: every change in a fork lives on a feature branch started from `devel`
-(ADR-0008). Never commit on `main` or `devel` (the guard hook blocks it).
+Rule R4 and ADR-0019: changes are committed directly on `devel`. A feature branch is
+optional, for an experiment; it stays local and `lsn-merge` deletes it once merged.
+Never commit on `main` (the guard hook blocks it).
 
 ## Run
 
@@ -40,7 +41,7 @@ upstream, so the upstream steps are skipped (ADR-0016):
 
 - `main` only moves through `lsn-promote`, and stays their GitHub default branch.
 - Commits use Conventional Commits (`docs(adr): ...`), signed with `-S`, without sign-off.
-- `lsn-startx-context` allows small commits directly on `devel`; `lsn-push.sh startx-context`
-  then pushes `devel`. `lsn-operator` requires feature branches.
+- Like the forks, both commit directly on `devel` (ADR-0019); `lsn-push.sh <repo> --local`
+  commits, `lsn-push.sh <repo>` pushes `devel`. Feature branches are optional.
 
 Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).

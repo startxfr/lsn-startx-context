@@ -43,7 +43,7 @@ cur="$(lsn_current_branch "$dir")"
 own=0; lsn_is_own "$name" && own=1
 on_devel=0
 if [[ "$cur" == "$LSN_DEVEL_BRANCH" && "$(lsn_registry_get "$name" direct_devel)" == yes ]]; then
-  on_devel=1   # direct commits on devel allowed for this STARTX repository (ADR-0016)
+  on_devel=1   # devel is the single working branch (ADR-0019)
 elif lsn_is_reserved_branch "$cur" "$branch"; then
   lsn_die "refusing to commit or push on $cur: work on a feature branch (scripts/lsn-branch.sh)"
 else
@@ -71,8 +71,11 @@ fi
 
 if ((local_only)); then
   [[ -n "$title" ]] || lsn_die "--local only commits: give a title with -m"
-  ((on_devel)) && lsn_die "--local is for feature branches; devel is shared and must be pushed"
-  lsn_info "kept local (R4); merge it when done: scripts/lsn-merge.sh $name $cur"
+  if ((on_devel)); then
+    lsn_info "kept local; push $cur when reviewed: scripts/lsn-push.sh $name"
+  else
+    lsn_info "kept local (R4); merge it when done: scripts/lsn-merge.sh $name $cur"
+  fi
   exit 0
 fi
 

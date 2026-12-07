@@ -61,7 +61,7 @@ lsn_is_own() { lsn_own_rows | awk -F'\t' -v n="$1" '$1 == n { found=1 } END { ex
 # lsn_registry_get <name> <field: upstream|fork|branch|direct_devel>
 # Works for forks (forks.tsv) and STARTX repositories (repos.tsv). For the latter,
 # "upstream" is empty and "fork" is the repository itself. "direct_devel" is "yes"
-# when direct commits on devel are allowed (never for forks).
+# when direct commits on devel are allowed: every repository since ADR-0019.
 lsn_registry_get() {
   local name="$1" field="$2" col
   if lsn_is_own "$name"; then
@@ -74,7 +74,7 @@ lsn_registry_get() {
   fi
   case "$field" in
     upstream) col=2 ;; fork) col=3 ;; branch) col=4 ;;
-    direct_devel) echo no; return 0 ;;
+    direct_devel) echo yes; return 0 ;;   # ADR-0019
     *) lsn_die "unknown registry field: $field" ;;
   esac
   lsn_registry_rows | awk -F'\t' -v n="$name" -v c="$col" '$1 == n { print $c; found=1 } END { exit !found }' \

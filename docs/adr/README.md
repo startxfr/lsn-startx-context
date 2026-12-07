@@ -17,7 +17,7 @@ ADR pointing to them ([rule R7](../rules.md#r7-adrs-and-work-packages-live-here-
 | [ADR-0005](ADR-0005-language-and-commit-conventions.md) | English everywhere, per-repository commit conventions | accepted | 2026-12-07 |
 | [ADR-0006](ADR-0006-local-kind-test-environment.md) | Local kind test environment | accepted | 2026-12-07 |
 | [ADR-0007](ADR-0007-lsn-operator.md) | `lsn-operator`: a Go Kubernetes operator for the suite | accepted | 2026-12-07 |
-| [ADR-0008](ADR-0008-devel-integration-branch.md) | `devel` integration branch in every fork | accepted | 2026-12-07 |
+| [ADR-0008](ADR-0008-devel-integration-branch.md) | `devel` integration branch in every fork | accepted, amended by ADR-0019 | 2026-12-07 |
 | [ADR-0009](ADR-0009-openshift-target-platforms.md) | OpenShift target platforms (OCP/OKD 4.22, SNO, compact, prod) | accepted | 2026-12-07 |
 | [ADR-0010](ADR-0010-infrastructure-providers.md) | Infrastructure providers on OpenShift | accepted | 2026-12-07 |
 | [ADR-0011](ADR-0011-identity-federation-keycloak-broker.md) | Identity federation: Keycloak always, ProConnect brokered | accepted | 2026-12-07 |
@@ -25,6 +25,7 @@ ADR pointing to them ([rule R7](../rules.md#r7-adrs-and-work-packages-live-here-
 | [ADR-0013](ADR-0013-media-auth-proxy.md) | In-chart media auth proxy instead of ingress-nginx annotations | accepted | 2026-12-07 |
 | [ADR-0014](ADR-0014-deployment-waves-and-mvp.md) | Deployment waves and MVP scope | accepted | 2026-12-07 |
 | [ADR-0015](ADR-0015-startx-artifact-registry.md) | STARTX artifacts published on `quay.io/startx_lsn` | accepted | 2026-12-07 |
-| [ADR-0016](ADR-0016-devel-branch-in-startx-repositories.md) | `devel` integration branch in the STARTX repositories | accepted | 2026-12-07 |
+| [ADR-0016](ADR-0016-devel-branch-in-startx-repositories.md) | `devel` integration branch in the STARTX repositories | accepted, amended by ADR-0019 | 2026-12-07 |
 | [ADR-0017](ADR-0017-release-cadence-and-versioning.md) | Release cadence, versioning and test gates | accepted | 2026-12-07 |
 | [ADR-0018](ADR-0018-secret-scanning-pre-commit-hook.md) | Secret scanning before every commit | accepted | 2026-12-07 |
+| [ADR-0019](ADR-0019-devel-single-working-branch.md) | `devel` is the single working branch, `main` stays the GitHub default | accepted | 2026-12-07 |

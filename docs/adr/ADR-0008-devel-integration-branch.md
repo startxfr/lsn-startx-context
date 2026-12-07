@@ -1,6 +1,6 @@
 # ADR-0008: `devel` integration branch in every fork
 
-- Status: accepted
+- Status: accepted, amended by [ADR-0019](ADR-0019-devel-single-working-branch.md) (direct commits on `devel`, `main` stays the GitHub default branch)
 - Date: 2026-12-07
 - Deciders: STARTX La Suite numérique team
 - Related: supersedes [ADR-0003](ADR-0003-fork-branching-and-upstream-sync.md),

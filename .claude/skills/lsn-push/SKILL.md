@@ -1,12 +1,21 @@
 ---
 name: lsn-push
-description: Commit and push the current feature branch to startxfr. In a STARTX lsn-* fork, the commit follows the upstream gitmoji convention and is signed off. In lsn-startx-context / lsn-operator it uses Conventional Commits; in lsn-startx-context it can also commit and push devel directly. Then hand the user the compare URL. Use when work on a feature branch (or a small fix on lsn-startx-context devel) is ready to be saved or shared.
+description: Commit on devel (the single working branch, ADR-0019) and push it to startxfr, or commit only with --local. In a STARTX lsn-* fork, the commit follows the upstream gitmoji convention and is signed off; in lsn-startx-context / lsn-operator it uses Conventional Commits. Also works on an optional local feature branch. Use whenever a change in a fork or STARTX repository is ready to be committed, and again to push devel once reviewed.
 ---
 
 # lsn-push
 
-Pushes go to the `startxfr` fork only (rule R1), and only for feature branches:
-the script refuses `main` and `devel` (ADR-0008). Pull requests are opened by a
+Rule R4 and ADR-0019: changes are committed directly on `devel`, the single working
+branch. Pushes go to the `startxfr` fork only (rule R1); `devel` is never force-pushed,
+and the script refuses `main`. Stage only your own files: several sessions may share a
+checkout.
+
+```bash
+lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(helm) allow extra env vars on yhub"  # commit on devel
+lsn-startx-context/scripts/lsn-push.sh docs                                                    # push devel once reviewed
+```
+
+On an optional feature branch the same commands apply. Pull requests are opened by a
 person, never by Claude (rule R5): the guard hook blocks `gh pr create`.
 
 ## Run
@@ -16,7 +25,7 @@ person, never by Claude (rule R5): the guard hook blocks `gh pr create`.
 lsn-startx-context/scripts/lsn-push.sh docs -m "✨(helm) allow extra env vars on yhub"
 # stage everything, commit with a body, push
 lsn-startx-context/scripts/lsn-push.sh docs -a -m "🐛(backend) fix share link expiry" -b "Explain why..."
-# commit only: the feature branch stays local until lsn-merge (rule R4)
+# commit only (on devel, or on a local feature branch until lsn-merge)
 lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(helm) allow extra env vars on yhub"
 # only push (e.g. after a rebase by lsn-sync)
 lsn-startx-context/scripts/lsn-push.sh docs
@@ -57,7 +66,7 @@ upstream, so the upstream steps are skipped (ADR-0016):
 
 - `main` only moves through `lsn-promote`, and stays their GitHub default branch.
 - Commits use Conventional Commits (`docs(adr): ...`), signed with `-S`, without sign-off.
-- `lsn-startx-context` allows small commits directly on `devel`; `lsn-push.sh startx-context`
-  then pushes `devel`. `lsn-operator` requires feature branches.
+- Like the forks, both commit directly on `devel` (ADR-0019); `lsn-push.sh <repo> --local`
+  commits, `lsn-push.sh <repo>` pushes `devel`. Feature branches are optional.
 
 Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).

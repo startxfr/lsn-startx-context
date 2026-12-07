@@ -47,7 +47,8 @@ for name in "${targets[@]}"; do
 
   cur="$(lsn_current_branch "$dir")"
   dirty="$(git -C "$dir" status --porcelain | wc -l | tr -d ' ')"
-  echo "  current branch : $cur   uncommitted files: $dirty"
+  cflag=""; [[ "$cur" == "$LSN_DEVEL_BRANCH" ]] || cflag="  ${_c_ylw}(work on $LSN_DEVEL_BRANCH: git -C $dir switch $LSN_DEVEL_BRANCH, ADR-0019)${_c_off}"
+  echo "  current branch : $cur   uncommitted files: $dirty$cflag"
 
   # counts <dir> <a> <b>: "<a-only> <b-only>"
   counts() { git -C "$1" rev-list --left-right --count "$2...$3" 2>/dev/null || echo "? ?"; }

@@ -21,16 +21,15 @@ The workspace is the folder that contains this repository. Next to it:
    with the `lsn-fork` skill.
 3. A fork has two long-lived branches (ADR-0008): `main` exchanges with upstream
    (updated by `lsn-sync`, receives `devel` by `lsn-promote`, source of PRs to
-   upstream) and `devel` integrates our work. Never commit on or push them by hand.
-   Every new fork gets a `devel` branch. `lsn-startx-context` and `lsn-operator`
+   upstream) and `devel` is the single working branch, checked out in every clone
+   (ADR-0019). Never commit on `main`; never push `main` or `devel` by hand.
+   Every new fork gets a `devel` branch; `main` stays the GitHub default branch. `lsn-startx-context` and `lsn-operator`
    (listed in `repos.tsv`) follow the same model without upstream (ADR-0016):
    `main` only moves by `lsn-promote` and stays the GitHub default branch.
-4. Work on `<type>/<slug>` feature branches started from `devel` (`lsn-branch`),
-   commit with `lsn-push --local` (or `lsn-push` to share the branch on the fork),
-   merge them into `devel` with `lsn-merge`, which then deletes them. Only `main`
-   and `devel` must be on the fork; feature branches may stay local. Exception:
-   small changes may be committed directly on `devel` of `lsn-startx-context`
-   (pushed with `lsn-push`).
+4. Work directly on `devel` (ADR-0019): commit with `lsn-push <repo> --local -m ...`,
+   push `devel` with `lsn-push <repo>` once reviewed. Stage only your own files
+   (several sessions may share a checkout). A local feature branch (`lsn-branch`,
+   merged and deleted by `lsn-merge`) is optional, for an experiment.
 5. Pull requests are opened by hand, from the fork's `main` towards upstream.
    Never create them from automation; give the user the compare URL printed by
    `lsn-promote`.
@@ -54,7 +53,7 @@ The workspace is the folder that contains this repository. Next to it:
 | `lsn-status` | see the state of all forks versus upstream, and of the STARTX repositories |
 | `lsn-sync` | bring upstream (or origin) into `main` then `devel`, rebase a feature branch |
 | `lsn-fork` | create and register a new fork (with `devel`), or clone a missing one |
-| `lsn-branch` | start a feature branch from a synced `devel` |
+| `lsn-branch` | start an optional local feature branch from a synced `devel` |
 | `lsn-push` | commit (upstream convention in forks, Conventional Commits here), and push a feature branch (`--local`: commit only), or `devel` of `lsn-startx-context` |
 | `lsn-merge` | merge a feature branch (local or pushed) into `devel`, then delete it |
 | `lsn-promote` | promote `devel` to `main` (and, for a fork, print the upstream PR URL) |

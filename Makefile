@@ -28,7 +28,6 @@ ALL      ?=
 NO_SYNC  ?=
 NO_PUSH  ?=
 NO_FETCH ?=
-DEFAULT  ?=
 PUSH     ?=
 # Commit texts go through the environment, so quotes and emojis stay intact.
 export MSG BODY
@@ -47,7 +46,7 @@ help: ## Show the targets and their parameters
 	@printf 'Usage: make <target> [REPO=name] [BRANCH=type/slug] [...]\n\n'
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@printf '\nREPO: a fork (docs, drive, …) or a STARTX repository (startx-context, operator).\n'
-	@printf 'Flags (=1): ALL (stage everything), NO_SYNC, NO_PUSH, NO_FETCH, DEFAULT, PUSH, CHECK.\n'
+	@printf 'Flags (=1): ALL (stage everything), NO_SYNC, NO_PUSH, NO_FETCH, PUSH, CHECK.\n'
 	@printf 'Forks: %s\n' "$$(awk -F'\t' '!/^#/ && NF>=4 {printf "%s ", $$1}' $(ROOT)/forks.tsv)"
 	@printf 'STARTX repositories: %s\n' "$$(awk -F'\t' '!/^#/ && NF>=4 {printf "%s ", $$1}' $(ROOT)/repos.tsv)"
 
@@ -72,8 +71,8 @@ clone: ## lsn-fork: clone the registered fork REPO
 clone-all: ## lsn-fork: clone every registered fork missing locally
 	"$(SCRIPTS)/lsn-fork.sh" --clone-only --all
 
-devel: ## Create devel in REPO (or all); PUSH=1 publishes it, DEFAULT=1 makes it a fork's default
-	"$(SCRIPTS)/lsn-devel.sh" $(if $(PUSH),--push) $(if $(DEFAULT),--default) $(REPO)
+devel: ## Create devel in REPO (or all); PUSH=1 publishes it
+	"$(SCRIPTS)/lsn-devel.sh" $(if $(PUSH),--push) $(REPO)
 
 branch: ## lsn-branch: start BRANCH=type/slug in REPO from a synced devel [NO_SYNC=1]
 	$(call require,REPO,REPO=docs BRANCH=feat/my-change)
