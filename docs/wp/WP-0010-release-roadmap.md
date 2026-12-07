@@ -59,9 +59,9 @@ Prerequisites for the user:
 - [ ] By 2026-12-10 (before `v0.1`): give the go-ahead to start the operator scaffold.
 - [x] Create the Quay organisation `startx_lsn` and the CI robot account `startx_lsn+github`
       (done 2026-12-07).
-- [ ] By 2026-12-16 (before `v0.2`, the first release that publishes images): store the robot
+- [x] By 2026-12-16 (before `v0.2`, the first release that publishes images): store the robot
       credentials on `startxfr/lsn-operator` and on each fork, as described in
-      [ADR-0015](../adr/ADR-0015-startx-artifact-registry.md).
+      [ADR-0015](../adr/ADR-0015-startx-artifact-registry.md) (done 2026-12-07 on lsn-operator and the six forks).
 - [ ] First half of December: provision the AWS account and the SNO lab
       ([WP-0003](WP-0003-openshift-platform-baseline.md)), so that `v0.4` can pass its SNO gate.
 - [x] By 2026-12-16: assign the "charts and identity" workstream (WP-0004 to WP-0009), since
