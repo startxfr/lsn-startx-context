@@ -10,7 +10,8 @@
 #   CLAUDE.md                 imports lsn-startx-context/CLAUDE.md
 #   .claude/settings.json     guard hook (scripts/hooks/guard-upstream.sh)
 #   .claude/skills/lsn-*      symlinks to lsn-startx-context/.claude/skills/lsn-*
-# and configures the remotes of every cloned fork (upstream push disabled).
+# and configures the remotes of every cloned fork (upstream push disabled), and
+# installs the secret-scanning pre-commit hook in every cloned repository (ADR-0018).
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git jq
 
@@ -66,5 +67,8 @@ while read -r name; do
     lsn_warn "$name not cloned (run with --clone, or scripts/lsn-fork.sh --clone-only $name)"
   fi
 done < <(lsn_registry_names)
+
+# Secret-scanning pre-commit hook in every cloned repository (ADR-0018)
+"$LSN_CONTEXT_DIR/scripts/lsn-hooks.sh" || lsn_warn "some pre-commit hooks are missing, see above"
 
 lsn_info "restart Claude Code in $ws for the CLAUDE.md, hook and skills to load"

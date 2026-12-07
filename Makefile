@@ -41,13 +41,13 @@ fetch_flag = $(if $(NO_FETCH),--no-fetch)
 # require,VAR,example: stop with a usage message when VAR is empty.
 require = $(if $($(1)),,$(error $(1) is required, e.g. make $@ $(2)))
 
-.PHONY: help setup status sync fork clone clone-all devel branch push commit merge promote check
+.PHONY: help setup status sync fork clone clone-all devel branch push commit merge promote hooks scan check
 
 help: ## Show the targets and their parameters
 	@printf 'Usage: make <target> [REPO=name] [BRANCH=type/slug] [...]\n\n'
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@printf '\nREPO: a fork (docs, drive, …) or a STARTX repository (startx-context, operator).\n'
-	@printf 'Flags (=1): ALL (stage everything), NO_SYNC, NO_PUSH, NO_FETCH, DEFAULT, PUSH.\n'
+	@printf 'Flags (=1): ALL (stage everything), NO_SYNC, NO_PUSH, NO_FETCH, DEFAULT, PUSH, CHECK.\n'
 	@printf 'Forks: %s\n' "$$(awk -F'\t' '!/^#/ && NF>=4 {printf "%s ", $$1}' $(ROOT)/forks.tsv)"
 	@printf 'STARTX repositories: %s\n' "$$(awk -F'\t' '!/^#/ && NF>=4 {printf "%s ", $$1}' $(ROOT)/repos.tsv)"
 
@@ -94,6 +94,12 @@ merge: ## lsn-merge: merge BRANCH into devel of REPO and push devel [NO_SYNC=1] 
 promote: ## lsn-promote: fast-forward main to devel in REPO and push main [NO_SYNC=1] [NO_PUSH=1]
 	$(call require,REPO,REPO=startx-context)
 	"$(SCRIPTS)/lsn-promote.sh" $(sync_flag) $(push_flag) "$(REPO)"
+
+hooks: ## Install the secret-scanning pre-commit hook in every repository, or REPO [CHECK=1 only reports]
+	"$(SCRIPTS)/lsn-hooks.sh" $(if $(CHECK),--check) $(REPO)
+
+scan: ## Scan the staged changes of REPO (default: this repository) for secrets, like the pre-commit hook
+	cd "$(if $(REPO),$(ROOT)/../lsn-$(patsubst lsn-%,%,$(REPO)),$(ROOT))" && "$(SCRIPTS)/hooks/pre-commit-secrets.sh"
 
 check: ## Syntax-check every script (and shellcheck them when it is installed)
 	@for f in "$(SCRIPTS)"/*.sh "$(SCRIPTS)"/hooks/*.sh; do bash -n "$$f" || exit 1; done

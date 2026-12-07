@@ -27,6 +27,7 @@ clone_fork() {
   lsn_ensure_remotes "$name"
   git -C "$dir" fetch --quiet upstream
   "$LSN_CONTEXT_DIR/scripts/lsn-devel.sh" "$name" >/dev/null
+  "$LSN_CONTEXT_DIR/scripts/lsn-hooks.sh" "$name" >/dev/null
   lsn_ok "$name ready: origin=$fork, upstream=$(lsn_registry_get "$name" upstream) (push disabled), local $LSN_DEVEL_BRANCH"
 }
 

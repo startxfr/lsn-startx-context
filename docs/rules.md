@@ -107,6 +107,10 @@ Documents, code, comments, commit messages, ADRs and WPs are written in English
   blocks pushes to upstream, manual pushes of and commits on the `main` or `devel` of a
   fork or of a repository listed in `repos.tsv` (except direct commits on `devel` where
   `repos.tsv` allows them), `gh pr create`, and GitHub write actions on upstream organisations.
+- Every workspace repository has a secret-scanning git pre-commit hook (gitleaks,
+  [ADR-0018](adr/ADR-0018-secret-scanning-pre-commit-hook.md)), installed by `scripts/lsn-hooks.sh`.
+  The guard hook refuses `git commit --no-verify`, `core.hooksPath` changes and hand edits of
+  that hook. Never commit credentials; a finding is fixed, not skipped.
 
 Do not bypass them (`--no-verify`, editing remotes, disabling hooks). If a rule
 blocks legitimate work, change the rule through an ADR.

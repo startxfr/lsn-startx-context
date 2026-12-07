@@ -68,6 +68,12 @@ remotes and writes, in the workspace folder (not in any repository):
 - `.claude/settings.json`, which installs the guard hook;
 - `.claude/skills/lsn-*`, links to the skills of this repository.
 
+It also installs, in every cloned repository, the secret-scanning git pre-commit hook
+([ADR-0018](adr/ADR-0018-secret-scanning-pre-commit-hook.md)). Install
+[gitleaks](https://github.com/gitleaks/gitleaks) first for the full rule set. `make hooks`
+reinstalls the hook, `make hooks CHECK=1` checks it, and `make scan [REPO=...]` scans what is
+staged without committing.
+
 Start Claude Code from the workspace folder (or any subfolder) so they load.
 Re-run the script after pulling changes to this repository.
 

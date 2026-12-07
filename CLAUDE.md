@@ -41,8 +41,9 @@ The workspace is the folder that contains this repository. Next to it:
 8. Write everything in English.
 9. Commits: upstream convention in forks; Conventional Commits in
    `lsn-startx-context` and `lsn-operator`.
-10. Never bypass the guardrails (disabled upstream push URL, guard hook,
-    `--no-verify`). If a rule is in the way, propose an ADR.
+10. Never bypass the guardrails (disabled upstream push URL, guard hook, the
+    secret-scanning pre-commit hook of ADR-0018, `--no-verify`). Never commit
+    credentials. If a rule is in the way, propose an ADR.
 
 ## Skills
 
