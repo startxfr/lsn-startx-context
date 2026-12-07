@@ -41,8 +41,9 @@ fi
 git -C "$dir" switch --quiet -c "$new_branch" "$dev"
 lsn_ok "$name: on $new_branch, based on $dev ($(git -C "$dir" rev-parse --short HEAD))"
 if lsn_is_own "$name"; then
-  lsn_info "commit with Conventional Commits (type(scope): title), push with scripts/lsn-push.sh $name,"
+  lsn_info "commit with Conventional Commits (type(scope): title): scripts/lsn-push.sh $name --local -m ..."
 else
-  lsn_info "commit with the upstream convention (gitmoji(scope) title), push with scripts/lsn-push.sh $name,"
+  lsn_info "commit with the upstream convention (gitmoji(scope) title): scripts/lsn-push.sh $name --local -m ..."
 fi
+lsn_info "the branch may stay local (drop --local to push it to the fork for sharing or backup),"
 lsn_info "then merge into $dev with scripts/lsn-merge.sh $name $new_branch"

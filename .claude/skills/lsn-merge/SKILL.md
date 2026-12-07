@@ -14,18 +14,22 @@ Rule R4 and ADR-0008: feature branches `<type>/<slug>` are integrated into
 lsn-startx-context/scripts/lsn-merge.sh docs feat/helm-extra-env-vars
 lsn-startx-context/scripts/lsn-merge.sh --no-push docs feat/helm-extra-env-vars   # keep it local
 lsn-startx-context/scripts/lsn-merge.sh --no-sync docs feat/helm-extra-env-vars   # skip lsn-sync
+lsn-startx-context/scripts/lsn-merge.sh --keep docs feat/helm-extra-env-vars      # keep the branch
 ```
 
 The script:
 
-1. Refuses `main`/`devel`, a dirty working tree, and a feature branch that is not
-   pushed or has unpushed commits (run **lsn-push** first).
+1. Refuses `main`/`devel` and a dirty working tree. The feature branch may be
+   local only (rule R4); if it is also on the fork, the fork copy must not hold
+   commits missing locally.
 2. Runs `lsn-sync.sh --no-push <fork>` so `devel` holds the latest upstream.
 3. Merges the branch into `devel` with `--no-ff --signoff` (and `-S` when a key
    is configured), default merge message.
 4. Pushes `main` and `devel` if `devel` exists on the fork; otherwise keeps it
    local and says how to publish it.
-5. Switches back to the branch that was checked out.
+5. Switches back to the branch that was checked out (to `devel` if it was the feature).
+6. Deletes the merged feature branch locally, and on the fork once `devel` is pushed
+   (`--keep` keeps it).
 
 ## Before merging
 
@@ -43,8 +47,8 @@ Help the user resolve them, then `git merge --continue`, and push with
 
 ## After
 
-Offer to delete the merged feature branch (locally and on the fork) and, when the
-team wants to contribute it upstream, the **lsn-promote** skill.
+The merged feature branch is already deleted. When the team wants to publish or
+contribute the change upstream, offer the **lsn-promote** skill.
 
 ## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
 

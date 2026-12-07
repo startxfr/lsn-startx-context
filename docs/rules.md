@@ -53,9 +53,10 @@ steps ([ADR-0016](adr/ADR-0016-devel-branch-in-startx-repositories.md)):
 
 Every change lives on a branch named `<type>/<slug>` (types: `feat`, `fix`,
 `docs`, `chore`, `refactor`, `test`, `ci`, `perf`, `build`; kebab-case slug),
-started from a freshly synced `devel` with the `lsn-branch` skill, pushed to the
-fork with the `lsn-push` skill, and merged into `devel` with the `lsn-merge`
-skill. Feature branches are rebased on `devel` when it moves; `main` and `devel`
+started from a freshly synced `devel` with the `lsn-branch` skill, committed with
+the `lsn-push` skill, and merged into `devel` with the `lsn-merge` skill, which then
+deletes it locally and on the fork. A feature branch may stay local (`lsn-push --local`):
+only `main` and `devel` must be on the fork. Push it only to share or back it up. Feature branches are rebased on `devel` when it moves; `main` and `devel`
 are never rebased. The same applies to the STARTX repositories of `repos.tsv`, with
 one exception: small changes committed directly on `devel` where `repos.tsv` allows it
 (R3).
