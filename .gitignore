@@ -1,0 +1,3 @@
+.claude/settings.local.json
+environments/kind/.state/
+*.pem

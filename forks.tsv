@@ -1,0 +1,11 @@
+# STARTX fork registry for La Suite numérique.
+# One line per fork, tab-separated. Lines starting with '#' are ignored.
+# Managed by scripts/lsn-fork.sh; edit by hand only to fix an entry.
+#
+# name	upstream (owner/repo)	fork (owner/repo)	branch (upstream default branch)
+lsn-docs	suitenumerique/docs	startxfr/lsn-docs	main
+lsn-meet	suitenumerique/meet	startxfr/lsn-meet	main
+lsn-drive	suitenumerique/drive	startxfr/lsn-drive	main
+lsn-people	suitenumerique/people	startxfr/lsn-people	main
+lsn-conversations	suitenumerique/conversations	startxfr/lsn-conversations	main
+lsn-messages	suiteterritoriale/messages	startxfr/lsn-messages	main

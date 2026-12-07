@@ -1,0 +1,19 @@
+# Architecture decision records
+
+Decisions about how STARTX works on La Suite numérique, in
+[MADR](https://adr.github.io/madr/) format (light). Copy [template.md](template.md),
+use the next free number, file name `ADR-NNNN-kebab-title.md`, and add a line below.
+
+Decisions about the internals of a STARTX project that has its own repository
+(e.g. `lsn-operator`) are recorded **there**; this index only keeps a lightweight
+ADR pointing to them ([rule R7](../rules.md#r7-adrs-and-work-packages-live-here-by-default)).
+
+| ADR | Title | Status | Date |
+|---|---|---|---|
+| [ADR-0001](ADR-0001-record-architecture-decisions.md) | Record decisions as ADRs and work as WPs | accepted | 2026-12-07 |
+| [ADR-0002](ADR-0002-upstream-scope-and-fork-model.md) | Upstream scope and `lsn-` fork model | accepted | 2026-12-07 |
+| [ADR-0003](ADR-0003-fork-branching-and-upstream-sync.md) | Fork branching and upstream sync | accepted | 2026-12-07 |
+| [ADR-0004](ADR-0004-guardrails-and-manual-pull-requests.md) | Guardrails against upstream writes, manual pull requests | accepted | 2026-12-07 |
+| [ADR-0005](ADR-0005-language-and-commit-conventions.md) | English everywhere, per-repository commit conventions | accepted | 2026-12-07 |
+| [ADR-0006](ADR-0006-local-kind-test-environment.md) | Local kind test environment | accepted | 2026-12-07 |
+| [ADR-0007](ADR-0007-lsn-operator.md) | `lsn-operator`: a Go Kubernetes operator for the suite | accepted | 2026-12-07 |
