@@ -27,7 +27,8 @@ Options 2 and 3.
   fails at the git level, for people and for Claude.
 - The guard hook, installed in the workspace `.claude/settings.json` by
   `lsn-setup-workspace.sh`, refuses: pushes to `upstream` or to an upstream URL;
-  pushes of `main`/`master` outside `lsn-sync.sh`; commits while a fork's `main`
+  pushes of a fork's `main`/`master` outside `lsn-sync.sh` (a fork is a repository
+  with an `upstream` remote); commits while a fork's `main`
   is checked out; `gh pr create|merge|review|comment|edit|close|reopen|ready`;
   GitHub write actions (`gh issue/release/repo … create|edit|…`, `gh api -X POST|PUT|PATCH|DELETE`)
   on upstream organisations.

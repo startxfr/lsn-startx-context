@@ -83,7 +83,7 @@ Documents, code, comments, commit messages, ADRs and WPs are written in English
 
 - Every fork's `upstream` remote has its push URL disabled.
 - The Claude Code guard hook ([`scripts/hooks/guard-upstream.sh`](../scripts/hooks/guard-upstream.sh))
-  blocks pushes to upstream, manual pushes of `main`, commits on a fork's `main`,
+  blocks pushes to upstream, manual pushes of a fork's `main`, commits on a fork's `main`,
   `gh pr create`, and GitHub write actions on upstream organisations.
 
 Do not bypass them (`--no-verify`, editing remotes, disabling hooks). If a rule

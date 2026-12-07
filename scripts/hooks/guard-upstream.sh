@@ -23,6 +23,24 @@ deny() {
 allow_main_push=0
 [[ "$cmd" =~ lsn-sync\.sh ]] && allow_main_push=1
 
+# target_repo SUBCOMMAND: top level of the repository a `git [-C dir] SUBCOMMAND`
+# acts on, taking a leading `cd dir &&` into account. Empty if unknown.
+target_repo() {
+  local sub="$1" dir="$cwd" d
+  if [[ "$cmd" =~ ^[[:space:]]*cd[[:space:]]+([^[:space:]\;\&\|]+) ]]; then
+    d="${BASH_REMATCH[1]}"; d="${d/#\~/$HOME}"
+    [[ "$d" = /* ]] && dir="$d" || dir="$dir/$d"
+  fi
+  if [[ "$cmd" =~ git[[:space:]]+-C[[:space:]]+([^[:space:]]+)[[:space:]]+$sub ]]; then
+    d="${BASH_REMATCH[1]}"; d="${d/#\~/$HOME}"
+    [[ "$d" = /* ]] && dir="$d" || dir="$dir/$d"
+  fi
+  [[ -n "$dir" ]] && git -C "$dir" rev-parse --show-toplevel 2>/dev/null || true
+}
+
+# is_fork TOP: the repository has an `upstream` remote, so its main mirrors upstream.
+is_fork() { git -C "$1" remote get-url upstream >/dev/null 2>&1; }
+
 # --- git push --------------------------------------------------------------
 if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push ]]; then
   if [[ "$cmd" =~ push[^\;\&\|]*[[:space:]]upstream([[:space:]]|$) ]]; then
@@ -31,8 +49,14 @@ if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push ]]
   if [[ "$cmd" =~ github\.com[:/]$UPSTREAM_ORGS_RE/ ]]; then
     deny "pushing to an upstream organisation repository is forbidden."
   fi
+  # Only forks (repositories with an `upstream` remote) have a mirror main.
+  # lsn-startx-context and lsn-operator have none: main is their work branch.
+  # If the target repository cannot be determined, refuse to be safe.
   if ((allow_main_push == 0)) && [[ "$cmd" =~ push[^\;\&\|]*([[:space:]]|:)(main|master)([[:space:]]|$) ]]; then
-    deny "pushing main by hand is forbidden: main mirrors upstream. Use scripts/lsn-sync.sh, or work on a feature branch."
+    top="$(target_repo push)"
+    if [[ -z "$top" ]] || is_fork "$top"; then
+      deny "pushing main by hand is forbidden: main mirrors upstream. Use scripts/lsn-sync.sh, or work on a feature branch."
+    fi
   fi
 fi
 
@@ -53,13 +77,8 @@ fi
 
 # --- no commit on the mirror branch of a fork -------------------------------
 if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit ]] && [[ -n "$cwd" ]]; then
-  dir="$cwd"
-  if [[ "$cmd" =~ git[[:space:]]+-C[[:space:]]+([^[:space:]]+)[[:space:]]+commit ]]; then
-    d="${BASH_REMATCH[1]}"; [[ "$d" = /* ]] && dir="$d" || dir="$cwd/$d"
-  fi
-  top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || true)"
-  if [[ -n "$top" && "$(basename "$top")" == lsn-* ]] \
-     && git -C "$top" remote get-url upstream >/dev/null 2>&1; then
+  top="$(target_repo commit)"
+  if [[ -n "$top" && "$(basename "$top")" == lsn-* ]] && is_fork "$top"; then
     br="$(git -C "$top" symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
     if [[ "$br" == "main" || "$br" == "master" ]]; then
       deny "committing on $br of $(basename "$top") is forbidden: it mirrors upstream. Start a branch with scripts/lsn-branch.sh."
