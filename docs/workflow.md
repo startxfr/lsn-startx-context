@@ -73,6 +73,11 @@ Re-run the script after pulling changes to this repository.
 
 ## Daily loop
 
+Every step also has a `make` target in `lsn-startx-context`, which calls the same
+script. Run `make help` for the list, for example
+`make -C lsn-startx-context branch REPO=docs BRANCH=feat/my-change` or
+`make -C lsn-startx-context promote REPO=startx-context`.
+
 | Step | Command (from the workspace) | Skill |
 |---|---|---|
 | Where do we stand? | `lsn-startx-context/scripts/lsn-status.sh` | `lsn-status` |

@@ -56,7 +56,8 @@ The workspace is the folder that contains this repository. Next to it:
 | `lsn-merge` | merge a feature branch into `devel` |
 | `lsn-promote` | promote `devel` to `main` (and, for a fork, print the upstream PR URL) |
 
-Scripts behind them: `scripts/lsn-*.sh` (usable without Claude, `--help` on each).
+Scripts behind them: `scripts/lsn-*.sh` (usable without Claude, `--help` on each),
+also available as `make` targets in this repository (`make help`).
 
 ## Writing ADRs and WPs
 
