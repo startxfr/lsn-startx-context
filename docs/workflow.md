@@ -48,8 +48,8 @@ flowchart LR
 | Publish reviewed work on main | `scripts/lsn-promote.sh startx-context` |
 
 Commits use Conventional Commits, signed with `-S`, without sign-off. Use `operator`
-instead of `startx-context` for `lsn-operator`, where direct commits on `devel` are not
-allowed.
+instead of `startx-context` for `lsn-operator`, which also commits directly on `devel`
+(ADR-0019).
 
 ## First setup of a workstation
 
