@@ -1,6 +1,6 @@
 ---
 name: lsn-promote
-description: Promote the devel branch of a STARTX lsn-* fork to main (fast-forward only), push main to startxfr, and give the user the compare URL to open the pull request towards upstream by hand. Use when merged work in devel must be proposed upstream.
+description: Promote the devel branch to main (fast-forward only) in a STARTX lsn-* fork, or in lsn-startx-context / lsn-operator, and push main to startxfr. For a fork, also give the user the compare URL to open the pull request towards upstream by hand. Use when merged work in devel must be published on main or proposed upstream.
 ---
 
 # lsn-promote
@@ -36,3 +36,15 @@ The script:
 
 Give the user the compare URL; never create the pull request. Record the PR link
 in the Work Package once it is opened.
+
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+
+The same script works on the repositories listed in `lsn-startx-context/repos.tsv`. They have no
+upstream, so the upstream steps are skipped (ADR-0016):
+
+- `main` only moves through `lsn-promote`, and stays their GitHub default branch.
+- Commits use Conventional Commits (`docs(adr): ...`), signed with `-S`, without sign-off.
+- `lsn-startx-context` allows small commits directly on `devel`; `lsn-push.sh startx-context`
+  then pushes `devel`. `lsn-operator` requires feature branches.
+
+Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).

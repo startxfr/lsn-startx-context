@@ -8,6 +8,8 @@ LSN_CONTEXT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Workspace = the directory that holds lsn-startx-context and every lsn-* clone.
 LSN_WORKSPACE="${LSN_WORKSPACE:-$(dirname "$LSN_CONTEXT_DIR")}"
 LSN_REGISTRY="$LSN_CONTEXT_DIR/forks.tsv"
+# STARTX repositories without upstream (lsn-startx-context, lsn-operator), ADR-0016.
+LSN_OWN_REGISTRY="$LSN_CONTEXT_DIR/repos.tsv"
 LSN_FORK_OWNER="${LSN_FORK_OWNER:-startxfr}"
 LSN_FORK_PREFIX="lsn-"
 # Organisations considered upstream: never written to.
@@ -47,15 +49,36 @@ lsn_registry_rows() {
 
 lsn_registry_names() { lsn_registry_rows | cut -f1; }
 
-# lsn_registry_get <name> <field: upstream|fork|branch>
+# STARTX repositories without upstream: name<TAB>repo<TAB>branch<TAB>direct-devel
+lsn_own_rows() {
+  [[ -f "$LSN_OWN_REGISTRY" ]] || return 0
+  awk -F'\t' '!/^[[:space:]]*#/ && NF >= 4 { print $1 "\t" $2 "\t" $3 "\t" $4 }' "$LSN_OWN_REGISTRY"
+}
+lsn_own_names() { lsn_own_rows | cut -f1; }
+# lsn_is_own <name>: a STARTX repository without upstream (repos.tsv).
+lsn_is_own() { lsn_own_rows | awk -F'\t' -v n="$1" '$1 == n { found=1 } END { exit !found }'; }
+
+# lsn_registry_get <name> <field: upstream|fork|branch|direct_devel>
+# Works for forks (forks.tsv) and STARTX repositories (repos.tsv). For the latter,
+# "upstream" is empty and "fork" is the repository itself. "direct_devel" is "yes"
+# when direct commits on devel are allowed (never for forks).
 lsn_registry_get() {
   local name="$1" field="$2" col
+  if lsn_is_own "$name"; then
+    case "$field" in
+      upstream) return 0 ;; fork) col=2 ;; branch) col=3 ;; direct_devel) col=4 ;;
+      *) lsn_die "unknown registry field: $field" ;;
+    esac
+    lsn_own_rows | awk -F'\t' -v n="$name" -v c="$col" '$1 == n { print $c }'
+    return 0
+  fi
   case "$field" in
     upstream) col=2 ;; fork) col=3 ;; branch) col=4 ;;
+    direct_devel) echo no; return 0 ;;
     *) lsn_die "unknown registry field: $field" ;;
   esac
   lsn_registry_rows | awk -F'\t' -v n="$name" -v c="$col" '$1 == n { print $c; found=1 } END { exit !found }' \
-    || lsn_die "fork '$name' is not in the registry ($LSN_REGISTRY). Use lsn-fork.sh to add it."
+    || lsn_die "'$name' is neither a registered fork ($LSN_REGISTRY) nor a STARTX repository ($LSN_OWN_REGISTRY). Use lsn-fork.sh to add a fork."
 }
 
 # Accept "docs" or "lsn-docs" and return "lsn-docs".
@@ -73,19 +96,32 @@ lsn_require_clone() {
   [[ -d "$dir/.git" ]] || lsn_die "$1 is not cloned in $LSN_WORKSPACE. Run: scripts/lsn-fork.sh --clone-only $1"
 }
 
-# Resolve the list of forks to act on: explicit names, or every registered fork.
+# Resolve the list of repositories to act on: explicit names, or every registered
+# fork followed by every STARTX repository without upstream.
 lsn_targets() {
   if (($# == 0)); then
     lsn_registry_names
+    lsn_own_names
   else
     local n; for n in "$@"; do lsn_normalize_name "$n"; echo; done
   fi
 }
 
 # Make sure origin = fork, upstream = upstream repo with pushes disabled.
+# A STARTX repository without upstream only gets its origin checked.
 lsn_ensure_remotes() {
   local name="$1" dir upstream fork
   dir="$(lsn_fork_dir "$name")"
+  if lsn_is_own "$name"; then
+    fork="$(lsn_registry_get "$name" fork)"
+    if git -C "$dir" remote get-url origin >/dev/null 2>&1; then
+      [[ "$(git -C "$dir" remote get-url origin)" == *"github.com"[:/]"$fork"* ]] \
+        || lsn_die "$name: origin does not point to $fork. Fix it by hand before continuing."
+    else
+      git -C "$dir" remote add origin "https://github.com/$fork.git"
+    fi
+    return 0
+  fi
   upstream="$(lsn_registry_get "$name" upstream)"
   fork="$(lsn_registry_get "$name" fork)"
   local origin_url="https://github.com/$fork.git"
@@ -124,6 +160,15 @@ lsn_is_reserved_branch() { [[ "$1" == "$2" || "$1" == "$LSN_DEVEL_BRANCH" ]]; } 
 
 lsn_has_ref() { git -C "$1" rev-parse --verify --quiet "$2" >/dev/null; } # <dir> <ref>
 lsn_is_ancestor() { git -C "$1" merge-base --is-ancestor "$2" "$3"; }      # <dir> <a> <b>
+
+# Sign-off (DCO) is an upstream requirement: forks only. STARTX repositories use
+# Conventional Commits without sign-off.
+lsn_signoff_args() { lsn_is_own "$1" || echo "--signoff"; } # <name>
+
+# Conventional Commits title, used in STARTX repositories (rule R9).
+lsn_valid_conventional_title() {
+  [[ "$1" =~ ^(feat|fix|docs|chore|refactor|test|ci|perf|build|style|revert)(\([a-z0-9._/-]+\))?!?:\ [^[:space:]] ]]
+}
 
 # Print "-S" if a usable signing key is configured for the repository, else warn.
 lsn_sign_args() {

@@ -22,9 +22,13 @@ The workspace is the folder that contains this repository. Next to it:
 3. A fork has two long-lived branches (ADR-0008): `main` exchanges with upstream
    (updated by `lsn-sync`, receives `devel` by `lsn-promote`, source of PRs to
    upstream) and `devel` integrates our work. Never commit on or push them by hand.
-   Every new fork gets a `devel` branch.
+   Every new fork gets a `devel` branch. `lsn-startx-context` and `lsn-operator`
+   (listed in `repos.tsv`) follow the same model without upstream (ADR-0016):
+   `main` only moves by `lsn-promote` and stays the GitHub default branch.
 4. Work on `<type>/<slug>` feature branches started from `devel` (`lsn-branch`),
-   push them with `lsn-push`, merge them into `devel` with `lsn-merge`.
+   push them with `lsn-push`, merge them into `devel` with `lsn-merge`. Exception:
+   small changes may be committed directly on `devel` of `lsn-startx-context`
+   (pushed with `lsn-push`).
 5. Pull requests are opened by hand, from the fork's `main` towards upstream.
    Never create them from automation; give the user the compare URL printed by
    `lsn-promote`.
@@ -44,13 +48,13 @@ The workspace is the folder that contains this repository. Next to it:
 
 | Skill | Use it to |
 |---|---|
-| `lsn-status` | see the state of all forks versus upstream |
-| `lsn-sync` | bring upstream into `main` then `devel`, rebase a feature branch |
+| `lsn-status` | see the state of all forks versus upstream, and of the STARTX repositories |
+| `lsn-sync` | bring upstream (or origin) into `main` then `devel`, rebase a feature branch |
 | `lsn-fork` | create and register a new fork (with `devel`), or clone a missing one |
 | `lsn-branch` | start a feature branch from a synced `devel` |
-| `lsn-push` | commit with the upstream convention and push a feature branch to the fork |
+| `lsn-push` | commit (upstream convention in forks, Conventional Commits here) and push a feature branch, or `devel` of `lsn-startx-context` |
 | `lsn-merge` | merge a feature branch into `devel` |
-| `lsn-promote` | promote `devel` to `main` and print the upstream PR URL |
+| `lsn-promote` | promote `devel` to `main` (and, for a fork, print the upstream PR URL) |
 
 Scripts behind them: `scripts/lsn-*.sh` (usable without Claude, `--help` on each).
 

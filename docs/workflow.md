@@ -27,6 +27,32 @@ flowchart LR
 
 Decision and trade-offs: [ADR-0008](adr/ADR-0008-devel-integration-branch.md).
 
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+
+These repositories have no upstream. They use the same branches and scripts
+without the upstream steps
+([ADR-0016](adr/ADR-0016-devel-branch-in-startx-repositories.md)). The list and
+their options are in [`repos.tsv`](../repos.tsv).
+
+```mermaid
+flowchart LR
+  FB["feature branch<br/>docs/my-change"] -- "lsn-merge<br/>(--no-ff, signed)" --> D["devel"]
+  D -- "lsn-branch" --> FB
+  D -- "lsn-promote<br/>(fast-forward)" --> M["main<br/>(GitHub default)"]
+```
+
+| I want to… | Command |
+|---|---|
+| Start a change | `scripts/lsn-branch.sh startx-context docs/my-change` |
+| Commit and push it | `scripts/lsn-push.sh startx-context -a -m "docs(adr): add ADR-0017"` |
+| Merge it into devel | `scripts/lsn-merge.sh startx-context docs/my-change` |
+| Small fix straight on devel (lsn-startx-context only) | `git switch devel`, then `scripts/lsn-push.sh startx-context -a -m "docs: fix typo"` |
+| Publish reviewed work on main | `scripts/lsn-promote.sh startx-context` |
+
+Commits use Conventional Commits, signed with `-S`, without sign-off. Use `operator`
+instead of `startx-context` for `lsn-operator`, where direct commits on `devel` are not
+allowed.
+
 ## First setup of a workstation
 
 ```bash

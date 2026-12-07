@@ -1,6 +1,6 @@
 ---
 name: lsn-branch
-description: Start a feature branch in a STARTX lsn-* fork from a devel freshly synced with upstream, with the <type>/<slug> naming rule enforced. Use whenever code is about to be changed in a fork of La Suite numérique.
+description: Start a feature branch in a STARTX lsn-* fork, or in lsn-startx-context / lsn-operator, from a freshly synced devel, with the <type>/<slug> naming rule enforced. Use whenever code or documents are about to be changed in a fork of La Suite numérique or in a STARTX repository.
 ---
 
 # lsn-branch
@@ -32,3 +32,15 @@ lsn-startx-context/scripts/lsn-branch.sh --no-sync docs fix/typo-in-readme
 
 Then commit and push with the **lsn-push** skill, and merge into `devel` with the
 **lsn-merge** skill.
+
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+
+The same script works on the repositories listed in `lsn-startx-context/repos.tsv`. They have no
+upstream, so the upstream steps are skipped (ADR-0016):
+
+- `main` only moves through `lsn-promote`, and stays their GitHub default branch.
+- Commits use Conventional Commits (`docs(adr): ...`), signed with `-S`, without sign-off.
+- `lsn-startx-context` allows small commits directly on `devel`; `lsn-push.sh startx-context`
+  then pushes `devel`. `lsn-operator` requires feature branches.
+
+Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).

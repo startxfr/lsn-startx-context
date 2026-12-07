@@ -14,6 +14,9 @@
 #   3. devel <- origin/devel  fast-forward only
 #   4. devel <- main          fast-forward, or a signed merge commit
 # then pushes main, and devel when it already exists on the fork.
+#
+# STARTX repositories without upstream (repos.tsv, ADR-0016) skip step 2, and only
+# devel is pushed: their main moves only through lsn-promote.sh.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
 
@@ -24,7 +27,7 @@ while (($#)); do
   case "$1" in
     --no-push) push=0 ;;
     --rebase) shift; rebase_branch="${1:-}"; [[ -n "$rebase_branch" ]] || lsn_die "--rebase needs a branch name" ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     -*) lsn_die "unknown option: $1" ;;
     *) args+=("$1") ;;
   esac
@@ -65,8 +68,9 @@ for name in "${targets[@]}"; do
   branch="$(lsn_registry_get "$name" branch)"
   fork="$(lsn_registry_get "$name" fork)"
   lsn_ensure_remotes "$name"
+  own=0; lsn_is_own "$name" && own=1
 
-  git -C "$dir" fetch --quiet --prune upstream
+  ((own)) || git -C "$dir" fetch --quiet --prune upstream
   git -C "$dir" fetch --quiet --prune origin
 
   # --- main ---------------------------------------------------------------
@@ -78,7 +82,9 @@ for name in "${targets[@]}"; do
     step "$dir" "$branch" "origin/$branch" ff-only "origin/$branch" \
       || { lsn_warn "  local $branch and origin/$branch have diverged: a person must decide. Skipped."; failed=1; continue; }
   fi
-  step "$dir" "$branch" "upstream/$branch" merge "upstream/$branch" || { failed=1; continue; }
+  if ((!own)); then
+    step "$dir" "$branch" "upstream/$branch" merge "upstream/$branch" || { failed=1; continue; }
+  fi
 
   # --- devel --------------------------------------------------------------
   has_dev=0
@@ -94,10 +100,12 @@ for name in "${targets[@]}"; do
   fi
 
   # --- push ---------------------------------------------------------------
-  if ((push)); then
+  if ((push)) && ((!own)); then
     git -C "$dir" push --quiet origin "$branch:$branch" \
       && lsn_ok "  pushed $branch to $fork" \
       || { lsn_warn "  push of $branch to the fork failed"; failed=1; }
+  fi
+  if ((push)); then
     if ((has_dev)); then
       if lsn_has_ref "$dir" "refs/remotes/origin/$dev"; then
         git -C "$dir" push --quiet origin "$dev:$dev" \
@@ -115,10 +123,13 @@ for name in "${targets[@]}"; do
     ((has_dev)) || lsn_die "no $dev branch to rebase onto; run scripts/lsn-devel.sh $name"
     lsn_is_clean "$dir" || lsn_die "working tree of $name is not clean; commit or stash first"
     git -C "$dir" switch --quiet "$rebase_branch"
-    if git -C "$dir" rebase --quiet "$dev"; then
+    # Rewritten commits keep their signature only if the rebase signs them again.
+    sign="$(lsn_sign_args "$dir")"
+    if git -C "$dir" rebase --quiet ${sign:+--gpg-sign} "$dev"; then
       lsn_ok "  rebased $rebase_branch onto $dev. Push it with: scripts/lsn-push.sh $name"
     else
       lsn_warn "  rebase stopped on conflicts in $dir. Resolve them, then 'git rebase --continue' (or '--abort')."
+      lsn_warn "  Then check the signatures ('git log --format=\"%h %G? %s\" $dev..'): re-sign an unsigned commit with 'git commit --amend --no-edit -S'."
       exit 1
     fi
   fi

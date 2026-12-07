@@ -1,6 +1,6 @@
 ---
 name: lsn-merge
-description: Merge a finished feature branch of a STARTX lsn-* fork into its devel integration branch (signed --no-ff merge commit) and push devel to startxfr. Use when a change on a fork feature branch is done and must join devel.
+description: Merge a finished feature branch of a STARTX lsn-* fork, or of lsn-startx-context / lsn-operator, into its devel integration branch (signed --no-ff merge commit) and push devel to startxfr. Use when a change on a feature branch is done and must join devel.
 ---
 
 # lsn-merge
@@ -45,3 +45,15 @@ Help the user resolve them, then `git merge --continue`, and push with
 
 Offer to delete the merged feature branch (locally and on the fork) and, when the
 team wants to contribute it upstream, the **lsn-promote** skill.
+
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+
+The same script works on the repositories listed in `lsn-startx-context/repos.tsv`. They have no
+upstream, so the upstream steps are skipped (ADR-0016):
+
+- `main` only moves through `lsn-promote`, and stays their GitHub default branch.
+- Commits use Conventional Commits (`docs(adr): ...`), signed with `-S`, without sign-off.
+- `lsn-startx-context` allows small commits directly on `devel`; `lsn-push.sh startx-context`
+  then pushes `devel`. `lsn-operator` requires feature branches.
+
+Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).
