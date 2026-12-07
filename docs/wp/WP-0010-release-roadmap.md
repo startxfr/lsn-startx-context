@@ -64,7 +64,7 @@ Prerequisites for the user:
       [ADR-0015](../adr/ADR-0015-startx-artifact-registry.md).
 - [ ] First half of December: provision the AWS account and the SNO lab
       ([WP-0003](WP-0003-openshift-platform-baseline.md)), so that `v0.4` can pass its SNO gate.
-- [ ] By 2026-12-16: assign the "charts and identity" workstream (WP-0004 to WP-0009), since
+- [x] By 2026-12-16: assign the "charts and identity" workstream (WP-0004 to WP-0009), since
       `v0.3` (2026-12-23) already needs the Docs chart from `lsn-docs` `devel` (WP-0004).
 
 Roadmap tasks:
@@ -90,7 +90,7 @@ Who drives each one. Owners of the WPs are set in the WPs, not here.
 | Coordination, final say | all | lsn-main |
 | Kind bench, OpenShift baseline | WP-0001, WP-0003 | lsn-assist |
 | Operator, CI/CD, publication | operator WP-0001 to WP-0006 | lsn-operator |
-| Charts and identity in the forks | WP-0004 to WP-0009 | to be assigned |
+| Charts and identity in the forks | WP-0004 to WP-0009 | Christophe Larue (assigned 2026-12-07) |
 
 ## Done criteria
 
