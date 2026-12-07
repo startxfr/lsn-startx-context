@@ -42,12 +42,19 @@ Chosen option 1.
   - `oidc.preset: keycloak|proconnect|none`, plus `oidc.issuer` and `oidc.existingSecret`.
     It sets defaults below the user's `envVars`.
   - `mediaProxy.*` ([ADR-0013](ADR-0013-media-auth-proxy.md)).
+  - **Placement per component**: `nodeSelector`, `tolerations`, `affinity`,
+    `topologySpreadConstraints` and `priorityClassName`. The operator places dev and prod
+    environments on one cluster this way (lsn-operator ADR-0010). Docs and Drive already
+    expose most of these; the other charts must add the missing ones.
 - **Defaults**: with `openshift: false`, a chart renders exactly what upstream renders today,
   except for the media proxy.
 - **Upstream**: each change becomes an upstream PR once its WP records the decision (rule R6).
   A person first opens an issue upstream to check interest. For Messages, the issue comes before
   the chart PR.
-- **If upstream refuses**, the chart is published from our fork, and the operator consumes it
+- **Publication of fork charts**: as OCI artifacts at `oci://quay.io/startx-lsn/charts/<name>`
+  ([ADR-0015](ADR-0015-startx-artifact-registry.md)), built from the fork's `devel` branch.
+  The operator's suite release artifacts reference them by digest.
+- **If upstream refuses**, the chart stays published from our fork, and the operator consumes it
   unchanged.
 - **The operator consumes these charts.** How it does so (Helm SDK, rendering, or its own
   reconcilers) is decided in `lsn-operator`.

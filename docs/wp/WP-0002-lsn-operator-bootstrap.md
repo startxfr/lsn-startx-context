@@ -1,6 +1,6 @@
 # WP-0002: Bootstrap `lsn-operator`
 
-- Status: in progress
+- Status: done
 - Owner: –
 - Created: 2026-12-07 · Updated: 2026-12-07
 - Related: [ADR-0007](../adr/ADR-0007-lsn-operator.md),
@@ -21,8 +21,12 @@ is designed in that repository.
 
 - [x] Create the GitHub repository `startxfr/lsn-operator` (public).
 - [x] Add README, LICENSE (MIT), `docs/adr/` (ADR-0001, ADR-0002), `docs/wp/` (WP-0001).
-- [ ] Review and push the first commit.
-- [ ] Design the project structure (separate agent, in lsn-operator).
+- [x] Re-sign the first commit (`clarue@startx.fr`, SSH signature).
+- [x] Design the project structure (separate agent, in lsn-operator): ADR-0003 to ADR-0010,
+      WP-0002 to WP-0006 and `docs/architecture.md` there; summarised in
+      [ADR-0007](../adr/ADR-0007-lsn-operator.md#operator-design-recorded-in-lsn-operator).
+- [x] Push `main` (bootstrap) and `devel` (design merged) to `startxfr/lsn-operator`.
+- [x] Review the design on `devel`, then promote `devel` to `main` (`1523130`).
 
 ## Done criteria
 

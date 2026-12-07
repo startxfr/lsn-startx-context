@@ -35,3 +35,24 @@ numérique and its components.
 - Follow-up: [WP-0002](../wp/WP-0002-lsn-operator-bootstrap.md) tracks the
   bootstrap from this side; the kind environment
   ([ADR-0006](ADR-0006-local-kind-test-environment.md)) is its first test target.
+
+## Operator design (recorded in lsn-operator)
+
+The operator structure was designed on 2026-12-07, based on the
+[OpenShift readiness analysis](../analysis/openshift-readiness/README.md) and on
+ADR-0009 to ADR-0015 of this repository. lsn-operator also uses a `devel` integration
+branch, promoted to `main` (`1523130`, 2026-12-07). Its decisions:
+
+| lsn-operator ADR | Decision |
+|---|---|
+| [ADR-0003](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0003-scaffolding-and-repository-layout.md) | Operator SDK go/v4, API group `lasuite.startx.fr/v1alpha1`, CEL validation, no webhooks in v1alpha1, UBI 9 micro images |
+| [ADR-0004](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0004-api-platform-suite-and-app-resources.md) | Cluster-scoped `SuitePlatform` per environment, namespaced `Suite` per tenant, one child resource per app (Docs, Drive, Messages, FileScanner) |
+| [ADR-0005](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0005-infrastructure-components.md) | Managed or external components, detected at reconcile time. One CNPG cluster per tenant, OpenSearch shared per platform |
+| [ADR-0006](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0006-charts-suite-releases-render-and-apply.md) | Suite releases as versioned OCI artifacts; charts rendered in-process, server-side apply, ordered upgrades |
+| [ADR-0007](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0007-identity-keycloak-admin-api.md) | Realm, clients, mappers and ProConnect broker reconciled through the Keycloak Admin API |
+| [ADR-0008](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0008-platforms-and-exposure.md) | OpenShift and Kubernetes (kind e2e); explicit `openshift` value passed to the charts |
+| [ADR-0009](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0009-olm-distribution-and-capability-roadmap.md) | `registry+v1` bundle, AllNamespaces, no OLM dependencies, community publication at level II after W1 |
+| [ADR-0010](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0010-environments-and-workload-placement.md) | Several environments on one cluster; placement inherited from platform to component |
+
+Registry for every STARTX artifact: [ADR-0015](ADR-0015-startx-artifact-registry.md).
+
