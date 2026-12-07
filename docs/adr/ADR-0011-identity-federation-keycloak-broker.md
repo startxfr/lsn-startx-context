@@ -30,16 +30,30 @@ Chosen option 1.
 
 - **Every app is a client of one Keycloak.** RHBK on OCP, community Keycloak on OKD, with one
   realm per tenant.
-- **Public-sector mode**: the realm brokers ProConnect, either through the InseeFr
-  "Agent Connect" provider or through generic OIDC. Local accounts cover users without
+- **Public-sector mode**: the realm brokers ProConnect through Keycloak's built-in
+  **generic OpenID Connect identity provider**. Local accounts cover users without
   ProConnect. First-login mappers fill `lastName` (from `usual_name`), `siret` and the role
   claims.
+- **ProConnect `sub` is pairwise, i.e. specific to each client** (confirmed 2026-12-07).
+  Keycloak links a brokered user by (IdP alias, `sub`), so each tenant realm keeps **one
+  ProConnect client for its whole life**. If the client is ever re-registered, every link
+  breaks. Users are then re-linked by email through the "first broker login" flow, so that
+  flow must keep "detect existing user" enabled.
 - **Private mode**: the same realm, without the ProConnect broker. The customer's directory is
   plugged in through LDAP or OIDC federation.
 - **ProConnect registration**: STARTX files one DataPass per tenant **on behalf of** the
   administration, which stays data controller. STARTX is the technical contact.
-- **Keycloak image**: a custom RHBK image carries the Messages providers (theme, script mapper,
-  bulk-role-membership) and the ProConnect broker extension.
+- **Keycloak image**: the **standard Red Hat build of Keycloak image, with no custom
+  provider**, so it stays fully supported (decided 2026-12-07). Consequences for Messages,
+  whose upstream docs ask for its own `messages-keycloak` image:
+  - `identity_sync` (mailbox provisioning through the Admin API) **works**: it uses only the
+    standard API.
+  - Mandatory TOTP per mail domain is **not available**: it needs `bulk-role-membership`.
+    Leave `FEATURE_MAILDOMAIN_MANAGE_TOTP` off and `KEYCLOAK_TOTP_ROLE_ID` unset.
+  - Mail-domain custom attributes are **not copied into tokens**: that needs the
+    `map-group-attribute` script mapper.
+  - The login pages use the default Keycloak theme instead of `lst-dsfr`.
+  - The InseeFr ProConnect extension is not used.
 - **Clients**: one Keycloak client per app, and its Secret, created by the operator. Messages
   also gets its `identity_sync` service-account client.
 
@@ -50,7 +64,13 @@ Chosen option 1.
 - Good: users without ProConnect, mailbox provisioning and central roles work.
 - Bad: Keycloak becomes critical and must be highly available on compact and production
   clusters.
-- Bad: a custom RHBK image must be maintained, and its support status checked with Red Hat.
-- Open: is ProConnect `sub` pairwise? May one client serve several local authorities? To ask
-  ProConnect support.
+- Good: there is no custom image to build. RHBK stays fully supported by Red Hat.
+- Bad: Messages loses mandatory TOTP per domain, the custom-attribute claims and the DSFR
+  theme. They can come back later through an ADR (a supported theme-only image, or an
+  upstream move to standard mappers).
+- To verify in [WP-0007](../wp/WP-0007-identity-keycloak-realm.md): the generic OIDC broker
+  works with ProConnect:
+  - userinfo is returned as a signed JWT;
+  - extra authorize parameters are rejected;
+  - `acr` is requested through `claims`.
 - Follow-up: [WP-0007](../wp/WP-0007-identity-keycloak-realm.md).

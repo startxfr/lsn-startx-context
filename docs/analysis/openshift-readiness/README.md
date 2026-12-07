@@ -149,7 +149,9 @@ Each candidate needs its WP decision before any PR (rule R6).
 
 ## Open questions
 
-- ProConnect: is `sub` pairwise per client, and may one client serve several local authorities?
-- RHBK: support status of a custom image carrying the InseeFr and Messages providers.
+- Answered on 2026-12-07:
+  - ProConnect `sub` is pairwise per client.
+  - RHBK uses the standard Red Hat image ([ADR-0011](../../adr/ADR-0011-identity-federation-keycloak-broker.md)).
+- Does the generic Keycloak OIDC broker handle ProConnect's signed userinfo and strict parameters? To test in WP-0007.
 - OLM v1 namespace install modes in 4.22. Input for lsn-operator.
 - Router behaviour with ExternalName Services and ingress-to-route without a TLS secret on 4.22.

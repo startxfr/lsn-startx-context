@@ -21,7 +21,7 @@ OCP 4.22 SNO and on kind. Users can log in, receive mail on port 25 and send mai
   - Exposure and platform objects: Route or Ingress, NetworkPolicies, ServiceMonitors.
   - An optional `mpa` subchart: stock rspamd, Valkey and unbound, without antivirus.
   - Relay mode for outbound mail.
-  - Settings for Keycloak `identity_sync`.
+  - Settings for Keycloak `identity_sync`, using the standard RHBK image. `FEATURE_MAILDOMAIN_MANAGE_TOTP` stays off ([ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md)).
 - **Out:**
   - Direct outbound delivery and the socks-proxy.
   - ClamAV/exav (wave 3).

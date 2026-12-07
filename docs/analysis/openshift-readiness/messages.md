@@ -88,8 +88,12 @@ Messages separates two roles:
 - Creating addresses for people who have no identity yet requires Keycloak.
 - This fits [ADR-0011](../../adr/ADR-0011-identity-federation-keycloak-broker.md): the apps use Keycloak,
   ProConnect is federated into it, and Messages' `identity_sync` targets that same Keycloak.
-- **The Keycloak image must carry the three Messages providers.** On RHBK, this means a custom image built
-  from `src/keycloak`, with `KC_FEATURES=scripts` and without the Caddy front.
+- **Upstream asks for the `messages-keycloak` image.** We use the standard RHBK image instead
+  (ADR-0011). Consequences:
+  - `identity_sync` works.
+  - Mandatory TOTP per domain (`bulk-role-membership`) is lost.
+  - Custom-attribute claims (`map-group-attribute`) are lost.
+  - The `lst-dsfr` theme is lost.
 
 ## OpenShift findings
 

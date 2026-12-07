@@ -28,11 +28,11 @@ Chosen option 1. Every component can be **managed** (deployed through the listed
 |---|---|---|---|
 | PostgreSQL | CloudNativePG (community, certified EDB build) | same | any PostgreSQL ≥ 15 |
 | Redis / Valkey | Valkey deployed by the suite (no Red Hat operator exists) | same | any Redis 7 / Valkey |
-| OIDC | Red Hat build of Keycloak operator, custom image ([ADR-0011](ADR-0011-identity-federation-keycloak-broker.md)) | Keycloak community operator | any OIDC provider, with reduced features |
+| OIDC | Red Hat build of Keycloak operator, standard image ([ADR-0011](ADR-0011-identity-federation-keycloak-broker.md)) | Keycloak community operator | any OIDC provider, with reduced features |
 | S3 | ODF `ObjectBucketClaim`, when the API exists | Rook/Ceph OBC | **any S3. This is the default on SNO and without ODF** |
 | OpenSearch | opensearch-k8s-operator (community) | same | any OpenSearch 2.x |
 | TLS | cert-manager Operator for Red Hat OpenShift, or the router certificate | community cert-manager | – |
-| LoadBalancer | MetalLB (Red Hat), or the cloud provider's LB | community MetalLB | external TCP/UDP LB |
+| LoadBalancer | MetalLB (Red Hat) on bare metal, vSphere and other on-premises installs. The cloud provider's LB (AWS NLB, …) on cloud installs, where MetalLB L2 cannot work | community MetalLB | external TCP/UDP LB |
 | Monitoring | user workload monitoring (`ServiceMonitor`) | same | – |
 | Secrets | External Secrets Operator for Red Hat OpenShift (optional) | community ESO | – |
 

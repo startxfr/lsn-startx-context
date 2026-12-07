@@ -43,6 +43,75 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
 
 None.
 
+## First lab: SNO on AWS
+
+Sizing for wave 0 plus the wave 1 MVP (Docs, Drive, Messages, file-scanner), with headroom for
+one wave 2 product. Estimated on 2026-12-07 from the charts' components; to be checked against
+real usage.
+
+| Consumer | vCPU (requests) | RAM |
+|---|---:|---:|
+| OpenShift SNO itself (control plane, router, monitoring, OLM, console) | ~6 | ~16 GiB |
+| User workload monitoring, cert-manager, operators (CNPG, RHBK, OpenSearch) | ~1 | ~3 GiB |
+| PostgreSQL (CNPG, 1 instance: docs, yhub, drive, messages, keycloak) | 1 | 2 GiB |
+| Valkey ×2 (durable for yhub, plus a shared one) | 0.5 | 1 GiB |
+| RHBK | 1 | 1.5 GiB |
+| OpenSearch (1 node, 1 GiB heap) | 1 | 2 GiB |
+| Docs (backend, celery, frontend, yhub, y-provider, media proxy) | 1.5 | 3 GiB |
+| Drive (backend, workers, beat, frontend, media proxy) | 1.2 | 2.5 GiB |
+| Messages (backend, 3 workers, beat, frontend, pymta, rspamd + Valkey + unbound) | 2.5 | 5 GiB |
+| file-scanner (app + clamd; clamd briefly doubles its memory while reloading signatures) | 0.5 | 3 GiB |
+| **Total** | **~16** | **~39 GiB** |
+
+**Instance**
+
+- Type: **`m6i.4xlarge`** (16 vCPU, 64 GiB). `m7i.4xlarge` also works.
+- `m6i.2xlarge` (8 vCPU, 32 GiB) meets the SNO minimum but cannot hold the MVP.
+- Use `m6i.8xlarge` once Meet or find is added.
+
+**Storage (gp3)**
+
+- Root volume: 250 GiB, 6000 IOPS, 250 MiB/s (etcd latency).
+- Persistent volumes, about 110 GiB, on the default `gp3-csi` StorageClass:
+
+  | Volume | Size |
+  |---|---:|
+  | PostgreSQL | 30 GiB |
+  | OpenSearch | 20 GiB |
+  | Valkey | 2 × 5 GiB |
+  | ClamAV database | 5 GiB |
+  | Prometheus (user workload monitoring) | 20 GiB |
+  | Spare | 25 GiB |
+
+**Install** (IPI, single AZ)
+
+- `controlPlane.replicas: 1`, `compute.replicas: 0`, `platform.aws.type: m6i.4xlarge`.
+- `rootVolume: {size: 250, type: gp3, iops: 6000}`.
+- A base domain in a Route 53 public hosted zone.
+- Region: `eu-west-3` (Paris).
+
+**AWS services**
+
+| Need | AWS service |
+|---|---|
+| S3 | **Amazon S3**: one bucket per app, an IAM user per app, CORS for browser uploads (Drive, Messages). This is the "external S3" of ADR-0010 |
+| SMTP inbound | **AWS NLB**: a `LoadBalancer` Service with `service.beta.kubernetes.io/aws-load-balancer-type: nlb` and `externalTrafficPolicy: Local`. MetalLB L2 cannot work in a VPC |
+| SMTP outbound | **Relay on 587**, e.g. Amazon SES SMTP. EC2 blocks outbound port 25 by default |
+| Created by the installer | API and ingress load balancers, one NAT gateway, Route 53 records |
+
+**Rough cost** (on-demand, eu-west-3, 24/7, to confirm with the AWS calculator)
+
+| Item | Per month |
+|---|---:|
+| Instance | ~$650–700 |
+| EBS | ~$60–70 |
+| Load balancers and NAT gateway | ~$100–130 |
+| **Total** | **≈ $850–950** |
+
+Stop the instance outside working hours to cut the bill, but not during the first 24 hours after
+install: the first certificate rotation happens then.
+
 ## Notes
 
-ODF is not available on SNO; LVM Storage provides block volumes there.
+ODF is not available on SNO; LVM Storage provides block volumes there. On AWS, the `gp3-csi`
+StorageClass is enough.

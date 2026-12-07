@@ -57,13 +57,15 @@ Sources: <https://partenaires.proconnect.gouv.fr/docs/fournisseur-service>.
 - A vendor may file it **on behalf of** the administration, which stays the data controller.
 - A private organisation may use ProConnect **only to authenticate public-sector professionals**.
 
+**`sub` is pairwise**: it is specific to each ProConnect client (confirmed 2026-12-07).
+
 **Keycloak side**
 
-- Broker with:
-  - either the generic `keycloak-oidc` provider;
-  - or the [InseeFr/Keycloak-FranceConnect](https://github.com/inseefr/Keycloak-FranceConnect)
-    extension. Its "Agent Connect" provider handles the environment, eIDAS level, 2FA and the mappers.
-- On RHBK, the extension ships in a custom image (`spec.image`), the same image that carries the Messages providers.
+- Broker with the built-in **generic OpenID Connect provider** of the standard RHBK image
+  ([ADR-0011](../../adr/ADR-0011-identity-federation-keycloak-broker.md)).
+- The [InseeFr/Keycloak-FranceConnect](https://github.com/inseefr/Keycloak-FranceConnect) extension
+  is not used: it would need a custom image.
+- Because `sub` is pairwise, keep one ProConnect client per tenant realm for life.
 - First-login mappers:
   - `usual_name` → `lastName`;
   - `siret` → the user attribute `siret`;
@@ -75,7 +77,7 @@ Sources: <https://partenaires.proconnect.gouv.fr/docs/fournisseur-service>.
 |---|---|---|
 | Docs | confidential client, `openid email profile` | none |
 | Drive | same | `siret` claim if DeployCenter entitlements are used |
-| Messages | `messages` client; also a `serviceaccount-messages` client with realm-management rights for `identity_sync` | Custom image with the `lst-dsfr` theme, the `map-group-attribute` script mapper and `bulk-role-membership`; `KC_FEATURES=scripts` |
+| Messages | `messages` client; also a `serviceaccount-messages` client with realm-management rights and the `kc-admin-api` scope for `identity_sync` | Upstream asks for its own image. With the standard RHBK image we lose mandatory TOTP (`bulk-role-membership`), the custom-attribute claims (`map-group-attribute`) and the `lst-dsfr` theme. `identity_sync` still works |
 | People (wave 2) | client + resource server (JSON introspection, RS256) | `siret`, and a claim literally named `proconnect:roles` |
 | Meet, Conversations | standard | none |
 
@@ -98,8 +100,9 @@ The operator creates one Keycloak client per app and fills in its Secret.
 
 ## Open questions
 
-- Is the ProConnect `sub` pairwise per client? May one ProConnect client (one Keycloak) serve several
-  collectivités? To ask ProConnect support.
-- Does Red Hat support the InseeFr extension in RHBK, or only custom providers in general?
+- Does Keycloak's generic OIDC broker handle ProConnect's specifics? To test in WP-0007:
+  - userinfo returned as a signed JWT;
+  - no extra authorize parameter accepted;
+  - `acr` requested through `claims`.
 - Upstream Docs plans to migrate "users to accounts"; `suitenumerique/accounts` may later take
   Keycloak's broker role. Watch it.
