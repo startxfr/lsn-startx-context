@@ -1,7 +1,7 @@
 # WP-0005: Drive chart on OpenShift
 
 - Status: draft
-- Owner: –
+- Owner: Christophe Larue
 - Created: 2026-12-07 · Updated: 2026-12-07
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0013](../adr/ADR-0013-media-auth-proxy.md),
   [drive.md](../analysis/openshift-readiness/drive.md), [WP-0004](WP-0004-docs-chart-openshift.md), fork `lsn-drive`

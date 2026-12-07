@@ -1,7 +1,7 @@
 # WP-0008: MVP integration on OpenShift (Docs, Drive, Messages)
 
 - Status: draft
-- Owner: –
+- Owner: Christophe Larue
 - Created: 2026-12-07 · Updated: 2026-12-07
 - Related: [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md), [WP-0003](WP-0003-openshift-platform-baseline.md) to
   [WP-0007](WP-0007-identity-keycloak-realm.md)
