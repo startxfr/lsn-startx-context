@@ -1,0 +1,22 @@
+# DEVELOPMENT ONLY: well-known credentials. Never reuse them anywhere else.
+keycloak:
+  enabled: true
+  image: quay.io/keycloak/keycloak:20.0.1
+  name: keycloak
+  hostname: docs-keycloak.127.0.0.1.nip.io
+  username: admin
+  password: pass
+  tls:
+    enabled: true
+    secretName: docs-tls   # absent on purpose: ingress-nginx serves its default (mkcert) certificate
+  db:
+    username: dinum
+    password: pass
+    database: keycloak
+    size: 1Gi
+    image: postgres:16-alpine
+  realm:
+    name: docs
+    username: docs
+    password: docs
+    email: docs@example.com

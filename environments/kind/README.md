@@ -3,5 +3,118 @@
 Local Kubernetes test environment for La Suite numérique, built in
 [WP-0001](../../docs/wp/WP-0001-local-kind-environment.md) following
 [ADR-0006](../../docs/adr/ADR-0006-local-kind-test-environment.md).
+It is shared with `lsn-operator`: same cluster name (`lsn`), same registry, same ingress.
 
-Status: not implemented yet. First version: shared infrastructure + Docs.
+**Development only.** Every credential in this directory is a well-known throwaway value.
+Never reuse them elsewhere, never expose this cluster.
+
+> Status: the files were validated statically (`bash -n`, `helmfile build`, rendered Docs values,
+> `make doctor`). A full `make up` has not been run yet: the first workstation has the blockers listed
+> by `make doctor` (see [Workstation requirements](#workstation-requirements)).
+
+## Quick start
+
+```bash
+cd environments/kind
+make doctor      # read-only: tells you what is missing and the exact fix
+make up          # cluster, registry, ingress-nginx, mkcert TLS, dev-backend, Docs
+make urls        # addresses and logins
+make down        # delete everything
+```
+
+| Target | What it does |
+|---|---|
+| `make doctor` | Checks tools, resources, ports and cgroups. Changes nothing. `DOCTOR_ARGS=--bare` for `up-bare` |
+| `make up` | Full environment (about 6 GB of RAM) |
+| `make up-bare` | Cluster and local registry only: no ingress, no TLS, no ports 80/443, about 2 GB. For operator e2e tests |
+| `make tls` | Re-create the mkcert certificate, its Secret and the `certifi` ConfigMap |
+| `make status` | Nodes and pods that are not completed |
+| `make urls` | Addresses and logins |
+| `make down` | Delete the cluster and the registry |
+| `make versions` | Show the pinned versions |
+
+`KIND_CLUSTER` (default `lsn`) changes the cluster name; the kubectl context is `kind-<name>`.
+
+## What you get
+
+| Service | Address | Login |
+|---|---|---|
+| Docs | https://docs.127.0.0.1.nip.io | `docs` / `docs` (Keycloak realm `docs`) |
+| Keycloak admin | https://docs-keycloak.127.0.0.1.nip.io | `admin` / `pass` |
+| Local registry | `localhost:5001` from the host, `kind-registry:5000` in the cluster | none, plain HTTP |
+
+Backends in namespace `dev-backend` (connection details also in the ConfigMap
+`lsn-kind-connections`, [manifests/connections.yaml](manifests/connections.yaml)):
+
+| Service | Host (in cluster) | Port | User / password | Notes |
+|---|---|---|---|---|
+| PostgreSQL | `postgresql-dev-backend-postgres.dev-backend.svc.cluster.local` | 5432 | `dinum` / `pass` | databases `dinum` (Docs) and `yhub` |
+| Redis | `redis-dev-backend-redis.dev-backend.svc.cluster.local` | 6379 | `user` / `pass` | db 1 Docs, db 2 yhub |
+| MinIO (S3) | `http://minio-dev-backend-minio.dev-backend.svc.cluster.local:9000` | 9000 | `dinum` / `password` | bucket `docs-media-storage`; kind only, an embedded S3 is not allowed in production (ADR-0010) |
+| Keycloak | `https://docs-keycloak.127.0.0.1.nip.io` | 443 | `admin` / `pass` | realm `docs`, client `docs` |
+
+## How it works
+
+- `versions.yaml` is the single source of every pin: kind, node image (tag and digest), registry,
+  mkcert, chart versions, Docs image tag, domain. Change versions there only.
+- `kind-config.yaml`: one control-plane node labelled `ingress-ready`, ports 80/443 published on
+  127.0.0.1, containerd configured with `certs.d` so that the local registry works.
+- `scripts/cluster.sh`: registry container, cluster, registry wiring (`local-registry-hosting`
+  ConfigMap) and the CoreDNS rewrite that makes `*.127.0.0.1.nip.io` resolve to the ingress controller
+  inside the cluster (otherwise `127.0.0.1` would be the pod itself).
+- `scripts/tls.sh`: mkcert wildcard certificate in `.tls/` (git-ignored, never committed), the ingress
+  default certificate Secret, and the `certifi` ConfigMap (Python CA bundle plus the mkcert root CA)
+  that Docs mounts in `/cert/cacert.pem` so that no TLS verification is turned off.
+- `helmfile.yaml.gotmpl` and `values/`: ingress-nginx, then the four `dev-backend` releases, then the
+  `docs` chart. Values come from `lsn-docs/documentation/examples/helm/`, with pinned image tags.
+
+## Shared setup with lsn-operator
+
+| Need | Answer |
+|---|---|
+| Cluster and context | `lsn` / `kind-lsn` (`KIND_CLUSTER` to change) |
+| Registry | `localhost:5001` (host) and `kind-registry:5000` (cluster), plain HTTP |
+| Lightweight cluster for e2e | `make up-bare` |
+| Ingress | ingress-nginx, class annotation not required (`watchIngressWithoutClass`) |
+| Node image | `kindest/node` tag and digest in `versions.yaml` (`cluster.nodeImage`) |
+| Backend connection details | table above and `manifests/connections.yaml` |
+| Rootful docker (GitHub Actions) | supported: the scripts use `docker` when present, `podman` otherwise (`CONTAINER=` to force) |
+
+## Workstation requirements
+
+`make doctor` checks all of this and prints the fix:
+
+- Tools: `kind`, `kubectl`, `helm`, `helmfile`, `yq`, `jq`, `curl`, `mkcert` (full mode), docker or podman.
+- Memory: about 6 GB available for `make up`, about 2 GB for `make up-bare`. Disk: about 10 GB.
+- Ports 80 and 443 on the host: with rootless podman, `net.ipv4.ip_unprivileged_port_start` must be
+  80 or lower (`sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80`, persist in
+  `/etc/sysctl.d/`). Not needed for `up-bare`.
+- Rootless cgroups v2: kind needs the `cpu cpuset io memory pids` controllers delegated to your user
+  (systemd drop-in `Delegate=cpu cpuset io memory pids` on `user@.service`, then log in again).
+- mkcert: install it, then run `mkcert -install` once. That adds a local CA to your system and browser
+  trust stores: do it knowingly.
+
+## Troubleshooting
+
+- `make doctor` first. Most failures are one of its checks.
+- Pods `Pending` or killed: not enough memory; use `make up-bare`, or free RAM and swap.
+- The browser warns about the certificate: `mkcert -install` was not run, or Firefox was started before.
+- `docs.127.0.0.1.nip.io` does not resolve: your DNS blocks `nip.io` answers pointing to 127.0.0.1
+  (DNS rebinding protection). Add the names to `/etc/hosts` or use a resolver that allows them.
+- Login loop or `SSL: CERTIFICATE_VERIFY_FAILED` in the backend: the `certifi` ConfigMap is missing or
+  stale: `make tls`, then restart the Docs pods.
+- Start again from scratch: `make down && make up`.
+- Helm repositories are added to your user Helm configuration by helmfile
+  (`ingress-nginx`, `dev-backend`, `docs`).
+
+## ingress-nginx
+
+The Kubernetes project retired ingress-nginx in March 2026: it no longer receives fixes. It is kept
+here because the upstream Docs examples, annotations and the whole suite documentation depend on it,
+and the chart is pinned in `versions.yaml`. A move to another controller (Gateway API) will be
+decided in its own ADR when the suite itself moves; nothing here prevents it.
+
+## Not covered
+
+AI features, search (find), antivirus, the other products (follow-up WPs), images built from our forks
+(they come from the local registry, see `lsn-operator`), production hardening.

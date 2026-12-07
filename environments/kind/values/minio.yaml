@@ -1,0 +1,24 @@
+# DEVELOPMENT ONLY. S3 for the kind environment only: an embedded S3 is not allowed in production (ADR-0010).
+minio:
+  enabled: true
+  image: pgsty/silo
+  mc:
+    image: pgsty/mc
+  name: minio
+  ingress:
+    enabled: true
+    hostname: docs-minio.127.0.0.1.nip.io
+    tls:
+      enabled: true
+      secretName: docs-tls
+  consoleIngress:
+    enabled: true
+    hostname: docs-minio-console.127.0.0.1.nip.io
+    tls:
+      enabled: true
+      secretName: docs-tls
+  username: dinum
+  password: password
+  bucket: docs-media-storage
+  versioning: true
+  size: 1Gi

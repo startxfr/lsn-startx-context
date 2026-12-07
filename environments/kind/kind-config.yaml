@@ -1,0 +1,28 @@
+# kind cluster configuration (see versions.yaml for the node image, passed with --image).
+# One control-plane node that also runs the workloads and the ingress controller.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+containerdConfigPatches:
+  # Lets containerd read per-registry settings from /etc/containerd/certs.d, used by
+  # scripts/cluster.sh to alias localhost:5001 to the kind-registry container.
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      # Needs host ports 80 and 443: with rootless podman, see `make doctor`.
+      - containerPort: 80
+        hostPort: 80
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      - containerPort: 443
+        hostPort: 443
+        listenAddress: "127.0.0.1"
+        protocol: TCP

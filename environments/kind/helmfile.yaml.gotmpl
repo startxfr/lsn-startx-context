@@ -1,0 +1,56 @@
+# Releases of the local kind environment (WP-0001). Versions come from versions.yaml:
+#   helmfile --state-values-file versions.yaml sync        (the Makefile does it)
+repositories:
+  - name: ingress-nginx
+    url: https://kubernetes.github.io/ingress-nginx
+  - name: dev-backend
+    url: https://suitenumerique.github.io/helm-dev-backend
+  - name: docs
+    url: https://suitenumerique.github.io/docs/
+
+helmDefaults:
+  wait: true
+  timeout: 600
+  createNamespace: true
+
+releases:
+  - name: ingress-nginx
+    namespace: {{ .Values.ingressNginx.namespace }}
+    chart: ingress-nginx/ingress-nginx
+    version: {{ .Values.ingressNginx.chart }}
+    values: [values/ingress-nginx.yaml]
+
+  # Development backends (not for production): one release per service, as in the upstream Docs guide.
+  - name: keycloak
+    namespace: {{ .Values.devBackend.namespace }}
+    chart: dev-backend/dev-backend
+    version: {{ .Values.devBackend.chart }}
+    needs: [{{ .Values.ingressNginx.namespace }}/ingress-nginx]
+    values: [values/keycloak.yaml]
+  - name: postgresql
+    namespace: {{ .Values.devBackend.namespace }}
+    chart: dev-backend/dev-backend
+    version: {{ .Values.devBackend.chart }}
+    values: [values/postgresql.yaml]
+  - name: redis
+    namespace: {{ .Values.devBackend.namespace }}
+    chart: dev-backend/dev-backend
+    version: {{ .Values.devBackend.chart }}
+    values: [values/redis.yaml]
+  - name: minio
+    namespace: {{ .Values.devBackend.namespace }}
+    chart: dev-backend/dev-backend
+    version: {{ .Values.devBackend.chart }}
+    needs: [{{ .Values.ingressNginx.namespace }}/ingress-nginx]
+    values: [values/minio.yaml]
+
+  - name: docs
+    namespace: {{ .Values.docs.namespace }}
+    chart: docs/docs
+    version: {{ .Values.docs.chart }}
+    needs:
+      - {{ .Values.devBackend.namespace }}/keycloak
+      - {{ .Values.devBackend.namespace }}/postgresql
+      - {{ .Values.devBackend.namespace }}/redis
+      - {{ .Values.devBackend.namespace }}/minio
+    values: [values/docs.yaml.gotmpl]

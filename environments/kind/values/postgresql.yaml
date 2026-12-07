@@ -1,0 +1,9 @@
+# DEVELOPMENT ONLY. Serves the Docs backend (database dinum) and the collaboration server (database yhub).
+postgres:
+  enabled: true
+  name: postgres
+  image: postgres:16-alpine
+  username: dinum
+  password: pass
+  database: dinum
+  size: 1Gi
