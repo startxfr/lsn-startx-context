@@ -1,0 +1,26 @@
+# ingress-nginx on kind: runs on the control-plane node, bound to the host ports 80/443 that
+# kind-config.yaml maps. Same settings as the upstream kind manifest, plus what the Docs ingresses need.
+controller:
+  hostPort:
+    enabled: true
+  service:
+    type: NodePort
+  nodeSelector:
+    ingress-ready: "true"
+  tolerations:
+    - {key: node-role.kubernetes.io/control-plane, operator: Equal, effect: NoSchedule}
+    - {key: node-role.kubernetes.io/master, operator: Equal, effect: NoSchedule}
+  # The Docs and dev-backend ingresses have no ingressClassName.
+  watchIngressWithoutClass: true
+  ingressClassResource:
+    default: true
+  # Certificate served for every *.127.0.0.1.nip.io host (created by scripts/tls.sh).
+  extraArgs:
+    default-ssl-certificate: ingress-nginx/mkcert
+  # The Docs media ingress uses an auth-url and rewrite annotations.
+  allowSnippetAnnotations: true
+  config:
+    allow-snippet-annotations: "true"
+    annotations-risk-level: Critical
+  admissionWebhooks:
+    enabled: true

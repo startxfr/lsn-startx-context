@@ -1,6 +1,6 @@
 # WP-0001: Local kind environment: infrastructure + Docs
 
-- Status: ready
+- Status: in progress (assets written and statically validated; first `make up` waits for workstation fixes, see `make doctor`)
 - Owner: lsn-assist (Claude session, coordinated by lsn-main)
 - Created: 2026-12-07 · Updated: 2026-12-07
 - Related: [ADR-0006](../adr/ADR-0006-local-kind-test-environment.md),
@@ -26,16 +26,16 @@ command and pinned versions.
 - [ ] Check prerequisites on a workstation: docker or podman, kind, kubectl, helm, mkcert.
 - [ ] Reproduce the upstream guide by hand with `lsn-docs/bin/start-kind.sh` and
       note every deviation.
-- [ ] Choose the tooling in `environments/kind/` (Makefile + helmfile proposed) and
+- [x] Choose the tooling in `environments/kind/` (Makefile + helmfile proposed) and
       pin the versions of kind node image, ingress-nginx, dev-backend and docs charts.
-- [ ] Write the kind cluster config and the CoreDNS rewrite so `*.127.0.0.1.nip.io`
+- [x] Write the kind cluster config and the CoreDNS rewrite so `*.127.0.0.1.nip.io`
       resolves to the ingress inside the cluster.
-- [ ] Write values files for keycloak, postgresql, redis, minio and docs, starting
+- [x] Write values files for keycloak, postgresql, redis, minio and docs, starting
       from `lsn-docs/documentation/examples/helm/`.
-- [ ] Targets: `make up`, `make status`, `make down`.
-- [ ] Document the run, login (Keycloak user) and troubleshooting in
+- [x] Targets: `make up`, `make status`, `make down`.
+- [x] Document the run, login (Keycloak user) and troubleshooting in
       `environments/kind/README.md`.
-- [ ] Rootless podman: test, or document as unsupported.
+- [ ] Rootless podman: documented, not yet run end to end. Prerequisites are checked by `make doctor` (ports 80/443, cgroup delegation, memory); `make up-bare` needs no ports and no ingress.
 
 ## Done criteria
 

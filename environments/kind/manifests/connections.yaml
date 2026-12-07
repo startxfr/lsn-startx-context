@@ -1,0 +1,36 @@
+# Where to find every service of the kind environment. DEVELOPMENT ONLY: throwaway credentials.
+# Read by lsn-operator tests that need hand-written connection Secrets (WP-0002 of lsn-operator).
+# Same content as the table in README.md. Applied by `make up` after the releases.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lsn-kind-connections
+  namespace: dev-backend
+  labels: {app.kubernetes.io/part-of: lsn-kind-environment}
+data:
+  postgresql.host: postgresql-dev-backend-postgres.dev-backend.svc.cluster.local
+  postgresql.port: "5432"
+  postgresql.user: dinum
+  postgresql.password: pass
+  postgresql.databases: "dinum (Docs backend), yhub (collaboration server, created by the Docs init-db job)"
+  redis.host: redis-dev-backend-redis.dev-backend.svc.cluster.local
+  redis.port: "6379"
+  redis.user: user
+  redis.password: pass
+  redis.databases: "1 (Docs cache and celery), 2 (yhub)"
+  s3.endpoint: http://minio-dev-backend-minio.dev-backend.svc.cluster.local:9000
+  s3.accessKey: dinum
+  s3.secretKey: password
+  s3.bucket: docs-media-storage
+  s3.note: "MinIO is for kind only: an embedded S3 is not allowed in production (ADR-0010)"
+  keycloak.url: https://docs-keycloak.127.0.0.1.nip.io
+  keycloak.adminUser: admin
+  keycloak.adminPassword: pass
+  keycloak.realm: docs
+  keycloak.realmUser: docs
+  keycloak.realmUserPassword: docs
+  oidc.clientId: docs
+  oidc.clientSecret: ThisIsAnExampleKeyForDevPurposeOnly
+  registry.host: localhost:5001
+  registry.inCluster: kind-registry:5000
+  registry.note: "plain HTTP, no authentication"
