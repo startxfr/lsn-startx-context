@@ -11,8 +11,11 @@
 # Never bypass the check with --no-verify (rule R10).
 set -uo pipefail
 
-ctx="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-config="$ctx/.gitleaks.toml"
+# Installed copy: .git/hooks/lsn/{pre-commit-secrets.sh,gitleaks.toml}, independent of the
+# branch checked out in lsn-startx-context. Run from lsn-startx-context: ../../.gitleaks.toml.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+config="$here/gitleaks.toml"
+[[ -f "$config" ]] || config="$here/../../.gitleaks.toml"
 top="$(git rev-parse --show-toplevel)" || exit 1
 name="$(basename "$top")"
 
