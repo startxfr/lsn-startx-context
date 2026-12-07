@@ -18,3 +18,9 @@ ADR pointing to them ([rule R7](../rules.md#r7-adrs-and-work-packages-live-here-
 | [ADR-0006](ADR-0006-local-kind-test-environment.md) | Local kind test environment | accepted | 2026-12-07 |
 | [ADR-0007](ADR-0007-lsn-operator.md) | `lsn-operator`: a Go Kubernetes operator for the suite | accepted | 2026-12-07 |
 | [ADR-0008](ADR-0008-devel-integration-branch.md) | `devel` integration branch in every fork | accepted | 2026-12-07 |
+| [ADR-0009](ADR-0009-openshift-target-platforms.md) | OpenShift target platforms (OCP/OKD 4.22, SNO, compact, prod) | accepted | 2026-12-07 |
+| [ADR-0010](ADR-0010-infrastructure-providers.md) | Infrastructure providers on OpenShift | accepted | 2026-12-07 |
+| [ADR-0011](ADR-0011-identity-federation-keycloak-broker.md) | Identity federation: Keycloak always, ProConnect brokered | accepted | 2026-12-07 |
+| [ADR-0012](ADR-0012-openshift-support-in-upstream-charts.md) | OpenShift support in the upstream charts, through the forks | accepted | 2026-12-07 |
+| [ADR-0013](ADR-0013-media-auth-proxy.md) | In-chart media auth proxy instead of ingress-nginx annotations | accepted | 2026-12-07 |
+| [ADR-0014](ADR-0014-deployment-waves-and-mvp.md) | Deployment waves and MVP scope | accepted | 2026-12-07 |

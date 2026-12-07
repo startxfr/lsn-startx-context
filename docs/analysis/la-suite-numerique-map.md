@@ -5,6 +5,11 @@ of [github.com/suitenumerique](https://github.com/suitenumerique). Relations com
 from each repository's `pyproject.toml`, `package.json`, `settings.py` and
 `Chart.yaml`, not from the READMEs alone. Stars and versions are those of that day.
 
+> **Update 2026-12-07**: `calendars` and `contacts` have also moved to `suiteterritoriale`,
+> the `file-scanner` chart is published as OCI (`oci://ghcr.io/suitenumerique/charts/file-scanner`),
+> and `calc` is dormant since 2025-06. Activity, Helm maturity and OpenShift readiness of every
+> repository: [openshift-readiness/](openshift-readiness/README.md).
+
 > `suitenumerique/messages` has since moved to
 > [`suiteterritoriale/messages`](https://github.com/suiteterritoriale/messages)
 > (GitHub redirects the old URL). Both organisations are upstream for STARTX
@@ -153,7 +158,7 @@ exists in the repository but is not published; `none` = no chart.
 | [ui-kit](https://github.com/suitenumerique/ui-kit) | Current UI kit | 37 | – |
 | [integration](https://github.com/suitenumerique/integration) | Waffle menu, common headers, widgets | 7 | – |
 | [menshen](https://github.com/suitenumerique/menshen) | OAuth 2.0 Token Exchange server and client | 7 | published |
-| [file-scanner](https://github.com/suitenumerique/file-scanner) | Antivirus scanning service | 4 | in source |
+| [file-scanner](https://github.com/suitenumerique/file-scanner) | Antivirus scanning service | 4 | published (OCI) |
 | [encryption](https://github.com/suitenumerique/encryption) | Common encryption logic (empty so far) | 1 | – |
 
 ### Video and real-time ecosystem
