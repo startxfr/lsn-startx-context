@@ -25,6 +25,9 @@ Upload, sharing, download and preview work. The same chart still installs on kin
 - [ ] Route templates for main, admin and metrics.
 - [ ] Add `serviceAccountName` and `envFrom` support, and a restricted default `securityContext`.
 - [ ] Use the `Recreate` strategy for celery beat.
+- [ ] Complete placement per component ([ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md)):
+      add `topologySpreadConstraints` and `priorityClassName` next to the existing
+      `nodeSelector`, `tolerations` and `affinity`, on every Deployment and Job.
 - [ ] `oidc.preset` with Drive's variable names (`OIDC_USER_INFO`, `OIDC_STORE_CLAIMS`).
 - [ ] Document the S3 requirements: a public endpoint, `AWS_S3_DOMAIN_REPLACE`, CORS on the bucket.
 - [ ] Fix the environment variable names in the example values (`OIDC_USERINFO_*`).

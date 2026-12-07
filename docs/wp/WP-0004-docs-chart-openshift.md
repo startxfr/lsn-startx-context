@@ -29,6 +29,11 @@ collaborative editing and attachments all work, and the same chart still install
 - [ ] `mediaProxy` component ([ADR-0013](../adr/ADR-0013-media-auth-proxy.md)), based on `docker/files/etc/nginx/conf.d/default.conf`.
 - [ ] `oidc.preset: keycloak|proconnect|none`, merged under `backend.envVars`.
 - [ ] Make the theme ConfigMap name release-scoped.
+- [ ] Complete placement per component ([ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md)):
+      add `topologySpreadConstraints` and `priorityClassName` next to the existing
+      `nodeSelector`, `tolerations` and `affinity`, on every Deployment and Job (yhub included).
+- [ ] Test yhub with its own durable Valkey (`yhub.envVars.REDIS`, AOF, `noeviction`) and the
+      backend and Celery on a second one, as the operator deploys them (lsn-operator ADR-0005).
 - [ ] Add helm-unittest cases or `helm template` snapshots for both `openshift=true` and `openshift=false`. Check that kind still works (WP-0001).
 - [ ] Split the work into upstream-sized PRs: media proxy, Routes, OIDC preset, ConfigMap name.
 

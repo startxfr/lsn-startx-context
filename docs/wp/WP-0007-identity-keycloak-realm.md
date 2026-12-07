@@ -33,6 +33,9 @@ integration platform).
 
 - [ ] Deploy RHBK, with a CNPG database, on the wave 0 baseline. Pin the operator channel.
 - [ ] Write the realm template: one confidential client per app, redirect URIs, `serviceaccount-messages`.
+      Use the operator's naming (lsn-operator ADR-0007), so the template can be encoded as-is:
+      realm `<namespace>-<name>` of the Suite (immutable once created), and the operator's
+      admin client `lsn-operator` in the `master` realm.
 - [ ] Configure the ProConnect integration platform as a generic OIDC identity provider. Check that it handles:
   - [ ] userinfo returned as a signed JWT;
   - [ ] `nonce`, and a `state` of at least 32 characters;

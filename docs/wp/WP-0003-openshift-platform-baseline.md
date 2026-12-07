@@ -34,6 +34,18 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
   - Ingress-to-Route without a TLS secret;
   - `timeout-tunnel` on WebSockets.
 
+### Optional: multi-environment cluster
+
+lsn-operator ADR-0010 runs dev and prod on one cluster, on tainted node pools. This only
+applies to multi-node clusters (compact or production), not to SNO, and is not a done
+criterion of this WP.
+
+- [ ] OLM Subscriptions: set `spec.config` (`nodeSelector`, `tolerations`) so the operators
+      run on the intended pool.
+- [ ] MetalLB: add speaker tolerations for the tainted pools.
+- [ ] Node Tuning: apply the `vm.max_map_count` Tuned profile to the tainted pools too, if
+      OpenSearch runs there.
+
 ## Done criteria
 
 - One command (or a documented sequence) installs the baseline on an empty SNO and on a compact cluster.
