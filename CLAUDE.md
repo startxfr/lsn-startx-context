@@ -26,7 +26,9 @@ The workspace is the folder that contains this repository. Next to it:
    (listed in `repos.tsv`) follow the same model without upstream (ADR-0016):
    `main` only moves by `lsn-promote` and stays the GitHub default branch.
 4. Work on `<type>/<slug>` feature branches started from `devel` (`lsn-branch`),
-   push them with `lsn-push`, merge them into `devel` with `lsn-merge`. Exception:
+   commit with `lsn-push --local` (or `lsn-push` to share the branch on the fork),
+   merge them into `devel` with `lsn-merge`, which then deletes them. Only `main`
+   and `devel` must be on the fork; feature branches may stay local. Exception:
    small changes may be committed directly on `devel` of `lsn-startx-context`
    (pushed with `lsn-push`).
 5. Pull requests are opened by hand, from the fork's `main` towards upstream.
@@ -53,8 +55,8 @@ The workspace is the folder that contains this repository. Next to it:
 | `lsn-sync` | bring upstream (or origin) into `main` then `devel`, rebase a feature branch |
 | `lsn-fork` | create and register a new fork (with `devel`), or clone a missing one |
 | `lsn-branch` | start a feature branch from a synced `devel` |
-| `lsn-push` | commit (upstream convention in forks, Conventional Commits here) and push a feature branch, or `devel` of `lsn-startx-context` |
-| `lsn-merge` | merge a feature branch into `devel` |
+| `lsn-push` | commit (upstream convention in forks, Conventional Commits here), and push a feature branch (`--local`: commit only), or `devel` of `lsn-startx-context` |
+| `lsn-merge` | merge a feature branch (local or pushed) into `devel`, then delete it |
 | `lsn-promote` | promote `devel` to `main` (and, for a fork, print the upstream PR URL) |
 
 Scripts behind them: `scripts/lsn-*.sh` (usable without Claude, `--help` on each),

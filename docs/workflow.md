@@ -22,8 +22,9 @@ flowchart LR
   upstream. Moved only by `lsn-sync` and `lsn-promote`.
 - `devel` = integration branch of our features. Moved only by `lsn-sync` and
   `lsn-merge`.
-- `<type>/<slug>` = one change, started from `devel`, pushed with `lsn-push`,
-  merged back into `devel`.
+- `<type>/<slug>` = one change, started from `devel`, committed with `lsn-push`
+  (`--local` keeps it off the fork), merged back into `devel` by `lsn-merge`, which
+  deletes it. Only `main` and `devel` must be on the fork.
 
 Decision and trade-offs: [ADR-0008](adr/ADR-0008-devel-integration-branch.md).
 

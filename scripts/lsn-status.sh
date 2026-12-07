@@ -111,7 +111,7 @@ for name in "${targets[@]}"; do
         unpushed="$(git -C "$dir" rev-list --count "origin/$fb_name..$fb_name")"
         push="pushed"; [[ "$unpushed" != 0 ]] && push="$unpushed unpushed"
       else
-        push="not on fork"
+        push="local only"
       fi
       flag=""; lsn_valid_branch_name "$fb_name" || flag="  ${_c_ylw}(name does not follow <type>/<slug>)${_c_off}"
       printf '    %-45s +%s commits, %s behind %s, %s%s%s\n' "$fb_name" "$n_ahead" "$n_base" "$base" "$push" "$merged" "$flag"

@@ -16,6 +16,8 @@ person, never by Claude (rule R5): the guard hook blocks `gh pr create`.
 lsn-startx-context/scripts/lsn-push.sh docs -m "✨(helm) allow extra env vars on yhub"
 # stage everything, commit with a body, push
 lsn-startx-context/scripts/lsn-push.sh docs -a -m "🐛(backend) fix share link expiry" -b "Explain why..."
+# commit only: the feature branch stays local until lsn-merge (rule R4)
+lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(helm) allow extra env vars on yhub"
 # only push (e.g. after a rebase by lsn-sync)
 lsn-startx-context/scripts/lsn-push.sh docs
 ```

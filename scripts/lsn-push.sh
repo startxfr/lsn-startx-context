@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Commit (optional) and push the current feature branch of a fork to the startxfr fork.
 #
-# Usage: lsn-push.sh <fork> [-a] [-m "<gitmoji>(scope) title"] [-b "body"]
-#   -a   stage all tracked and untracked changes before committing
-#   -m   commit message title (upstream convention); without -m nothing is committed
-#   -b   commit message body
+# Usage: lsn-push.sh <fork> [-a] [-m "<gitmoji>(scope) title"] [-b "body"] [--local]
+#   -a       stage all tracked and untracked changes before committing
+#   -m       commit message title (upstream convention); without -m nothing is committed
+#   -b       commit message body
+#   --local  commit only: a feature branch may stay local until lsn-merge.sh (R4)
 #
 # Refuses to commit on or push main and devel, and anything to the upstream remote.
 # Commits are made with --signoff (DCO), and signed with -S when a signing key is configured.
@@ -19,12 +20,13 @@ lsn_require git
 
 [[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,17p' "$0"; exit 0; }
 name="$(lsn_normalize_name "$1")"; shift
-stage_all=0; title=""; body=""
+stage_all=0; title=""; body=""; local_only=0
 while (($#)); do
   case "$1" in
     -a) stage_all=1 ;;
     -m) shift; title="${1:-}" ;;
     -b) shift; body="${1:-}" ;;
+    --local) local_only=1 ;;
     *) lsn_die "unknown option: $1" ;;
   esac
   shift
@@ -65,6 +67,13 @@ if [[ -n "$title" ]]; then
   msg=(-m "$title"); [[ -n "$body" ]] && msg+=(-m "$body")
   git -C "$dir" commit --quiet ${signoff:+"$signoff"} ${sign:+"$sign"} "${msg[@]}"
   lsn_ok "committed $(git -C "$dir" rev-parse --short HEAD) on $cur"
+fi
+
+if ((local_only)); then
+  [[ -n "$title" ]] || lsn_die "--local only commits: give a title with -m"
+  ((on_devel)) && lsn_die "--local is for feature branches; devel is shared and must be pushed"
+  lsn_info "kept local (R4); merge it when done: scripts/lsn-merge.sh $name $cur"
+  exit 0
 fi
 
 if ((on_devel)); then
