@@ -1,7 +1,7 @@
 # WP-0003: OpenShift platform baseline (wave 0)
 
 - Status: ready
-- Owner: –
+- Owner: lsn-assist (Claude session, coordinated by lsn-main)
 - Created: 2026-12-07 · Updated: 2026-12-07
 - Related: [ADR-0009](../adr/ADR-0009-openshift-target-platforms.md), [ADR-0010](../adr/ADR-0010-infrastructure-providers.md),
   [platform building blocks](../analysis/openshift-readiness/platform-building-blocks.md)
@@ -56,6 +56,11 @@ criterion of this WP.
 None.
 
 ## First lab: SNO on AWS
+
+Decided on 2026-12-07: this lab is approved as described below. The target is the first half of
+December, so that minors from v0.4 can pass their SNO gate (WP-0010). A person provisions the
+AWS account and the cluster. lsn-assist writes the baseline assets, and lsn-operator reviews
+them, since its infrastructure components (lsn-operator ADR-0005) build on this baseline.
 
 Sizing for wave 0 plus the wave 1 MVP (Docs, Drive, Messages, file-scanner), with headroom for
 one wave 2 product. Estimated on 2026-12-07 from the charts' components; to be checked against

@@ -1,7 +1,7 @@
 # WP-0001: Local kind environment: infrastructure + Docs
 
 - Status: ready
-- Owner: –
+- Owner: lsn-assist (Claude session, coordinated by lsn-main)
 - Created: 2026-12-07 · Updated: 2026-12-07
 - Related: [ADR-0006](../adr/ADR-0006-local-kind-test-environment.md),
   [repository map](../analysis/la-suite-numerique-map.md#installing-the-suite-on-kubernetes),

@@ -6,9 +6,9 @@ upstream pull request records the decision and the PR link (rule R6).
 
 | WP | Title | Status | Owner |
 |---|---|---|---|
-| [WP-0001](WP-0001-local-kind-environment.md) | Local kind environment: infrastructure + Docs | ready | – |
+| [WP-0001](WP-0001-local-kind-environment.md) | Local kind environment: infrastructure + Docs | ready | lsn-assist |
 | [WP-0002](WP-0002-lsn-operator-bootstrap.md) | Bootstrap `lsn-operator` | done | – |
-| [WP-0003](WP-0003-openshift-platform-baseline.md) | OpenShift platform baseline (wave 0) | ready | – |
+| [WP-0003](WP-0003-openshift-platform-baseline.md) | OpenShift platform baseline (wave 0) | ready | lsn-assist |
 | [WP-0004](WP-0004-docs-chart-openshift.md) | Docs chart on OpenShift (wave 1) | draft | – |
 | [WP-0005](WP-0005-drive-chart-openshift.md) | Drive chart on OpenShift (wave 1) | draft | – |
 | [WP-0006](WP-0006-messages-helm-chart.md) | Messages Helm chart (wave 1) | draft | – |
