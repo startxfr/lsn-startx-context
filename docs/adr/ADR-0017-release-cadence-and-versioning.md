@@ -52,7 +52,7 @@ A release is cut only if its gates pass. A missed gate moves the release, not th
   pins each chart by exact version and digest, so the pre-release ordering does not affect
   the operator. When upstream ships a pre-release, the suffix is appended with a dot
   (`4.2.0-rc.1.startx.1`). `4.2.0-startx.N` sorts before upstream `4.2.0`, which is harmless
-  because fork charts live in their own repository (`oci://quay.io/startx-lsn/charts`) and
+  because fork charts live in their own repository (`oci://quay.io/startx_lsn/charts`) and
   must never be mixed with upstream charts in one Helm repository.
 - Compatibility matrix: which operator minor supports which suite release and chart
   versions. It is updated at every operator minor and published with the release notes.
@@ -74,7 +74,7 @@ OKD 4.22.
 
 **Meaning of `v1.0`.** The platform (W0) and the MVP (W1: Docs, Drive, Messages, file-scanner)
 install and run on OCP SNO and on a compact cluster, are tested on OKD, and the operator is
-published in the STARTX catalog (`quay.io/startx-lsn/lsn-operator-catalog`, channel `stable`)
+published in the STARTX catalog (`quay.io/startx_lsn/lsn-operator-catalog`, channel `stable`)
 at capability level II (lsn-operator ADR-0009). The listing in the community catalogs is not a
 `v1.0` criterion: its review is external and starts only after `v1.0.0`. The OLM bundle and
 catalog are released with every minor from `v0.2`. The API moves from `v1alpha1` to `v1beta1`.

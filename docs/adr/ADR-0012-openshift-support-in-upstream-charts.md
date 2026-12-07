@@ -59,7 +59,7 @@ Chosen option 1.
 - **Upstream**: each change becomes an upstream PR once its WP records the decision (rule R6).
   A person first opens an issue upstream to check interest. For Messages, the issue comes before
   the chart PR.
-- **Publication of fork charts**: as OCI artifacts at `oci://quay.io/startx-lsn/charts/<name>`
+- **Publication of fork charts**: as OCI artifacts at `oci://quay.io/startx_lsn/charts/<name>`
   ([ADR-0015](ADR-0015-startx-artifact-registry.md)), built from the fork's `devel` branch.
   The operator's suite release artifacts reference them by digest.
 - **If upstream refuses**, the chart stays published from our fork, and the operator consumes it

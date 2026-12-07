@@ -34,7 +34,7 @@ Operator releases, 2026–2027. Rules and gates: [ADR-0017](../adr/ADR-0017-rele
 | Release | Date | Milestone | Operator | Charts and platform | Bench gate |
 |---|---|---|---|---|---|
 | `v0.1` | Fri 2026-12-11 | | Scaffold and API types, no reconciliation: `operator-sdk init`; the six `v1alpha1` kinds (`SuitePlatform`, `Suite`, `Docs`, `Drive`, `Messages`, `FileScanner`) and their shared structs, with CEL validation; empty `SuitePlatform` and `Suite` controllers; Makefile, CI, kind e2e (operator WP-0001). Git tag only, no image published | WP-0001 (kind) starts; WP-0003 starts, SNO lab ordered | CI, kind |
-| `v0.2` | Fri 2026-12-18 | | Controllers and conditions, e2e on kind; automated release (tag, build, changelog) of the multi-arch image, the OLM bundle and the FBC catalog image (channel `alpha`) on `quay.io/startx-lsn`; operator WP-0001 done | | CI, kind |
+| `v0.2` | Fri 2026-12-18 | | Controllers and conditions, e2e on kind; automated release (tag, build, changelog) of the multi-arch image, the OLM bundle and the FBC catalog image (channel `alpha`) on `quay.io/startx_lsn`; operator WP-0001 done | | CI, kind |
 | `v0.3` | Wed 2026-12-23 | | Chart engine (operator WP-0002): suite release (OCI, calendar version), render, server-side apply, inventory and prune, `pre`/main/`post` Job phases, drift correction; Docs on kind with hand-written Secrets, chart from a local OCI registry in kind | Docs chart from `lsn-docs` `devel` on kind (WP-0004) | CI, kind |
 | `v0.4` | Wed 2026-12-30 | | Infrastructure components: CNPG, Valkey, S3 (operator WP-0003) | SNO lab up, baseline on SNO (WP-0003) | CI, kind, **SNO** (from the STARTX catalog, upgrade from the previous minor) |
 | `v0.5` | Fri 2027-01-08 | | Identity: Keycloak, realms, clients (operator WP-0004) | Realm template (WP-0007); Docs on SNO | CI, kind, SNO |
@@ -42,7 +42,7 @@ Operator releases, 2026–2027. Rules and gates: [ADR-0017](../adr/ADR-0017-rele
 | `v0.7` | Fri 2027-01-29 | | Wave 1 app resources, `Suite` composition, cross-app wiring (operator WP-0005) | Messages chart and search index (WP-0006, WP-0009) | CI, kind, SNO |
 | `v0.8` | Fri 2027-02-12 | | file-scanner; Messages inbound through the platform LoadBalancer; NetworkPolicies for `Suite` namespaces (operator WP-0005); release upgrade gate (`upgradeFrom`, minimum operator version, downgrade refusal); pre-upgrade CNPG backup and ordered app upgrades | MVP integration (WP-0008); compact cluster and OKD ready by 2027-02-15 | CI, kind, SNO |
 | `v1.0.0-rc.1` | Fri 2027-02-26 | | API `v1beta1` (same schema as `v1alpha1`, no webhook), channel `stable`, bundle validation and scorecard in CI, community pull request content ready (operator WP-0006) | | CI, kind, SNO, compact, OKD |
-| `v1.0.0` | Fri 2027-03-05 | **W1 done** | Published in the STARTX catalog (`quay.io/startx-lsn/lsn-operator-catalog`, channel `stable`), capability level II | | all |
+| `v1.0.0` | Fri 2027-03-05 | **W1 done** | Published in the STARTX catalog (`quay.io/startx_lsn/lsn-operator-catalog`, channel `stable`), capability level II | | all |
 | `v1.1` | Fri 2027-04-02 | W2 starts | People and Keycloak claims; scheduled CNPG backups and restore into a new `Suite` (level III starts) | | all |
 | `v1.2` | Fri 2027-05-07 | | menshen and find on OpenShift; Keycloak day-2 changes and scaling (level III done) | | all |
 | `v1.3` | Fri 2027-06-04 | **W2 done** | Meet and LiveKit; operator metrics, `ServiceMonitor` and `PrometheusRule` per app (level IV starts) | | all |
@@ -57,9 +57,11 @@ Patches carry fixes and small changes between minors. Channels are `alpha` up to
 Prerequisites for the user:
 
 - [ ] By 2026-12-10 (before `v0.1`): give the go-ahead to start the operator scaffold.
-- [ ] By 2026-12-16 (before `v0.2`, the first release that publishes images): create a
-      `quay.io/startx-lsn` robot account that can push the operator image, the bundle and the
-      catalog, and store it as a GitHub secret on `startxfr/lsn-operator`.
+- [x] Create the Quay organisation `startx_lsn` and the CI robot account `startx_lsn+github`
+      (done 2026-12-07).
+- [ ] By 2026-12-16 (before `v0.2`, the first release that publishes images): store the robot
+      credentials on `startxfr/lsn-operator` and on each fork, as described in
+      [ADR-0015](../adr/ADR-0015-startx-artifact-registry.md).
 - [ ] First half of December: provision the AWS account and the SNO lab
       ([WP-0003](WP-0003-openshift-platform-baseline.md)), so that `v0.4` can pass its SNO gate.
 - [ ] By 2026-12-16: assign the "charts and identity" workstream (WP-0004 to WP-0009), since
