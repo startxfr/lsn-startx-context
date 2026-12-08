@@ -85,5 +85,8 @@ Exit status: 0 when there is no FAIL (warnings allowed).
    CloudNativePG stays in `openshift-operators`: lsn-operator creates one CNPG Cluster per Suite namespace and a
    Keycloak database Cluster per platform namespace. lsn-operator never installs these operators (it reports
    `ProviderMissing` when their CRDs are absent), so this baseline does.
+   **Namespace ownership:** the baseline creates `lasuite-prod` before any SuitePlatform exists. When
+   lsn-operator later reconciles a SuitePlatform there, it must **adopt** that existing namespace and never
+   delete or prune it, because the RHBK operator lives in it. To be confirmed with lsn-operator.
 5. **Subscriptions**: `installPlanApproval: Manual`; `startingCSV` is filled from the preflight output and
    `lsn-main` reviews the filled files before anything is applied.
