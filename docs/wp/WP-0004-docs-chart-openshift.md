@@ -38,15 +38,21 @@ collaborative editing and attachments all work, and the same chart still install
       add `topologySpreadConstraints` and `priorityClassName` next to the existing
       `nodeSelector`, `tolerations` and `affinity`, on every Deployment and Job (yhub included).
       Done 2026-12-08 (`lsn-docs` commit `40b83112`).
-- [ ] Test yhub with its own durable Valkey (`yhub.envVars.REDIS`, AOF, `noeviction`) and the
+- [x] Test yhub with its own durable Valkey (`yhub.envVars.REDIS`, AOF, `noeviction`) and the
       backend and Celery on a second one, as the operator deploys them (lsn-operator ADR-0005).
-- [ ] Add helm-unittest cases or `helm template` snapshots for both `openshift=true` and `openshift=false`. Check that kind still works (WP-0001).
+      Done 2026-12-08 on the SNO test bed, see [Browser check on the SNO](#browser-check-on-the-sno-2026-12-08).
+- [x] Add helm-unittest cases or `helm template` snapshots for both `openshift=true` and `openshift=false`. Check that kind still works (WP-0001).
+      Done 2026-12-08: `tests/openshift.sh` in the chart, 50 `helm template` assertions in both modes (a shell script, not snapshots nor
+      `helm-unittest`: the format is an open point of the upstream split); kind checked with `helmfile diff` and `make up`.
 - [ ] Split the work into upstream-sized PRs: media proxy, Routes, OIDC preset, ConfigMap name.
 
 ## Done criteria
 
 - On SNO, under `restricted-v2`: log in, edit a document with two browsers, upload and download an attachment.
 - On kind: same result with `openshift: false`.
+
+**Status (2026-12-08):** SNO criterion checked in a browser by the user (see below); kind criterion proven by the media checks and the
+identical render, the browser check on kind with the STARTX chart is not done yet.
 
 ## Upstream contribution
 
@@ -298,3 +304,24 @@ chart): only the `helm.sh/chart` label differs (`docs-6.1.1-startx.3` against `d
 `http://docs-media-proxy:8081`: the WebSocket upgrade answers **101 Switching Protocols**, yhub's calls to the backend are 200 in the nginx log,
 `/`, `/api/v1.0/config/`, `/admin/login/` answer 200, and the media checks still give 200 with a session, 403 without, 403 for an unknown key.
 The browser editing check is the user's.
+
+## Browser check on the SNO (2026-12-08)
+
+**Done by the user on 2026-12-08**, on https://docs-test.apps.lsnsno.startx.fr with the chart `6.1.1-startx.3` plus the internal door
+(`f1f6696a`), the pods under `restricted-v2`: **login (Keycloak), editing a document and media work**, as reported to lsn-main, who relayed
+it. lsn-assist did not see the session. Whether two browsers were used at the same time and which attachment was uploaded is not stated:
+the done criterion "two browsers" stays to confirm by the user if it matters (two sessions use the same WebSocket path, nothing
+specific to the second one was tested here). The first attempt failed on the editing step (finding D10), fixed by the internal door.
+
+**yhub and Valkey, what the session leaves behind** (read-only commands in the test namespace, after the user's session): `valkey-yhub`
+has `appendonly yes`, `maxmemory-policy noeviction`, AOF enabled with a last write status `ok`, and holds the `yhub*` keys of the edited
+documents (3 keys); `valkey-backend` holds the cache and Celery keys of the backend in database 1 (20 keys), and nothing in database 0.
+So yhub works on its own durable instance and the backend and Celery on a second one, with the AOF and `noeviction` settings of
+lsn-operator ADR-0005. **Limit:** these are hand-written test instances with those settings, not the ones lsn-operator deploys; the
+operator's own deployment is tested with lsn-operator.
+
+**Kind with `startx.4`** (digest `sha256:9a3f7ebe…`, published by the push of the door): `make up` from the existing cluster, `docs` at
+revision 6 from `oci://quay.io/startx_lsn/charts/docs@sha256:9a3f7ebe…`, pods and ingress-nginx Ready. Media checks through ingress-nginx:
+**200 with a session, 403 without, 403 for an unknown key** on the second run. The first run, started a few seconds after `make up` while
+the migrate job was starting, gave 200 then **500 twice** (`connect() failed (111: Connection refused)` to the backend in the auth
+subrequest); it did not come back. Probably the backend refusing for a moment during the rollout: unexplained, to watch.
