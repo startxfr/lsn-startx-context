@@ -32,7 +32,7 @@ On **OKD**, the Red Hat operators are not in the catalog; use the community buil
 |---|---|---|---|
 | HTTP ingress | **OpenShift Router (Routes)** | built in | Ingress objects are translated into Routes, but only `route.openshift.io/*` and `haproxy.router.openshift.io/*` annotations are honoured. WebSockets use `timeout-tunnel` (default 1 h). SSE needs `timeout`. **Gateway API** is GA since 4.19 |
 | TLS | cert-manager Operator for Red Hat OpenShift | RH (channel `stable-v1`) | Community cert-manager on OKD. Default: the router's wildcard certificate |
-| LoadBalancer (SMTP 25, LiveKit UDP) | **MetalLB** | RH | `IPAddressPool`, `L2Advertisement`; works on SNO, compact and bare metal. On cloud IPI installs, use the provider's LB |
+| LoadBalancer (SMTP 25, LiveKit UDP) | **MetalLB** | RH | `IPAddressPool`, `L2Advertisement`. L2 on bare metal and vSphere (SNO, compact, production); on a public cloud, the provider's load balancer (AWS NLB), because a cloud network does not forward ARP |
 | Monitoring | User workload monitoring | RH | `ServiceMonitor`, `PodMonitor`, `PrometheusRule`. Drive, Docs, Meet and Messages expose metrics |
 | Logging | Logging 6 + Loki | RH | `ClusterLogForwarder`, `LokiStack` |
 | Secrets | External Secrets Operator for Red Hat OpenShift | RH (GA 1.0 with 4.20) | `ExternalSecret`, `ClusterSecretStore` |
@@ -42,7 +42,7 @@ On **OKD**, the Red Hat operators are not in the catalog; use the community buil
 
 ## Topology notes
 
-- **SNO**: MetalLB L2 works, ODF does not (LVM Storage for block volumes, external S3), and every
+- **SNO**: MetalLB L2 works on bare metal and vSphere, not on a public cloud (use the provider's load balancer, AWS NLB); ODF does not (LVM Storage for block volumes, external S3), and every
   data service runs as a single instance. Good for demos and CI, not for HA.
 - **Compact 3-node**: ODF is possible (3 nodes with disks); CNPG and Valkey can run with replicas.
 - **Production with infra nodes**: router, monitoring, logging and ODF go on infra nodes; apps
