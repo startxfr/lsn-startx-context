@@ -8,7 +8,7 @@ upstream pull request records the decision and the PR link (rule R6).
 |---|---|---|---|
 | [WP-0001](WP-0001-local-kind-environment.md) | Local kind environment: infrastructure + Docs | done | lsn-assist |
 | [WP-0002](WP-0002-lsn-operator-bootstrap.md) | Bootstrap `lsn-operator` | done | Christophe Larue |
-| [WP-0003](WP-0003-openshift-platform-baseline.md) | OpenShift platform baseline (wave 0) | ready | lsn-assist |
+| [WP-0003](WP-0003-openshift-platform-baseline.md) | OpenShift platform baseline (wave 0) | in progress | lsn-assist |
 | [WP-0004](WP-0004-docs-chart-openshift.md) | Docs chart on OpenShift (wave 1) | draft | Christophe Larue |
 | [WP-0005](WP-0005-drive-chart-openshift.md) | Drive chart on OpenShift (wave 1) | draft | Christophe Larue |
 | [WP-0006](WP-0006-messages-helm-chart.md) | Messages Helm chart (wave 1) | draft | Christophe Larue |
@@ -16,6 +16,7 @@ upstream pull request records the decision and the PR link (rule R6).
 | [WP-0008](WP-0008-mvp-integration-openshift.md) | MVP integration on OpenShift: Docs, Drive, Messages | draft | Christophe Larue |
 | [WP-0009](WP-0009-messages-configurable-search-index.md) | Messages: configurable OpenSearch index name | draft | Christophe Larue |
 | [WP-0010](WP-0010-release-roadmap.md) | Release roadmap, December 2026 to September 2027 | ready | lsn-main |
+| [WP-0011](WP-0011-upstream-contributions.md) | Upstream contributions of the chart work (after `v1.0.0`) | draft | Christophe Larue |
 
 ## Planned
 
