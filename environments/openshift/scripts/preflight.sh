@@ -141,12 +141,15 @@ for want in redhat-operators community-operators certified-operators; do
 done
 sec "packages of ADR-0010 in the catalogs (channels and current versions, to pin the Subscriptions)"
 pm="$(j packagemanifests.packages.operators.coreos.com -n openshift-marketplace)"
-re='keycloak|rhbk|cert-manager|cloudnative|cnpg|opensearch|valkey|redis|metallb|external-secrets|lvms|odf-operator'
-jq -r --arg re "$re" '.items[] | select(.metadata.name|test($re)) | "  \(.metadata.name)  [\(.status.catalogSource)]  default=\(.status.defaultChannel // "?")\n" + ([.status.channels[]? | "        channel \(.name): \(.currentCSV)"] | join("\n"))' <<<"$pm" | head -80
+# the packages of ADR-0010, by exact name (a regex also matched dozens of unrelated channels, e.g. redis-enterprise)
+re='^(cloudnative-pg|rhbk-operator|openshift-cert-manager-operator|metallb-operator|openshift-external-secrets-operator|lvms-operator|odf-operator)$'
+re_hint='keycloak|cert-manager|cloudnative|cnpg|opensearch|valkey|redis|metallb|external-secrets'
+jq -r --arg re "$re" '.items[] | select(.metadata.name|test($re)) | "  \(.metadata.name)  [\(.status.catalogSource)]  default=\(.status.defaultChannel // "?")\n" + ([.status.channels[]? | "        channel \(.name): \(.currentCSV)"] | join("\n"))' <<<"$pm"
+info "other packages with a related name (not pinned): $(jq -r --arg re "$re_hint" --arg x "$re" '[.items[] | select((.metadata.name|test($re)) and (.metadata.name|test($x)|not)) | "\(.metadata.name)[\(.status.catalogSource)]"] | join(" ")' <<<"$pm")"
 [[ "$(jq '[.items[] | select(.metadata.name|test($re))] | length' --arg re "$re" <<<"$pm" 2>/dev/null)" == 0 ]] && warn "none of the expected packages is in the catalogs (disconnected? still syncing?)"
 
 sec "install modes of the packages (which OperatorGroup each channel allows)"
-jq -r --arg re "$re" '.items[] | select(.metadata.name|test($re)) | .metadata.name as $n | .status.channels[]? | "  \($n) channel \(.name): \([.currentCSVDesc.installModes[]? | select(.supported==true) | .type] | join(",") | if .=="" then "(not reported)" else . end)"' <<<"$pm" | head -60
+jq -r --arg re "$re" '.items[] | select(.metadata.name|test($re)) | .metadata.name as $n | .status.channels[]? | "  \($n) channel \(.name): \([.currentCSVDesc.installModes[]? | select(.supported==true) | .type] | join(",") | if .=="" then "(not reported)" else . end)"' <<<"$pm"
 # RHBK: AllNamespaces in openshift-operators is preferred; otherwise one Subscription per platform namespace (OwnNamespace)
 rhbk_ch="$(sed -n 's/^ *channel: *\([^ #]*\).*/\1/p' "$(dirname "${BASH_SOURCE[0]}")/../subscriptions/rhbk.yaml" 2>/dev/null | head -1)"
 modes="$(jq -r --arg ch "${rhbk_ch:-}" '.items[]? | select(.metadata.name=="rhbk-operator") | (.status.channels[]? | select(.name==$ch or ($ch=="" and .name==.name))) | [.currentCSVDesc.installModes[]? | select(.supported==true) | .type] | join(",")' <<<"$pm" | head -1)"
