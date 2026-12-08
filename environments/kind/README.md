@@ -3,14 +3,16 @@
 Local Kubernetes test environment for La Suite numérique, built in
 [WP-0001](../../docs/wp/WP-0001-local-kind-environment.md) following
 [ADR-0006](../../docs/adr/ADR-0006-local-kind-test-environment.md).
-It is shared with `lsn-operator`: same cluster name (`lsn`), same registry, same ingress.
+`lsn-operator` uses the same pinned node image (`versions.yaml`, `.cluster.nodeImage`), but its e2e tests
+run on their own cluster `lsn-operator-e2e`, which they delete: they never touch the `lsn` cluster.
+Images are loaded through the local registry, because `kind load docker-image` fails with rootless
+podman (fuse-overlayfs snapshotter).
 
 **Development only.** Every credential in this directory is a well-known throwaway value.
 Never reuse them elsewhere, never expose this cluster.
 
-> Status: the files were validated statically (`bash -n`, `helmfile build`, rendered Docs values,
-> `make doctor`). A full `make up` has not been run yet: the first workstation has the blockers listed
-> by `make doctor` (see [Workstation requirements](#workstation-requirements)).
+> Status: `make up` runs end to end with rootless podman on RHEL 9 (2026-12-08); login and collaborative
+> editing were checked in a browser ([WP-0001](../../docs/wp/WP-0001-local-kind-environment.md), done).
 
 ## Quick start
 
