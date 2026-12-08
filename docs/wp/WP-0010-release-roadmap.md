@@ -38,7 +38,7 @@ Operator releases, 2026–2027. Rules and gates: [ADR-0017](../adr/ADR-0017-rele
 | `v0.3` | Wed 2026-12-23 | | Chart engine (operator WP-0002): suite release (OCI, calendar version), render, server-side apply, inventory and prune, `pre`/main/`post` Job phases, drift correction; Docs on kind with hand-written Secrets, chart from a local OCI registry in kind | Docs chart from `lsn-docs` `devel` on kind (WP-0004) | CI, kind |
 | `v0.4` | Wed 2026-12-30 | | Infrastructure components: CNPG, Valkey, S3 (operator WP-0003) | SNO lab up, baseline on SNO (WP-0003) | CI, kind, **SNO** (from the STARTX catalog, upgrade from the previous minor) |
 | `v0.5` | Fri 2027-01-08 | | Identity: Keycloak, realms, clients (operator WP-0004) | Realm template (WP-0007); Docs on SNO | CI, kind, SNO |
-| `v0.6` | Fri 2027-01-15 | **W0 done**, operator MVP | OpenSearch shared per platform (operator WP-0003 done); prerequisite checks as `SuitePlatform` conditions (LoadBalancer available, cert-manager or router certificate) | W0 platform complete on SNO: MetalLB, user workload monitoring (WP-0003); Drive chart (WP-0005) | CI, kind, SNO |
+| `v0.6` | Fri 2027-01-15 | **W0 done**, operator MVP | OpenSearch shared per platform (operator WP-0003 done); prerequisite checks as `SuitePlatform` conditions (LoadBalancer available, cert-manager or router certificate) | W0 platform complete on SNO: AWS NLB for inbound TCP (MetalLB L2 cannot work on AWS, it is tested on the compact cluster, gate 2027-02-15), user workload monitoring (WP-0003); Drive chart (WP-0005) | CI, kind, SNO |
 | `v0.7` | Fri 2027-01-29 | | Wave 1 app resources, `Suite` composition, cross-app wiring (operator WP-0005) | Messages chart and search index (WP-0006, WP-0009) | CI, kind, SNO |
 | `v0.8` | Fri 2027-02-12 | | file-scanner; Messages inbound through the platform LoadBalancer; NetworkPolicies for `Suite` namespaces (operator WP-0005); release upgrade gate (`upgradeFrom`, minimum operator version, downgrade refusal); pre-upgrade CNPG backup and ordered app upgrades | MVP integration (WP-0008); compact cluster and OKD ready by 2027-02-15 | CI, kind, SNO |
 | `v1.0.0-rc.1` | Fri 2027-02-26 | | API `v1beta1` (same schema as `v1alpha1`, no webhook), channel `stable`, bundle validation and scorecard in CI, community pull request content ready (operator WP-0006) | | CI, kind, SNO, compact, OKD |
@@ -63,8 +63,9 @@ Prerequisites for the user:
 - [x] By 2026-12-16 (before `v0.2`, the first release that publishes images): store the robot
       credentials on `startxfr/lsn-operator` and on each fork, as described in
       [ADR-0015](../adr/ADR-0015-startx-artifact-registry.md) (done 2026-12-07 on lsn-operator and the six forks).
-- [ ] First half of December: provision the AWS account and the SNO lab
-      ([WP-0003](WP-0003-openshift-platform-baseline.md)), so that `v0.4` can pass its SNO gate.
+- [x] First half of December: provision the AWS account and the SNO lab
+      ([WP-0003](WP-0003-openshift-platform-baseline.md)), so that `v0.4` can pass its SNO gate
+      (SNO 4.22.24 up and the baseline installed on 2026-12-08).
 - [x] By 2026-12-16: assign the "charts and identity" workstream (WP-0004 to WP-0009), since
       `v0.3` (2026-12-23) already needs the Docs chart from `lsn-docs` `devel` (WP-0004).
 
