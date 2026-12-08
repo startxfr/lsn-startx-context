@@ -11,6 +11,17 @@ image:
   pullPolicy: IfNotPresent
   tag: v6.1.1
 
+# OIDC defaults from the preset: the browser goes to the public Keycloak host, the backend reaches it in-cluster over plain HTTP
+# (the router certificate is not in the CA bundle of the image). The client id and secret are those of the Secret.
+oidc:
+  preset: keycloak
+  issuer: https://docs-kc-test.apps.lsnsno.startx.fr/realms/docs
+  internalIssuer: http://keycloak:8080/realms/docs
+  clientId: docs
+  existingSecret: docs-secrets
+  secretKeys:
+    clientSecret: oidc-client-secret
+
 backend:
   replicas: 1
   envVars: &backendEnv
@@ -35,17 +46,6 @@ backend:
     AWS_S3_ACCESS_KEY_ID: {secretKeyRef: {name: minio-root, key: user}}
     AWS_S3_SECRET_ACCESS_KEY: {secretKeyRef: {name: minio-root, key: password}}
     AWS_STORAGE_BUCKET_NAME: docs-media-storage
-    # OIDC: the browser goes to the public Keycloak host; the backend reaches it in-cluster over plain HTTP
-    # (the router certificate is not in the CA bundle of the image).
-    OIDC_OP_AUTHORIZATION_ENDPOINT: https://docs-kc-test.apps.lsnsno.startx.fr/realms/docs/protocol/openid-connect/auth
-    OIDC_OP_LOGOUT_ENDPOINT: https://docs-kc-test.apps.lsnsno.startx.fr/realms/docs/protocol/openid-connect/logout
-    OIDC_OP_JWKS_ENDPOINT: http://keycloak:8080/realms/docs/protocol/openid-connect/certs
-    OIDC_OP_TOKEN_ENDPOINT: http://keycloak:8080/realms/docs/protocol/openid-connect/token
-    OIDC_OP_USER_ENDPOINT: http://keycloak:8080/realms/docs/protocol/openid-connect/userinfo
-    OIDC_RP_CLIENT_ID: docs
-    OIDC_RP_CLIENT_SECRET: {secretKeyRef: {name: docs-secrets, key: oidc-client-secret}}
-    OIDC_RP_SIGN_ALGO: RS256
-    OIDC_RP_SCOPES: "openid email"
     LOGIN_REDIRECT_URL: https://docs-test.apps.lsnsno.startx.fr
     LOGIN_REDIRECT_URL_FAILURE: https://docs-test.apps.lsnsno.startx.fr
     LOGOUT_REDIRECT_URL: https://docs-test.apps.lsnsno.startx.fr

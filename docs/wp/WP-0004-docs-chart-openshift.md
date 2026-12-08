@@ -30,11 +30,14 @@ collaborative editing and attachments all work, and the same chart still install
       Done 2026-12-08 in `lsn-docs` (local commit `e58a9f0f` on `devel`, not pushed), see [Helper results](#helper-results-2026-12-08).
 - [x] `mediaProxy` component ([ADR-0013](../adr/ADR-0013-media-auth-proxy.md)), based on `docker/files/etc/nginx/conf.d/default.conf`.
       Done 2026-12-08 in `lsn-docs` (local commit `bb36476c` on `devel`, not pushed), see [Media proxy results](#media-proxy-results-2026-12-08).
-- [ ] `oidc.preset: keycloak|proconnect|none`, merged under `backend.envVars`.
-- [ ] Make the theme ConfigMap name release-scoped.
-- [ ] Complete placement per component ([ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md)):
+- [x] `oidc.preset: keycloak|proconnect|none`, merged under `backend.envVars`.
+      Done 2026-12-08 (`lsn-docs` commit `7db3f3db`), see [Preset, theme and placement](#preset-theme-and-placement-2026-12-08).
+- [x] Make the theme ConfigMap name release-scoped.
+      Done 2026-12-08 (`lsn-docs` commit `a6a6d41b`).
+- [x] Complete placement per component ([ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md)):
       add `topologySpreadConstraints` and `priorityClassName` next to the existing
       `nodeSelector`, `tolerations` and `affinity`, on every Deployment and Job (yhub included).
+      Done 2026-12-08 (`lsn-docs` commit `40b83112`).
 - [ ] Test yhub with its own durable Valkey (`yhub.envVars.REDIS`, AOF, `noeviction`) and the
       backend and Celery on a second one, as the operator deploys them (lsn-operator ADR-0005).
 - [ ] Add helm-unittest cases or `helm template` snapshots for both `openshift=true` and `openshift=false`. Check that kind still works (WP-0001).
@@ -131,3 +134,26 @@ ingress-nginx, with the same throwaway user and file: **200 with a session** (co
 unknown key**. While doing it, the ingress-nginx controller became unready after the reload: `pthread_create() failed (11)`, the kind
 node container had podman's default limit of 2048 pids. Lifted with `podman update --pids-limit -1` and now done by `cluster.sh`
 (separate commit); the controller recovered on its own.
+
+## Preset, theme and placement (2026-12-08)
+
+**`oidc.preset`** (`lsn-docs` `7db3f3db`, `keycloak`, `proconnect`, `none` by default): derives `OIDC_OP_*_ENDPOINT`, scopes, user fields and,
+for ProConnect, `acr_values` from `oidc.issuer` (the realm URL for Keycloak), with `oidc.internalIssuer` for the calls the backend
+makes itself. It is aligned with the three identity modes of lsn-operator (managed Keycloak, external with admin, external
+connection-only): the chart only takes an **issuer URL** and a **client Secret reference** (`oidc.existingSecret`, keys in
+`oidc.secretKeys`, default `clientId` and `clientSecret`; or `oidc.clientId` as a value), and nothing assumes the realm was made by
+the operator. The preset sits below `backend.envVars` (a variable set there wins) and reaches the backend, Celery and the jobs.
+On the SNO the overlay no longer lists any `OIDC_*` variable: `/api/v1.0/authenticate/` redirects to the Keycloak auth endpoint
+and Keycloak answers 200. The login itself is for the user's browser.
+
+**Theme ConfigMap** (`a6a6d41b`): `<fullname>-theme-customization`. For a release called `docs` the name is unchanged and the render is
+identical to the baseline.
+
+**Placement** (`40b83112`): `topologySpreadConstraints` and `priorityClassName` on every Deployment and Job (backend, Celery,
+frontend, y-provider, yhub, its worker and init-db job, docSpec, jwt-keys job, media proxy) and the whole placement on the backend
+CronJobs, which had none. A test checks that every pod spec carries the priority class.
+
+**Checks:** `tests/openshift.sh` has 38 checks, all ok. A last `helmfile diff` of the kind `docs` release against the final chart
+showed one blank line in the env blocks (fixed by a later commit); it is now empty.
+Still open in this WP: the Valkey test as the operator deploys them (the test bed has the two, with the operator's AOF and
+`noeviction` settings, the check on a real login and a document is for the browser), and the upstream split.
