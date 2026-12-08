@@ -1,6 +1,6 @@
 # WP-0005: Drive chart on OpenShift
 
-- Status: in progress (started 2026-12-08, needed by `v0.6`, 2027-01-15, WP-0010)
+- Status: done (2026-12-09; needed by `v0.6`, 2027-01-15, WP-0010). What is left is listed under "What is left" at the end; the upstream contribution is tracked in [WP-0011](WP-0011-upstream-contributions.md)
 - Owner: Christophe Larue; work done by lsn-assist (Claude session, coordinated by lsn-main)
 - Created: 2026-12-07 · Updated: 2026-12-08
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0013](../adr/ADR-0013-media-auth-proxy.md),
@@ -52,8 +52,10 @@ Upload, sharing, download and preview work. The same chart still installs on kin
 
 ## Upstream contribution
 
-Target: suitenumerique/drive. Proposed after the Docs media-proxy PR, so that the two charts
-share one design. Decision to be recorded here.
+The decision and the work are in [WP-0011](WP-0011-upstream-contributions.md) (after `v1.0.0`). Candidates from this WP, to analyse there as was done for Docs: the `oidc.preset`, the theme ConfigMap name, the placement
+(CronJobs included), `serviceAccountName` and `envFrom`, the Job and CronJob pod labels with the beat `Recreate` strategy (both genuine bug fixes, the best first PRs), the media proxy with Drive's two locations and
+the relayed `Content-Disposition`, the `openshift` flag with the Routes, the `HOME` of gunicorn, and the wrong OIDC variable names in the example values, the guide and the dev values (a documentation fix).
+Not for upstream: the STARTX workflow, the kind and OpenShift test beds.
 
 ## Audit against the Docs lessons (2026-12-08)
 
@@ -165,3 +167,13 @@ First publication of the STARTX Drive chart: `oci://quay.io/startx_lsn/charts/dr
 - **Proof** (throwaway user, deleted afterwards, bucket empty): the same flow as on the SNO, through ingress-nginx and MinIO: png download `attachment` and inline preview, text preview 403, svg `attachment`
   both ways, 403 without a session; `/` and `/api/v1.0/config/` 200, the login redirect reaches the Keycloak page (200). **A finding**: MinIO sends its own `X-Content-Type-Options: nosniff` and the proxy sent a second
   one (`nosniff, nosniff`): fixed in the Docs and Drive charts (hide the storage's copy of the two headers the proxy sets), a republication is needed before kind picks it up. The browser login on kind is not done.
+
+## What is left (2026-12-09)
+
+The done criteria are met as follows: on the SNO the user did the browser tests and reported that they work (the steps were not detailed: sharing in particular is not checked by me), and the whole upload, download
+and preview flow is proven through the API on the real bucket and with the published chart; on kind the same flow is proven through the API with the published chart (`openshift` not set). Remaining, none blocking:
+- **A browser login on kind** for Drive (https://drive.127.0.0.1.nip.io, `docs` / `docs`) was not done.
+- **The next publication** of the chart (the duplicate `nosniff` fix, commit "send the media security headers once" in `lsn-drive` and `lsn-docs`, waiting for the user's push go): then the kind pins of Drive and Docs
+  move to the new versions, in one commit.
+- **File-scanner** moved to [WP-0008](WP-0008-mvp-integration-openshift.md); the **wave 3 WOPI hairpin** is noted above and in the WP index.
+- **A real WOPI editor, DeployCenter entitlements and Find** are out of scope of this WP.
