@@ -71,7 +71,10 @@ Prerequisites for the user:
 
 Roadmap tasks:
 
-- [ ] Create the GitHub milestones `W0` to `W3` and the release milestones, and attach the WPs.
+- [x] Create the GitHub release milestones and attach the WPs (done 2026-12-08 on `startxfr/lsn-operator`:
+      `v0.3` to `v0.8`, `v1.0.0-rc.1`, `v1.0.0`, due dates from the table above, descriptions linking
+      this WP). No milestones for the waves `W0` to `W3` (user decision): a wave ends with a release
+      milestone (`v0.6`, `v1.0.0`, then `v1.3` and `v2.0.0`, created when they come closer).
 - [ ] Publish the compatibility matrix (operator minor, suite release, chart versions) with each minor.
 - [ ] Compact cluster and OKD 4.22 ready by 2027-02-15 (gate of `v1.0.0-rc.1`).
 - [ ] Decide the `v1alpha1` to `v1beta1` conversion in lsn-operator ADR-0011, during `v0.7` at
