@@ -32,10 +32,12 @@ Consequences:
 - **CORS: `PUT` only.** `GET` is not listed: Messages export links are opened by navigation, which needs no CORS. If a frontend turns
   out to read them with `fetch`, add `GET` and test. `POST`, `DELETE` and `HEAD` are not needed by any flow we read. The origin is
   `https://*.apps.lsnsno.startx.fr` (S3 accepts one wildcard per origin); tighten it to the exact app hosts once they are fixed.
-- **Upload ACL: set `AWS_S3_UPLOAD_ACL: default` on Drive.** Drive defaults to `private`, which adds an `x-amz-acl` header to the presigned
-  `PUT`. The bucket has ACLs disabled (`BucketOwnerEnforced`, the AWS default, set explicitly below), and with ACLs disabled a request
-  that specifies an ACL other than `bucket-owner-full-control` is refused. `default` skips the header (the code comment of that setting
-  says so). To confirm at the first Drive upload test (WP-0005).
+- **Upload ACL: set `AWS_S3_UPLOAD_ACL: default` on Drive.** Drive defaults to `private`, which adds an `x-amz-acl` header to the
+  presigned `PUT`. The bucket has ACLs disabled (`BucketOwnerEnforced`, the AWS default, set explicitly below): AWS rejects most
+  canned ACLs there but accepts `bucket-owner-full-control`, and setting `x-amz-acl` also needs `s3:PutObjectAcl`, which the IAM policy
+  does not grant. `default` skips the header (the code comment of that setting says so) and is the recommendation. Any other value needs
+  both a canned ACL that `BucketOwnerEnforced` accepts and `s3:PutObjectAcl` in the policy. Both points stay unverified until the first
+  Drive upload test (WP-0005).
 - **No bucket or CORS creation by the apps.** The IAM user has no `CreateBucket` nor `PutBucketCORS`: do not run Drive's
   `bucket_cors --set` command, and disable the Messages bootstrap jobs that create the bucket and the CORS (its analysis, M8).
 - **Multipart:** `AbortMultipartUpload`, `ListMultipartUploadParts` and `ListBucketMultipartUploads` are in the policy for Messages
@@ -74,7 +76,10 @@ aws iam put-user-policy --user-name "$IAMUSER" --policy-name "$BUCKET-access" --
 aws iam create-access-key --user-name "$IAMUSER" --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text
 ```
 
-### Check it (still by the person, with a profile that holds the app key, created with `aws configure --profile lsnsno-app`)
+### Check it (still by the person, with a profile that holds the app key)
+
+`aws configure --profile lsnsno-app` **writes the app key to `~/.aws/credentials`** (and the region to `~/.aws/config`), in clear text on this
+workstation. Use it only for these checks and **remove the profile afterwards** (last step below): the key must live in the team vault only.
 
 ```bash
 aws s3api get-public-access-block --bucket "$BUCKET"                 # all four true
@@ -97,6 +102,10 @@ print(s3.generate_presigned_url("put_object", Params={"Bucket": "$BUCKET", "Key"
 PY
 # then: curl -X PUT --data 'hello' '<the URL>'   (expect 200), and aws s3 rm the object afterwards
 ```
+
+Finally remove the app key from the workstation: delete the `[lsnsno-app]` section from `~/.aws/credentials` and the `[profile lsnsno-app]`
+section from `~/.aws/config` by hand (the AWS CLI has no command for it), then check with `aws configure list-profiles`. The key is
+used from the vault, by whoever creates the Secret.
 
 ## From the credentials to the apps
 
