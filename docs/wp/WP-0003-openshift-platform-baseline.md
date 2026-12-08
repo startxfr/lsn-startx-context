@@ -162,7 +162,15 @@ Subscriptions (cert-manager, CloudNativePG, RHBK; MetalLB and External Secrets o
   to 4.22 in two hops, through channel `candidate-4.22` which offers both: 4.20.42 to 4.21.44 (started
   2026-12-08 11:00Z, by the user), then 4.21.44 to 4.22.24 (a `stable-4.22` version), after which the channel
   is set back to `stable-4.22`. Admin acknowledgement gates are read and reported, never acked by lsn-assist.
-  Times of each hop: to be recorded here as they complete.
+  Times (UTC):
+  - 4.20.42 installed 2026-12-08 10:04, completed 10:45.
+  - Hop 1, 4.20.42 to 4.21.44: started 11:00, completed 11:48 (49 min). Seen by lsn-assist: a few `Failing=True`
+    phases ("Unable to apply 4.21.44", transient, while the apiserver, network and machine-config operators
+    restarted), the API unreachable twice, and no admin acknowledgement gate. At the end `Available=True`,
+    `Progressing=False`, no ClusterOperator unavailable or degraded, node Ready on Kubernetes v1.34.11.
+  - Channel set to `stable-4.22` by the user; `oc adm upgrade` recommends 4.22.24. Right after hop 1,
+    `Upgradeable=False` (reason `UpdateInProgress`) was still shown: to re-read before hop 2.
+  - Hop 2, 4.21.44 to 4.22.24: not started.
 - **Decisions of 2026-12-08 (lsn-main):** CloudNativePG from `certified-operators`, channel `stable-v1`; RHBK on the
   default stable channel of the 4.22 catalog; cert-manager on the default channel `stable-v1`. Package names and
   install modes are re-read on 4.22 before `startingCSV` is filled.
