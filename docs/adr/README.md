@@ -29,3 +29,4 @@ ADR pointing to them ([rule R7](../rules.md#r7-adrs-and-work-packages-live-here-
 | [ADR-0017](ADR-0017-release-cadence-and-versioning.md) | Release cadence, versioning and test gates | accepted | 2026-12-07 |
 | [ADR-0018](ADR-0018-secret-scanning-pre-commit-hook.md) | Secret scanning before every commit | accepted | 2026-12-07 |
 | [ADR-0019](ADR-0019-devel-single-working-branch.md) | `devel` is the single working branch, `main` stays the GitHub default | accepted | 2026-12-07 |
+| [ADR-0020](ADR-0020-opensearch-dedicated-scc.md) | OpenSearch runs on OpenShift with a dedicated SCC pinned to UID 1000 | accepted | 2026-12-08 |
