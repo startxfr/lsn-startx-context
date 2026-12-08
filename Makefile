@@ -29,6 +29,7 @@ NO_SYNC  ?=
 NO_PUSH  ?=
 NO_FETCH ?=
 PUSH     ?=
+SAVE     ?=
 # Commit texts go through the environment, so quotes and emojis stay intact.
 export MSG BODY
 
@@ -40,13 +41,13 @@ fetch_flag = $(if $(NO_FETCH),--no-fetch)
 # require,VAR,example: stop with a usage message when VAR is empty.
 require = $(if $($(1)),,$(error $(1) is required, e.g. make $@ $(2)))
 
-.PHONY: help setup status sync fork clone clone-all devel branch push commit merge promote hooks scan check
+.PHONY: help setup status progress sync fork clone clone-all devel branch push commit merge promote hooks scan check
 
 help: ## Show the targets and their parameters
 	@printf 'Usage: make <target> [REPO=name] [BRANCH=type/slug] [...]\n\n'
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@printf '\nREPO: a fork (docs, drive, …) or a STARTX repository (startx-context, operator).\n'
-	@printf 'Flags (=1): ALL (stage everything), NO_SYNC, NO_PUSH, NO_FETCH, PUSH, CHECK.\n'
+	@printf 'Flags (=1): ALL (stage everything), NO_SYNC, NO_PUSH, NO_FETCH, PUSH, SAVE, CHECK.\n'
 	@printf 'Forks: %s\n' "$$(awk -F'\t' '!/^#/ && NF>=4 {printf "%s ", $$1}' $(ROOT)/forks.tsv)"
 	@printf 'STARTX repositories: %s\n' "$$(awk -F'\t' '!/^#/ && NF>=4 {printf "%s ", $$1}' $(ROOT)/repos.tsv)"
 
@@ -55,6 +56,9 @@ setup: ## Prepare the workspace (CLAUDE.md, hook, skills); CLONE=1 also clones m
 
 status: ## lsn-status: state of every repository, or of REPO [NO_FETCH=1]
 	"$(SCRIPTS)/lsn-status.sh" $(fetch_flag) $(REPO)
+
+progress: ## lsn-progress: ADR and WP progress, changes since the last report [SAVE=1 records the new baseline]
+	"$(SCRIPTS)/lsn-progress.sh" $(if $(SAVE),--save)
 
 sync: ## lsn-sync: update main and devel (all, or REPO) [NO_PUSH=1] [REBASE=type/slug with REPO]
 	$(if $(REBASE),$(call require,REPO,REPO=docs REBASE=feat/my-change))

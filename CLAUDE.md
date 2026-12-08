@@ -57,7 +57,7 @@ The workspace is the folder that contains this repository. Next to it:
 | `lsn-push` | commit (upstream convention in forks, Conventional Commits here), and push a feature branch (`--local`: commit only), or `devel` of `lsn-startx-context` |
 | `lsn-merge` | merge a feature branch (local or pushed) into `devel`, then delete it |
 | `lsn-promote` | promote `devel` to `main` (and, for a fork, print the upstream PR URL) |
-| `lsn-startx-avancement` | progress report on the ADRs and WPs: changes since the last report, actions by priority with time estimates |
+| `lsn-progress` | progress report on the ADRs and WPs: changes since the last report, actions by priority with time estimates |
 
 Scripts behind them: `scripts/lsn-*.sh` (usable without Claude, `--help` on each),
 also available as `make` targets in this repository (`make help`).

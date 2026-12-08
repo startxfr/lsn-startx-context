@@ -1,9 +1,9 @@
 ---
-name: lsn-startx-avancement
-description: Progress report on the ADRs and WPs of lsn-startx-context - what changed since the previous report, and the remaining actions sorted by priority with a time estimate, in compact tables. Use when the user asks for the state of progress, a status of the ADRs and WPs, what remains to do, or "où en est-on".
+name: lsn-progress
+description: Progress report (état d'avancement, "où en est-on") on the ADRs and WPs of lsn-startx-context - what changed since the previous report, and the remaining actions sorted by priority with a time estimate, in compact tables. Use when the user asks for the state of progress, a status of the ADRs and WPs, what remains to do, or "où en est-on".
 ---
 
-# lsn-startx-avancement
+# lsn-progress
 
 Read-only report on `docs/adr/` and `docs/wp/` of `lsn-startx-context`. It never edits an ADR or a
 WP and never commits: a change found while reporting is proposed to the user (or to `lsn-main`).
@@ -11,13 +11,13 @@ WP and never commits: a change found while reporting is proposed to the user (or
 ## 1. Collect the facts
 
 ```bash
-lsn-startx-context/scripts/lsn-avancement.sh              # inventory + changes since the last report
-lsn-startx-context/scripts/lsn-avancement.sh --no-changes # inventory only
+lsn-startx-context/scripts/lsn-progress.sh              # inventory + changes since the last report
+lsn-startx-context/scripts/lsn-progress.sh --no-changes # inventory only
 ```
 
 The script prints every ADR and WP (status, owner, tasks done/total, title), then what changed since
 the baseline saved by the previous report: new or removed documents, status changes, task progress,
-and the commits on `docs/adr`, `docs/wp` and elsewhere. The baseline is `.avancement.state`
+and the commits on `docs/adr`, `docs/wp` and elsewhere. The baseline is `.progress.state`
 (git-ignored, local). Without it, say that this is the first report.
 
 Then read what the numbers do not say:
@@ -63,7 +63,7 @@ Estimates are estimates: say which ones are guesses.
 After the report is delivered, record it as the reference of the next one:
 
 ```bash
-lsn-startx-context/scripts/lsn-avancement.sh --save --no-changes
+lsn-startx-context/scripts/lsn-progress.sh --save --no-changes
 ```
 
 Do not save when the user asked for a preview ("sans enregistrer") or when the report is partial.

@@ -2,11 +2,11 @@
 # Facts for the progress report on the ADRs and WPs of lsn-startx-context: inventory, and what
 # changed since the last saved report. Read-only unless --save is given.
 #
-# Usage: lsn-avancement.sh [--save] [--no-changes]
+# Usage: lsn-progress.sh [--save] [--no-changes]
 #   --save        record the current state as the baseline of the next report
 #   --no-changes  only the inventory
 #
-# The baseline is .avancement.state at the root of lsn-startx-context (git-ignored, local to the
+# The baseline is .progress.state at the root of lsn-startx-context (git-ignored, local to the
 # person who asks for the reports): the commit, the date, and for each ADR and WP its status and
 # task counts. Without a baseline every document is reported as new.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -23,7 +23,7 @@ for a in "$@"; do
 done
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-state="$root/.avancement.state"
+state="$root/.progress.state"
 cd "$root"
 
 field() { sed -n "s/^- $2: *//p" "$1" | head -1; }

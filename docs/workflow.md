@@ -85,6 +85,7 @@ script. Run `make help` for the list, for example
 | Step | Command (from the workspace) | Skill |
 |---|---|---|
 | Where do we stand? | `lsn-startx-context/scripts/lsn-status.sh` | `lsn-status` |
+| ADR and WP progress, changes since the last report | `lsn-startx-context/scripts/lsn-progress.sh` (`--save` records the baseline), or `make progress` | `lsn-progress` |
 | Get upstream updates | `lsn-startx-context/scripts/lsn-sync.sh` | `lsn-sync` |
 | Commit on devel | `git -C lsn-docs add <files>`, then `lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(scope) title"` | `lsn-push` |
 | Push devel | `lsn-startx-context/scripts/lsn-push.sh docs` | `lsn-push` |
