@@ -49,8 +49,8 @@ Exit status: 0 when there is no FAIL (warnings allowed).
 | File | Operator | Catalog | Channel (to verify) | Install mode |
 |---|---|---|---|---|
 | `cert-manager.yaml` | cert-manager Operator for Red Hat OpenShift | redhat-operators | `stable-v1` | OwnNamespace, `cert-manager-operator` |
-| `cloudnative-pg.yaml` | CloudNativePG | community-operators | `stable-v1` | AllNamespaces, `openshift-operators` |
-| `rhbk.yaml` | Red Hat build of Keycloak | redhat-operators | `stable-v26.4` | OwnNamespace in the platform namespace (`lasuite-prod` on the SNO), unless the preflight shows AllNamespaces |
+| `cloudnative-pg.yaml` | CloudNativePG (certified EDB build; OKD uses community-operators) | certified-operators | `stable-v1` | AllNamespaces, `openshift-operators` |
+| `rhbk.yaml` | Red Hat build of Keycloak | redhat-operators | default stable channel of the 4.22 catalog (`stable-v26.6`) | OwnNamespace in the platform namespace (`lasuite-prod` on the SNO), unless the preflight shows AllNamespaces |
 | `optional/metallb.yaml` | MetalLB | redhat-operators | `stable` | OwnNamespace; **not for AWS** |
 | `optional/external-secrets.yaml` | External Secrets Operator | redhat-operators | to verify | optional, wave 0 does not need it |
 

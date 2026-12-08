@@ -1,18 +1,19 @@
-# CloudNativePG (community operator, ADR-0010). DRAFT, NOT APPLIED: reviewed by lsn-main first.
+# CloudNativePG, certified EDB build from certified-operators (ADR-0010: Red Hat, then certified, then community). DRAFT, NOT APPLIED: reviewed by lsn-main first.
 # Global operator: installed in openshift-operators, which already has an AllNamespaces OperatorGroup.
 # lsn-operator creates one CNPG Cluster per Suite namespace, plus a Keycloak database Cluster in each platform
 # namespace (lsn-operator ADR-0005, ADR-0007, ADR-0010), so one cluster-wide operator serves them all.
 # Pin: installPlanApproval Manual + startingCSV (from scripts/preflight.sh, "packages of ADR-0010").
-# VERIFY against the catalog: package name and channel. The docs we read are for CloudNativePG 1.29.
+# Channel stable-v1, never the release candidates of the candidate channel. Seen on the 4.20 catalog: stable-v1 = v1.30.2.
+# VERIFY on the 4.22 catalog: package name, channel, source.
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
 metadata:
   name: cloudnative-pg
   namespace: openshift-operators
 spec:
-  channel: stable-v1                     # VERIFY: a minor-specific channel (stable-v1.29) pins tighter, if it exists
+  channel: stable-v1
   name: cloudnative-pg                   # VERIFY package name
-  source: community-operators
+  source: certified-operators           # decided 2026-12-08; OKD has no certified catalog: it uses community-operators
   sourceNamespace: openshift-marketplace
   installPlanApproval: Manual
   # startingCSV: cloudnative-pg.v1.X.Y     # TODO from preflight, then it is the pin

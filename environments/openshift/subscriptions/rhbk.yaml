@@ -11,7 +11,7 @@
 # A namespace holds one OperatorGroup only: if another operator is installed in lasuite-prod, share it.
 #
 # Pin: installPlanApproval Manual + startingCSV (from the preflight, then recorded in WP-0003: lsn-operator
-# WP-0004 pins against the tested version). VERIFY: package name and channel (docs: 26.4).
+# WP-0004 pins against the tested version). VERIFY: package name and channel (default channel of the catalog, stable-v26.6 on 2026-12-08).
 # No lasuite.startx.fr/* label here: lsn-operator adds lasuite.startx.fr/platform=<SuitePlatform name> itself, and a
 # different value would make the platform report NamespaceConflict. Do not set app.kubernetes.io/managed-by either.
 apiVersion: v1
@@ -34,7 +34,7 @@ metadata:
   name: rhbk-operator
   namespace: lasuite-prod
 spec:
-  channel: stable-v26.4                  # VERIFY (docs: Keycloak 26.4)
+  channel: stable-v26.6                  # the default stable channel of the catalog (seen on 4.20); ADR-0011 pins no minor. VERIFY on 4.22
   name: rhbk-operator                    # VERIFY package name
   source: redhat-operators
   sourceNamespace: openshift-marketplace
@@ -44,4 +44,4 @@ spec:
 # apiVersion: operators.coreos.com/v1alpha1
 # kind: Subscription
 # metadata: {name: rhbk-operator, namespace: openshift-operators}
-# spec: {channel: stable-v26.4, name: rhbk-operator, source: redhat-operators, sourceNamespace: openshift-marketplace, installPlanApproval: Manual}
+# spec: {channel: stable-v26.6, name: rhbk-operator, source: redhat-operators, sourceNamespace: openshift-marketplace, installPlanApproval: Manual}

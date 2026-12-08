@@ -152,3 +152,17 @@ ingress domain, proxy, network and MetalLB feasibility, monitoring, OLM, tuning)
 Subscriptions (cert-manager, CloudNativePG, RHBK; MetalLB and External Secrets optional) pinned by
 `installPlanApproval: Manual` + `startingCSV`. Tested against a fake `oc` only. Nothing is applied before
 `lsn-main` has validated the batch. Access to the lab: in the team vault, never in this repository.
+
+## Lab notes (SNO on AWS, 2026-12-08)
+
+- Cluster `lsnsno` in `eu-north-1` (not `eu-west-3`), one `m6i.4xlarge` node; 15.5 vCPU and 60 GiB allocatable.
+- **Deviation:** the root volume is `io1` with 5000 IOPS, not `gp3` with 6000 IOPS as planned above. Accepted
+  by `lsn-main`: etcd is fine on `io1`.
+- **Upgrade in place:** the cluster was created on OpenShift 4.20.42 (channel `stable-4.20`), so the user upgrades it
+  to 4.22 in two hops, through channel `candidate-4.22` which offers both: 4.20.42 to 4.21.44 (started
+  2026-12-08 11:00Z, by the user), then 4.21.44 to 4.22.24 (a `stable-4.22` version), after which the channel
+  is set back to `stable-4.22`. Admin acknowledgement gates are read and reported, never acked by lsn-assist.
+  Times of each hop: to be recorded here as they complete.
+- **Decisions of 2026-12-08 (lsn-main):** CloudNativePG from `certified-operators`, channel `stable-v1`; RHBK on the
+  default stable channel of the 4.22 catalog; cert-manager on the default channel `stable-v1`. Package names and
+  install modes are re-read on 4.22 before `startingCSV` is filled.

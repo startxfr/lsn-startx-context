@@ -23,7 +23,7 @@ metadata:
   name: openshift-cert-manager-operator
   namespace: cert-manager-operator
 spec:
-  channel: stable-v1                     # VERIFY (docs: stable-v1)
+  channel: stable-v1                     # the default channel of the catalog (4.20: v1.21.0); take the 4.22 default. VERIFY
   name: openshift-cert-manager-operator  # VERIFY package name
   source: redhat-operators
   sourceNamespace: openshift-marketplace
