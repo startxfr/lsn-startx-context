@@ -17,12 +17,13 @@ nodes:
           kubeletExtraArgs:
             node-labels: "ingress-ready=true"
     extraPortMappings:
-      # Needs host ports 80 and 443: with rootless podman, see `make doctor`.
-      - containerPort: 80
+      # Host ports 80 and 443 to the ingress-nginx NodePorts (values/ingress-nginx.yaml).
+      # With rootless podman, binding them needs the sysctl checked by `make doctor`.
+      - containerPort: 30080
         hostPort: 80
         listenAddress: "127.0.0.1"
         protocol: TCP
-      - containerPort: 443
+      - containerPort: 30443
         hostPort: 443
         listenAddress: "127.0.0.1"
         protocol: TCP

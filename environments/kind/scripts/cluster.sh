@@ -25,7 +25,7 @@ registry_up() {
 cluster_up() {
   local bare="$1" cfg
   if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
-    if ! ((bare)) && ! "$CTR" port "$node" 80/tcp >/dev/null 2>&1; then
+    if ! ((bare)) && ! "$CTR" port "$node" 30080/tcp >/dev/null 2>&1; then
       die "cluster '$CLUSTER' exists without host ports 80/443 (created with up-bare). Run: make down up"
     fi
     ok "cluster $CLUSTER already exists"
@@ -33,7 +33,15 @@ cluster_up() {
     cfg="$(mktemp)"; trap 'rm -f "$cfg"' RETURN
     if ((bare)); then yq 'del(.nodes[0].extraPortMappings)' "$KIND_DIR/kind-config.yaml" > "$cfg"; else cp "$KIND_DIR/kind-config.yaml" "$cfg"; fi
     info "creating cluster $CLUSTER ($(v .cluster.nodeImage | sed 's/@.*//'))"
-    kind create cluster --name "$CLUSTER" --image "$(v .cluster.nodeImage)" --config "$cfg" --wait 180s
+    # Rootless podman: kind needs the cpu, cpuset and io controllers in its own cgroup. A shell
+    # started from a desktop app (app.slice) often only has memory and pids, even when the user
+    # service delegates all of them, so create the cluster in a delegated transient scope.
+    local run=()
+    if [[ " $(cat "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/cgroup.controllers" 2>/dev/null) " != *" cpu "* ]] \
+      && [[ "$("$CTR" info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" == true ]]; then
+      run=(systemd-run --user --scope --quiet -p Delegate=yes)
+    fi
+    "${run[@]}" kind create cluster --name "$CLUSTER" --image "$(v .cluster.nodeImage)" --config "$cfg" --wait 180s
   fi
   kubectl config use-context "$CONTEXT" >/dev/null
 }

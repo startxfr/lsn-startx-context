@@ -1,15 +1,27 @@
-# ingress-nginx on kind: runs on the control-plane node, bound to the host ports 80/443 that
-# kind-config.yaml maps. Same settings as the upstream kind manifest, plus what the Docs ingresses need.
+# ingress-nginx on kind: runs on the control-plane node and is reached through fixed NodePorts
+# 30080/30443, that kind-config.yaml maps to the host ports 80/443. Upstream kind uses hostPort
+# instead, but with rootless podman the hostPort rule also captured pod traffic to any address on
+# port 443, including the API server service (10.96.0.1:443): the controller could not start.
 controller:
   hostPort:
-    enabled: true
+    enabled: false
   service:
     type: NodePort
+    nodePorts:
+      http: 30080
+      https: 30443
   nodeSelector:
     ingress-ready: "true"
   tolerations:
     - {key: node-role.kubernetes.io/control-plane, operator: Equal, effect: NoSchedule}
     - {key: node-role.kubernetes.io/master, operator: Equal, effect: NoSchedule}
+  # A workstation under load (image pulls, Keycloak and MinIO starting) answers /healthz in more
+  # than the default 1 s: the controller was killed while Docs was installed.
+  livenessProbe:
+    timeoutSeconds: 5
+    failureThreshold: 10
+  readinessProbe:
+    timeoutSeconds: 5
   # The Docs and dev-backend ingresses have no ingressClassName.
   watchIngressWithoutClass: true
   ingressClassResource:

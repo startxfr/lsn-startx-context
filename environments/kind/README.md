@@ -91,6 +91,8 @@ Backends in namespace `dev-backend` (connection details also in the ConfigMap
   `/etc/sysctl.d/`). Not needed for `up-bare`.
 - Rootless cgroups v2: kind needs the `cpu cpuset io memory pids` controllers delegated to your user
   (systemd drop-in `Delegate=cpu cpuset io memory pids` on `user@.service`, then log in again).
+- inotify: `fs.inotify.max_user_instances` at least 512 (default 128 on RHEL); below it, pods such
+  as ingress-nginx crash with `too many open files`. Persist it in `/etc/sysctl.d/99-inotify.conf`.
 - mkcert: install it, then run `mkcert -install` once. That adds a local CA to your system and browser
   trust stores: do it knowingly.
 
@@ -103,6 +105,13 @@ Backends in namespace `dev-backend` (connection details also in the ConfigMap
   (DNS rebinding protection). Add the names to `/etc/hosts` or use a resolver that allows them.
 - Login loop or `SSL: CERTIFICATE_VERIFY_FAILED` in the backend: the `certifi` ConfigMap is missing or
   stale: `make tls`, then restart the Docs pods.
+- `kind create` fails with `requires setting systemd property "Delegate=yes"` although `make doctor`
+  passes: the shell runs in a cgroup without the delegated controllers (a terminal of VS Code or another
+  desktop application, in `app.slice`). `scripts/cluster.sh` then creates the cluster in a delegated
+  `systemd-run --user --scope`; run from a plain terminal otherwise.
+- ingress-nginx is reached through NodePorts 30080/30443 mapped to host ports 80/443, not through
+  `hostPort` as in the upstream kind guide: with rootless podman, the `hostPort` rule for port 443 also
+  caught pod traffic to the API server service (`10.96.0.1:443`), and the controller never started.
 - Start again from scratch: `make down && make up`.
 - Helm repositories are added to your user Helm configuration by helmfile
   (`ingress-nginx`, `dev-backend`, `docs`).
