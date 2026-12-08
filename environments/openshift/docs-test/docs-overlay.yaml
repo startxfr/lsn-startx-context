@@ -1,15 +1,16 @@
-# Values-only overlay of the Docs chart for OpenShift 4.22 under restricted-v2 (WP-0004, task 1).
-# No chart template is changed: this is what the released chart can already do. Test release `docs` in
+# Overlay of the Docs chart for OpenShift 4.22 under restricted-v2 (WP-0004). `openshift: true` makes the chart render
+# Routes and leave the UIDs to the SCC (task 2). Task 1 did the same with values only, see the history of this file.
+# Test release `docs` in
 # lsn-docs-test, against the infrastructure of this directory:
 #   helm upgrade --install docs <path>/lsn-docs/src/helm/impress -n lsn-docs-test -f docs-overlay.yaml
 # Every credential comes from a Secret (secrets.sh, CNPG): none is written here.
+openshift: true   # `auto` gives the same result on OpenShift (route.openshift.io/v1 served)
+
 image:
   repository: lasuite/impress-backend
   pullPolicy: IfNotPresent
   tag: v6.1.1
 
-# Router host. The Ingress objects below are converted to Routes by the OpenShift ingress-to-route controller:
-# an empty className and the termination annotation are what it needs (D4); there is no TLS secret to name.
 backend:
   replicas: 1
   envVars: &backendEnv
@@ -59,8 +60,7 @@ backend:
     Y_PROVIDER_API_KEY: {secretKeyRef: {name: docs-secrets, key: y-provider-api-key}}
   migrate:
     restartPolicy: Never
-  createsuperuser:
-    enabled: false   # users come from Keycloak
+
 
 frontend:
   replicas: 1
@@ -87,10 +87,6 @@ yhub:
     repository: lasuite/impress-yhub
     pullPolicy: IfNotPresent
     tag: v6.1.1
-  # D1: restricted-v2 assigns the UID itself and rejects a fixed one.
-  securityContext:
-    runAsUser: null
-    runAsGroup: null
   envVars:
     # DB_PASSWORD comes first in the rendered list (keys are sorted), so $(DB_PASSWORD) is expanded in POSTGRES.
     DB_PASSWORD: {secretKeyRef: {name: pg-app, key: password}}
@@ -100,60 +96,28 @@ yhub:
     COLLABORATION_BACKEND_BASE_URL: https://docs-test.apps.lsnsno.startx.fr
     COLLABORATION_SERVER_ORIGIN: https://docs-test.apps.lsnsno.startx.fr
 
-# D2: same for the job generating the signing keys.
 jwtKeys:
   enabled: true
-  job:
-    securityContext:
-      runAsUser: null
-      runAsGroup: null
 
-# D4, D5, D7, D8: Ingress objects converted to Routes. The pathType of the nginx regex paths is not an issue
-# here; the WebSocket route needs a longer tunnel timeout instead of the nginx proxy-read-timeout (D5).
+# One Route per enabled ingress (host and path come from these blocks). route.timeoutTunnel (1d by default) applies to the
+# WebSocket Route.
 ingress:
   enabled: true
   host: docs-test.apps.lsnsno.startx.fr
-  className: ""
-  tls: {enabled: false}   # no TLS secret: the router terminates TLS (edge)
-  annotations:
-    route.openshift.io/termination: edge
-    route.openshift.io/insecureEdgeTerminationPolicy: Redirect
-    haproxy.router.openshift.io/timeout: 60s
 ingressCollaborationWS:
   enabled: true
   host: docs-test.apps.lsnsno.startx.fr
-  className: ""
-  tls: {enabled: false}   # no TLS secret: the router terminates TLS (edge)
-  annotations:
-    route.openshift.io/termination: edge
-    route.openshift.io/insecureEdgeTerminationPolicy: Redirect
-    haproxy.router.openshift.io/timeout-tunnel: 1d
 ingressCollaborationApi:
   enabled: true
   host: docs-test.apps.lsnsno.startx.fr
-  className: ""
-  tls: {enabled: false}   # no TLS secret: the router terminates TLS (edge)
-  annotations:
-    route.openshift.io/termination: edge
-    route.openshift.io/insecureEdgeTerminationPolicy: Redirect
 ingressAdmin:
   enabled: true
   host: docs-test.apps.lsnsno.startx.fr
-  className: ""
-  tls: {enabled: false}   # no TLS secret: the router terminates TLS (edge)
-  annotations:
-    route.openshift.io/termination: edge
-    route.openshift.io/insecureEdgeTerminationPolicy: Redirect
-# Media: the nginx auth_request annotations are ignored by the router (D3). Enabled on purpose to record what
-# the converted Route does today; the fix is the in-chart media proxy (ADR-0013).
+# Media: no Route until the in-chart media proxy exists (ADR-0013): the nginx auth_request annotations are ignored
+# by the router (D3).
 ingressMedia:
   enabled: true
   host: docs-test.apps.lsnsno.startx.fr
-  className: ""
-  tls: {enabled: false}   # no TLS secret: the router terminates TLS (edge)
-  annotations:
-    route.openshift.io/termination: edge
-    route.openshift.io/insecureEdgeTerminationPolicy: Redirect
 serviceMedia:
   host: minio
   port: 9000
