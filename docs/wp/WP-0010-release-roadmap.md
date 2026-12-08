@@ -133,5 +133,17 @@ and the pull requests are opened by hand (rule R5).
     4.22.24, [WP-0003](WP-0003-openshift-platform-baseline.md)): CSV Succeeded, `SuitePlatform` `prod`
     Available, and `lasuite-prod` adopted with a label only, the RHBK objects untouched. The operator
     stays installed for the `v0.3` OLM upgrade test.
+  - `v0.3.0-rc.1`: tagged 2026-12-08 (pre-release). OLM upgrade gate on the SNO lab from `v0.2.0`
+    (InstallPlan `install-xpsxc`, automatic approval kept by the user): CSV Succeeded, `SuitePlatform`
+    `prod` Available. The first CI e2e run found that the `ubi-micro` image had no CA bundle (first
+    HTTPS call of the operator, to fetch the suite release); fixed before the tag.
+  - `v0.3.0`: released 2026-12-08 (signed tag 23:30Z, GitHub release 23:34Z), 15 days ahead of plan.
+    Chart engine, suite release `2027.1.0-alpha.2` (`charts/docs` `6.1.1-startx.5`), Docs deployed by
+    the operator and checked end to end in the kind CI e2e (sign-in, media through the proxy, WebSocket
+    through the internal door); identity API of lsn-operator ADR-0014 (breaking: `identity.clients`).
+    Digests: `lsn-operator@sha256:61f426ac…`, `lsn-operator-bundle@sha256:f2ad8c90…`,
+    `lsn-operator-catalog@sha256:d464fa34…`. SNO lab upgraded `v0.3.0-rc.1` → `v0.3.0` (InstallPlan
+    `install-jgk9k`): CSV Succeeded, `SuitePlatform` `prod` Available. The operator does not deploy Docs
+    on the lab yet; the Docs chart itself runs there (WP-0004).
 - Waves are milestones, not OLM channels (see [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md)).
 - The content of the minors is a plan. Adjust it in this WP as the work shows what fits.
