@@ -20,17 +20,25 @@ Upload, sharing, download and preview work. The same chart still installs on kin
 
 ## Tasks
 
-- [ ] Reuse the Docs helper and the media proxy design from WP-0004, with Drive's extra headers
+- [x] Reuse the Docs helper and the media proxy design from WP-0004, with Drive's extra headers
       (CSP, nosniff, `Content-Disposition`).
-- [ ] Route templates for main, admin and metrics.
-- [ ] Add `serviceAccountName` and `envFrom` support, and a restricted default `securityContext`.
-- [ ] Use the `Recreate` strategy for celery beat.
-- [ ] Complete placement per component ([ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md)):
+      Done 2026-12-09 (`lsn-drive` `6692baf8`, `db2b1f18`).
+- [x] Route templates for main, admin and metrics.
+      Done 2026-12-09 (`db2b1f18`, and the media Routes in `6692baf8`).
+- [x] Add `serviceAccountName` and `envFrom` support, and a restricted default `securityContext`.
+      Done 2026-12-09 (`6f3ba195`, `db2b1f18`).
+- [x] Use the `Recreate` strategy for celery beat.
+      Done 2026-12-09 (`5f6ea5e7`, by default: a bug fix).
+- [x] Complete placement per component ([ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md)):
       add `topologySpreadConstraints` and `priorityClassName` next to the existing
       `nodeSelector`, `tolerations` and `affinity`, on every Deployment and Job.
-- [ ] `oidc.preset` with Drive's variable names (`OIDC_USER_INFO`, `OIDC_STORE_CLAIMS`).
-- [ ] Document the S3 requirements: a public endpoint, `AWS_S3_DOMAIN_REPLACE`, CORS on the bucket.
-- [ ] Fix the environment variable names in the example values (`OIDC_USERINFO_*`).
+      Done 2026-12-09 (`6f3ba195`), CronJobs included.
+- [x] `oidc.preset` with Drive's variable names (`OIDC_USER_INFO`, `OIDC_STORE_CLAIMS`).
+      Done 2026-12-09 (`8ac03995`): the preset sets the `OIDC_USERINFO_*` names Drive reads; `OIDC_USER_INFO` and `OIDC_STORE_CLAIMS` stay in the values.
+- [x] Document the S3 requirements: a public endpoint, `AWS_S3_DOMAIN_REPLACE`, CORS on the bucket.
+      Done 2026-12-09, see [S3 on the real bucket](#s3-on-the-real-aws-bucket-2026-12-09).
+- [x] Fix the environment variable names in the example values (`OIDC_USERINFO_*`).
+      Done 2026-12-09 (`aa491ab1`, `e747a0c2`: three files used the wrong names).
 - ~~Wire malware detection to file-scanner (django-lasuite backend).~~ Moved to [WP-0008](WP-0008-mvp-integration-openshift.md), after the upstream webhook is released
       (see the [assessment](#malware-scanning-through-file-scanner-assessment-2026-12-09)).
 
@@ -39,6 +47,8 @@ Upload, sharing, download and preview work. The same chart still installs on kin
 - On SNO: a browser can upload a file, share it, download it and preview it. (The scan of the upload by file-scanner is checked in
   [WP-0008](WP-0008-mvp-integration-openshift.md), once the upstream webhook is released.)
 - On kind: the same scenario works with `openshift: false`.
+
+**Status (2026-12-09):** upload, download and preview are proven on the SNO **through the API** with a throwaway user (see below); the user's browser check and kind are not done.
 
 ## Upstream contribution
 
@@ -97,3 +107,41 @@ file-scanner chart, the `FileScanner` resource of the operator and the internal 
 Collabora (and OnlyOffice) call Drive on `WOPI_SRC_BASE_URL`, a server-to-server call from the editor to Drive. Through the public host this is the hairpin of finding D10
 (the router's certificate may be self-signed in a lab or private in a customer cluster, which the editor would refuse), through the Service it is the `301` and `400` of D10.
 Plan for the internal door of the Docs chart (or an equivalent) in the WOPI work, before wave 3.
+
+## S3 on the real AWS bucket (2026-12-09)
+
+First end-to-end proof of the S3 baseline of [WP-0003](WP-0003-openshift-platform-baseline.md) with an application: namespace `lsn-drive-test`, the real bucket `startx-lsnsno-drive`
+(AWS `eu-north-1`, ACLs disabled, Block Public Access on, CORS PUT), credentials of the IAM user `lsnsno-s3` in a Secret `lasuite-s3` that **the user created** from their local files
+(I read only its key names). Run from the backend pod; every object created was deleted, the bucket is empty afterwards.
+
+| Check | Result |
+|---|---|
+| How Drive addresses the bucket when it signs (`AWS_S3_ENDPOINT_URL=https://s3.eu-north-1.amazonaws.com`) | **path-style**: `s3.eu-north-1.amazonaws.com/<bucket>/<key>`. So `mediaProxy.s3.addressing: path` (the default) is right; `virtual` is only for a signer configured for virtual-host style |
+| Presigned PUT with the default `AWS_S3_UPLOAD_ACL=private` (header `X-amz-acl: private`, as the browser sends) | **HTTP 200**. The bucket with ACLs disabled accepts `private` |
+| Presigned PUT without ACL (`AWS_S3_UPLOAD_ACL=default`) | HTTP 200 |
+| Read with the headers of `media-auth` on the signed URL, as the proxy does | HTTP 200, same bytes |
+| Anonymous read of the same object | **403** (the bucket is private) |
+| CORS preflight (`OPTIONS`, `Access-Control-Request-Method: PUT`, headers `x-amz-acl,content-type,content-length`) from `https://drive-test.apps.lsnsno.startx.fr` | 200, `Access-Control-Allow-Origin` = that origin, `Allow-Methods: PUT`, `Expose-Headers: ETag`. From `https://evil.example.com`: **403 AccessForbidden** |
+
+**Answers.** `AWS_S3_UPLOAD_ACL=default` is **not needed** on this bucket (the earlier assumption of WP-0003 is withdrawn; the Drive default `private` works and stays the safer value). `AWS_S3_DOMAIN_REPLACE`
+is **not needed** (the endpoint is public and the same for the backend and the browser). A real browser upload (the XHR with the CORS preflight) is the user's check.
+
+**Whole flow through the API and the media proxy** (a throwaway user, `openshift: true`, chart from the local path, release revision 2): `POST /api/v1.0/items/` (with `size`), the presigned PUT to S3
+(200), `upload-ended` (state `ready`, the mimetype detected), then through the proxy with the session cookie:
+
+| File | `/media/` (download) | `/media/preview/` | Without a session |
+|---|---|---|---|
+| `hello world (1).png` (the key is sanitised by Drive to `hello_world_1.png`) | 200, same bytes, `Content-Disposition: attachment`, CSP `default-src 'none'; sandbox`, `nosniff` | 200, same bytes, **inline** (no Content-Disposition), same security headers | 403 |
+| `note.txt` | 200, `attachment` | **403**: a text file is not previewable, the backend refuses | 403 |
+| `vector.svg` (active content) | 200, `attachment` | 200, `attachment` (forced download of active content) | 403 |
+
+So the proxy keeps exactly what the Ingress snippets did: the headers and the `Content-Disposition` of the backend. The pods run under `restricted-v2` with an assigned UID (`openshift: true` rendered the restricted
+security context without UID), 7 Routes exist (five for the app, two for the media), `/` `/api/v1.0/config/` `/admin/login/` answer 200, and `/api/v1.0/authenticate/` redirects to the lab realm's
+authorization endpoint (Keycloak answers 200). The `createsuperuser` Job is not rendered (no superuser credentials with `openshift`, here they were given and it ran), no Job pod is a Service endpoint.
+
+**Findings.**
+1. **gunicorn writes to `/.gunicorn` under an arbitrary UID** ("Control server error: Permission denied: '/.gunicorn'", `HOME` is `/` and not writable): a warning only, the server serves and the probes pass. To fix in the
+   chart or the image (`HOME=/tmp`), not blocking.
+2. **The `drive-media-proxy` image is the one pinned for Docs** (`nginxinc/nginx-unprivileged:1.29.8-alpine@sha256:0c79d56a…`).
+3. The first `helm upgrade` had waited 10 minutes for the Secret: the pods that read `lasuite-s3` through `secretKeyRef` stay in `CreateContainerConfigError` and recover by themselves once it exists.
+Not done: the user's browser upload and download, kind, the first publication of the chart (waiting for the user's go).

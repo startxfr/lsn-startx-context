@@ -1,0 +1,51 @@
+# Throwaway namespace for the Drive chart tests on the SNO (WP-0005). lasuite-prod belongs to lsn-operator: never use it here.
+# Delete with `oc delete namespace lsn-drive-test` (the volumes have reclaim policy Delete).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lsn-drive-test
+  labels:
+    lsn.startx.fr/purpose: chart-test
+---
+# CNPG cluster for Drive (database and owner `drive`); CNPG creates the Secret pg-app itself.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+  namespace: lsn-drive-test
+spec:
+  instances: 1
+  storage: {size: 2Gi}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  bootstrap:
+    initdb:
+      database: drive
+      owner: drive
+---
+# Valkey for the cache and Celery. TEST ONLY: no password, reachable inside the namespace only.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: valkey, namespace: lsn-drive-test}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: valkey}}
+  template:
+    metadata: {labels: {app: valkey}}
+    spec:
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: valkey
+          image: docker.io/valkey/valkey:8.1-alpine
+          args: [valkey-server, --save, "", --appendonly, "no", --maxmemory, 128mb, --maxmemory-policy, allkeys-lru]
+          ports: [{name: valkey, containerPort: 6379}]
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 192Mi}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: valkey, namespace: lsn-drive-test}
+spec:
+  selector: {app: valkey}
+  ports: [{name: valkey, port: 6379, targetPort: valkey}]

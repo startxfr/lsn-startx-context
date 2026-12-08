@@ -39,6 +39,9 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
       them itself. The first end-to-end proof is an upload from a browser in Drive and Messages
       ([WP-0005](WP-0005-drive-chart-openshift.md), [WP-0006](WP-0006-messages-helm-chart.md)), and `AWS_S3_UPLOAD_ACL=default` for Drive
       is still to confirm there.
+      **First proof done 2026-12-09 with Drive on the real bucket** ([WP-0005](WP-0005-drive-chart-openshift.md#s3-on-the-real-aws-bucket-2026-12-09)): presigned PUT 200 with the default
+      ACL `private` (so `AWS_S3_UPLOAD_ACL=default` is **not** needed on this bucket), reads signed path-style on `https://s3.eu-north-1.amazonaws.com` 200, anonymous read 403, CORS preflight
+      allowed from the app origin and refused from another; no `AWS_S3_DOMAIN_REPLACE` needed. The browser upload itself is still to confirm.
 - [ ] Set up a MetalLB `IPAddressPool` and an `L2Advertisement` **on the compact cluster**. Test a TCP LoadBalancer Service on port 25 with `externalTrafficPolicy: Local`.
       MetalLB L2 cannot work on AWS, so it moves to the compact cluster (bare metal or vSphere), as [WP-0010](WP-0010-release-roadmap.md) says.
       On the SNO the AWS NLB replaced it: inbound TCP proven on port 8025, port 25 itself not proven from this workstation (outbound 25 is blocked);
