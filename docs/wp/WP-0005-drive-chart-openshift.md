@@ -146,3 +146,11 @@ authorization endpoint (Keycloak answers 200). The `createsuperuser` Job is not 
 2. **The `drive-media-proxy` image is the one pinned for Docs** (`nginxinc/nginx-unprivileged:1.29.8-alpine@sha256:0c79d56a…`).
 3. The first `helm upgrade` had waited 10 minutes for the Secret: the pods that read `lasuite-s3` through `secretKeyRef` stay in `CreateContainerConfigError` and recover by themselves once it exists.
 Not done: the user's browser upload and download, kind, the first publication of the chart (waiting for the user's go).
+
+## The published chart on the SNO (2026-12-09)
+
+First publication of the STARTX Drive chart: `oci://quay.io/startx_lsn/charts/drive` `1.2.0-startx.1`, digest `sha256:03aa5f5dead3dbf01855ca45db9da673bf877f6c5add92e693cecf8debfaacd1`
+(workflow run 48184488985, anonymous pull checked; the chart has the media proxy and the `HOME` fix, no `addressing` option). **The SNO test release no longer runs a local path**: `helm upgrade --install drive oci://…@sha256:03aa5f5d…`
+(revision 4, `drive-1.2.0-startx.1`). The same checks as with the local chart, on the real bucket and with a throwaway user (deleted afterwards, bucket empty): path-style signing, presigned PUT 200 with
+`private` and without ACL, read with the `media-auth` headers 200 and anonymous 403, and the whole flow through the media proxy: png download `attachment` and inline preview, text preview 403 (not previewable), svg
+`attachment` for both, 403 without a session everywhere; `HOME=/tmp` and no `/.gunicorn` warning; `/`, `/api/v1.0/config/` and `/admin/login/` answer 200. The browser upload and download stay the user's check.
