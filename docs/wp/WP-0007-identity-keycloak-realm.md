@@ -2,7 +2,7 @@
 
 - Status: draft
 - Owner: Christophe Larue
-- Created: 2026-12-07 · Updated: 2026-12-07
+- Created: 2026-12-07 · Updated: 2026-12-08
 - Related: [ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md),
   [identity federation analysis](../analysis/openshift-readiness/identity-federation.md)
 
@@ -32,6 +32,11 @@ integration platform).
 ## Tasks
 
 - [ ] Deploy RHBK, with a CNPG database, on the wave 0 baseline. Pin the operator channel.
+      The operator supports three database modes and two external Keycloak levels (lsn-operator ADR-0014):
+      test on the SNO the CNPG cluster made by the operator and an existing CNPG cluster.
+- [ ] Write the customer checklist for an external Keycloak in connection-only mode: the realm and client
+      settings the customer creates (redirect URIs, scopes, mappers, ProConnect broker in public-sector
+      mode), taken from the realm template. It feeds case 5 of the lsn-operator identity guide.
 - [ ] Write the realm template: one confidential client per app, redirect URIs, `serviceaccount-messages`.
       Use the operator's naming (lsn-operator ADR-0007), so the template can be encoded as-is:
       realm `<namespace>-<name>` of the Suite (immutable once created), and the operator's

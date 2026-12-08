@@ -28,7 +28,7 @@ Chosen option 1. Every component can be **managed** (deployed through the listed
 |---|---|---|---|
 | PostgreSQL | CloudNativePG (community, certified EDB build) | same | any PostgreSQL ≥ 15 |
 | Redis / Valkey | Valkey deployed by the suite (no Red Hat operator exists) | same | any Redis 7 / Valkey |
-| OIDC | Red Hat build of Keycloak operator, standard image ([ADR-0011](ADR-0011-identity-federation-keycloak-broker.md)) | Keycloak community operator | any OIDC provider, with reduced features |
+| OIDC | Red Hat build of Keycloak operator, standard image ([ADR-0011](ADR-0011-identity-federation-keycloak-broker.md)); its database is a CNPG cluster made by the operator, an existing CNPG cluster, or an external PostgreSQL | Keycloak community operator, same database modes | a customer Keycloak, administered by the operator (Admin API) or connection only (realm and clients made by the customer); any other OIDC provider, with reduced features |
 | S3 | ODF `ObjectBucketClaim`, when the API exists | Rook/Ceph OBC | **any S3. This is the default on SNO and without ODF** |
 | OpenSearch | opensearch-k8s-operator (community) | same | any OpenSearch 2.x |
 | TLS | cert-manager Operator for Red Hat OpenShift, or the router certificate | community cert-manager | – |
@@ -36,6 +36,8 @@ Chosen option 1. Every component can be **managed** (deployed through the listed
 | Monitoring | user workload monitoring (`ServiceMonitor`) | same | – |
 | Secrets | External Secrets Operator for Red Hat OpenShift (optional) | community ESO | – |
 
+- **Identity cases** (decided 2026-12-08, lsn-operator ADR-0014): three database modes for the managed Keycloak and
+  two levels for an external Keycloak. Each case is documented in the lsn-operator identity guide.
 - **No embedded S3 engine in production.** MinIO community was archived in April 2026; Garage and
   RustFS stay development tools.
 - The operator design decides how these providers are detected and wired (a "managed component"
