@@ -55,7 +55,7 @@ pointing out that ingress-nginx is retired. The decision is to be recorded here.
 
 ## Notes
 
-Docs ships 2–3 releases a month: rebase often (`lsn-sync`).
+Docs ships 2–3 releases a month: sync often (`lsn-sync` merges upstream into `main`, then `main` into `devel`; `devel` is never rebased).
 
 ## Overlay results (2026-12-08)
 
@@ -204,16 +204,16 @@ characters with a mandatory body; `--signoff` and `-S`; one concern per commit w
 `README.md` regenerated with `generate-readme.sh` (Docker and a clone of `readme-generator-for-helm`: **not done yet**, the README was
 edited by hand here); `make lint` and `make test` green; the `helmfile -e <env> lint` job (envs `dev` and `feature`, helmfile v0.171.0)
 must still pass: **not run yet**, and the kind-side `helmfile diff` I ran is not that check. The maintainers bump `Chart.yaml` in their
-release commits, so the PRs do not touch it. Docs ships two to three releases a month: rebase on `upstream/main` right before each PR.
+release commits, so the PRs do not touch it. Docs ships two to three releases a month: create each PR branch from the current `upstream/main`.
 
-**Open points for the team decision:**
+**Open points for the team decision, to decide before the first upstream PR, after `v1.0.0` (2027-03-05, [WP-0010](WP-0010-release-roadmap.md), rule R6). No ADR now.**
 1. **Branching.** Rule R3/R5 says PRs start from the fork's `main`, which `lsn-promote` fast-forwards from `devel`. That carries every
-   STARTX commit (the workflow, the six chart commits) at once, so independent PRs 1 to 6 cannot go out one by one that way. Proposal
-   for an ADR: one topic branch per PR on the fork, created from `upstream/main` with the re-authored commit, named `upstream/<topic>`
+   STARTX commit (the workflow, the six chart commits) at once, so independent PRs 1 to 6 cannot go out one by one that way. Leading
+   option: one topic branch per PR on the fork, created from `upstream/main` with the re-authored commit, named `upstream/<topic>`
    and kept off `devel`; `main` stays a mirror of upstream; the compare URL is printed for that branch. Without it, the only
    option is one big PR.
-2. **Order and appetite**: all six, or only 1 to 4 and keep the OpenShift part STARTX only (which then needs a rebase of `devel` onto
-   every upstream release: that is the cost of not upstreaming 5 and 6).
+2. **Order and appetite**: all six, or only 1 to 4 and keep the OpenShift part STARTX only (which then stays carried by merge in `devel` on every
+   upstream sync: that is the cost of not upstreaming 5 and 6).
 3. **Who opens the issue** and who talks to the product manager.
 4. **Tests**: shell script, `helm-unittest`, or `helm template` snapshots.
 5. After the PRs are merged, the chart source of the kind environment and the operator goes back to the upstream chart and

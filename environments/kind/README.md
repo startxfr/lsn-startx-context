@@ -72,8 +72,8 @@ Backends in namespace `dev-backend` (connection details also in the ConfigMap
   "STARTX chart to Quay" run of `lsn-docs`): the chart of `lsn-docs` `devel`, published as OCI on `quay.io/startx_lsn/charts/docs`
   ([ADR-0015](../../docs/adr/ADR-0015-startx-artifact-registry.md), WP-0004), with the in-chart media proxy on (ADR-0013) and the
   ingress-nginx media annotations removed. `make up DOCS_CHART=<absolute path of lsn-docs/src/helm/impress>` beats both, for chart
-  development. An empty `docs.startx.version` with `chartSource: startx` stops with a message. The OCI repository must be readable
-  without login (or run `helm registry login quay.io` first).
+  development. An empty `docs.startx.version` with `chartSource: startx` stops with a message. The OCI repository `charts/docs` is public (anonymous
+  `helm pull` checked).
 - The node container gets no pids limit (`scripts/cluster.sh`): podman gives 2048, and an ingress-nginx reload then fails with
   `pthread_create() failed (11: Resource temporarily unavailable)` and the controller stays unready. On an existing cluster:
   `podman update --pids-limit -1 lsn-control-plane`.
