@@ -130,6 +130,13 @@ real usage.
 Stop the instance outside working hours to cut the bill, but not during the first 24 hours after
 install: the first certificate rotation happens then.
 
+## Open question: where does the compact lab run?
+
+Not decided by the user (2026-12-08). To be decided before the `v1.0.0-rc.1` gate (2027-02-15,
+[WP-0010](WP-0010-release-roadmap.md)). MetalLB L2 needs a bare-metal or vSphere lab: a public cloud, AWS
+included, cannot provide one (no ARP, no spare IPs in the node subnet). If the compact lab runs on AWS,
+MetalLB is not tested on any current lab and the cloud load balancer (AWS NLB) is tested instead.
+
 ## Notes
 
 ODF is not available on SNO; LVM Storage provides block volumes there. On AWS, the `gp3-csi`
