@@ -67,6 +67,11 @@ Backends in namespace `dev-backend` (connection details also in the ConfigMap
 - `scripts/tls.sh`: mkcert wildcard certificate in `.tls/` (git-ignored, never committed), the ingress
   default certificate Secret, and the `certifi` ConfigMap (Python CA bundle plus the mkcert root CA)
   that Docs mounts in `/cert/cacert.pem` so that no TLS verification is turned off.
+- `make up DOCS_CHART=<absolute path of lsn-docs/src/helm/impress>` installs that Docs chart instead of the released one, with
+  the in-chart media proxy on (ADR-0013, WP-0004) and the ingress-nginx media annotations removed. Without it, nothing changes.
+- The node container gets no pids limit (`scripts/cluster.sh`): podman gives 2048, and an ingress-nginx reload then fails with
+  `pthread_create() failed (11: Resource temporarily unavailable)` and the controller stays unready. On an existing cluster:
+  `podman update --pids-limit -1 lsn-control-plane`.
 - `helmfile.yaml.gotmpl` and `values/`: ingress-nginx, then the four `dev-backend` releases, then the
   `docs` chart. Values come from `lsn-docs/documentation/examples/helm/`, with pinned image tags.
 

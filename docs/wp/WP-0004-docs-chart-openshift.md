@@ -125,3 +125,9 @@ difference. On the SNO (release `docs`, MinIO), with a throwaway user, document 
 afterwards: through the proxy, **with a session 200** and the file content, `Content-Security-Policy` and `nosniff` present;
 **without a session 403**; **unknown key 403**. The browser upload and download is still for the user.
 Not done: S3 virtual-host addressing (only path-style), a real AWS S3 endpoint (`https`, region host) not tested, Drive reuse (WP-0005).
+
+**On kind (same day):** `make up DOCS_CHART=<path>` (new, optional) installs the local chart with `mediaProxy.enabled: true`. Through
+ingress-nginx, with the same throwaway user and file: **200 with a session** (content, CSP, `nosniff`), **403 without**, **403 for an
+unknown key**. While doing it, the ingress-nginx controller became unready after the reload: `pthread_create() failed (11)`, the kind
+node container had podman's default limit of 2048 pids. Lifted with `podman update --pids-limit -1` and now done by `cluster.sh`
+(separate commit); the controller recovered on its own.

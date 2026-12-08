@@ -2,7 +2,8 @@
 # KIND_CLUSTER (default: lsn) names the cluster and its kubectl context (kind-<name>).
 export KIND_CLUSTER ?= lsn
 S := scripts
-HELMFILE := helmfile --state-values-file versions.yaml -f helmfile.yaml.gotmpl
+# DOCS_CHART=<absolute path of a chart directory>: install that Docs chart instead of the released one (WP-0004)
+HELMFILE := helmfile --state-values-file versions.yaml $(if $(DOCS_CHART),--state-values-set docs.chartPath=$(DOCS_CHART)) -f helmfile.yaml.gotmpl
 KUBECTL := kubectl --context kind-$(KIND_CLUSTER)
 
 .PHONY: help doctor up-bare up tls status urls down versions

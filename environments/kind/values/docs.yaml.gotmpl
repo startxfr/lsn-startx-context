@@ -181,11 +181,33 @@ posthog:
 ingressMedia:
   enabled: true
   host: docs.{{ .Values.domain }}
+{{- if .Values.docs.chartPath }}
+  # STARTX chart (DOCS_CHART): the media proxy of the chart serves /media/ (ADR-0013). The annotations of the chart
+  # defaults and of the released-chart mode are removed: ingress-nginx must not run its own auth or rewrite.
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: null
+    nginx.ingress.kubernetes.io/auth-response-headers: null
+    nginx.ingress.kubernetes.io/upstream-vhost: null
+    nginx.ingress.kubernetes.io/configuration-snippet: null
+    nginx.ingress.kubernetes.io/rewrite-target: null
+{{- else }}
   annotations:
     nginx.ingress.kubernetes.io/auth-url: https://docs.{{ .Values.domain }}/api/v1.0/documents/media-auth/
     nginx.ingress.kubernetes.io/auth-response-headers: "Authorization, X-Amz-Date, X-Amz-Content-SHA256"
     nginx.ingress.kubernetes.io/upstream-vhost: minio-dev-backend-minio.{{ $be }}.svc.cluster.local:9000
     nginx.ingress.kubernetes.io/rewrite-target: /docs-media-storage/$1
+{{- end }}
 serviceMedia:
   host: minio-dev-backend-minio.{{ $be }}.svc.cluster.local
   port: 9000
+{{- if .Values.docs.chartPath }}
+# Media proxy of the STARTX chart, on explicitly (the chart default follows `openshift`). It signs for the host of
+# AWS_S3_ENDPOINT_URL and connects to the same Service, given fully qualified (nginx ignores the DNS search domains).
+mediaProxy:
+  enabled: true
+  s3:
+    scheme: http
+    host: minio-dev-backend-minio.{{ $be }}.svc.cluster.local
+    port: 9000
+    bucket: docs-media-storage
+{{- end }}

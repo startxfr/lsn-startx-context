@@ -31,6 +31,8 @@ devBackend:                 # https://github.com/suitenumerique/helm-dev-backend
 docs:
   chart: 6.1.1              # https://suitenumerique.github.io/docs/
   imageTag: v6.1.1          # lasuite/impress-{backend,frontend,y-provider,yhub}
+  chartPath: ""          # empty: the released chart above. A path to a chart directory (lsn-docs/src/helm/impress): that chart,
+                          # with the media proxy of the STARTX chart (WP-0004). Set with `make up DOCS_CHART=<absolute path>`.
   namespace: docs
 
 certifi:

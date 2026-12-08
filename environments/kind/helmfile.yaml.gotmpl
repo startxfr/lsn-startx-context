@@ -46,8 +46,10 @@ releases:
 
   - name: docs
     namespace: {{ .Values.docs.namespace }}
-    chart: docs/docs
+    chart: {{ .Values.docs.chartPath | default "docs/docs" }}
+{{- if not .Values.docs.chartPath }}
     version: {{ .Values.docs.chart }}
+{{- end }}
     needs:
       - {{ .Values.devBackend.namespace }}/keycloak
       - {{ .Values.devBackend.namespace }}/postgresql
