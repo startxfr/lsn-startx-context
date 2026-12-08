@@ -12,7 +12,7 @@ upstream pull request records the decision and the PR link (rule R6).
 | [WP-0004](WP-0004-docs-chart-openshift.md) | Docs chart on OpenShift (wave 1) | done | Christophe Larue |
 | [WP-0005](WP-0005-drive-chart-openshift.md) | Drive chart on OpenShift (wave 1) | draft | Christophe Larue |
 | [WP-0006](WP-0006-messages-helm-chart.md) | Messages Helm chart (wave 1) | draft | Christophe Larue |
-| [WP-0007](WP-0007-identity-keycloak-realm.md) | Keycloak realm and ProConnect brokering | draft | Christophe Larue |
+| [WP-0007](WP-0007-identity-keycloak-realm.md) | Keycloak realm and ProConnect brokering | in progress | Christophe Larue (lsn-assist) |
 | [WP-0008](WP-0008-mvp-integration-openshift.md) | MVP integration on OpenShift: Docs, Drive, Messages | draft | Christophe Larue |
 | [WP-0009](WP-0009-messages-configurable-search-index.md) | Messages: configurable OpenSearch index name | draft | Christophe Larue |
 | [WP-0010](WP-0010-release-roadmap.md) | Release roadmap, December 2026 to September 2027 | ready | lsn-main |

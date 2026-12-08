@@ -1,7 +1,7 @@
 # WP-0007: Keycloak realm and ProConnect brokering
 
-- Status: draft
-- Owner: Christophe Larue
+- Status: in progress (started 2026-12-08, needed by `v0.5`, 2027-01-08, WP-0010)
+- Owner: Christophe Larue; work done by lsn-assist (Claude session, coordinated by lsn-main)
 - Created: 2026-12-07 · Updated: 2026-12-08
 - Related: [ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md),
   [identity federation analysis](../analysis/openshift-readiness/identity-federation.md)
