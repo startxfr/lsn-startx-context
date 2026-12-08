@@ -13,7 +13,7 @@ read-only, and `lsn-main` validates the batch before anything is installed.
 - The kubeconfig stays **outside every repository**. Pass it for one command only:
   `KUBECONFIG=<path> scripts/preflight.sh`. Its path is never written in a committed file, and the
   script refuses a kubeconfig that sits inside a Git repository.
-- No credentials in this directory or in the WP: the access to the lab is "in the team vault".
+- No credentials in this directory or in the WP: the access to the lab is kept by the user outside any repository, in local files (mode 600, in a directory such as `~/.config/lsn/secrets/` with mode 700); no shared vault yet: to decide when more people join.
 - `.gitignore` here is a safety net (kubeconfig, pull secret, installer directory), not a permission.
 
 ## 1. Read-only checks: `scripts/preflight.sh`

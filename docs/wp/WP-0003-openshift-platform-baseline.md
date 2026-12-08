@@ -22,7 +22,7 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
 
 ## Tasks
 
-- [ ] Provision or obtain a SNO 4.22 lab and a compact 3-node 4.22 lab. Record their access in the team vault, not here.
+- [ ] Provision or obtain a SNO 4.22 lab and a compact 3-node 4.22 lab. Their access is kept by the user outside any repository, in local files (mode 600, in a directory such as `~/.config/lsn/secrets/` with mode 700); no shared vault yet: to decide when more people join; never in this repository, never in a chat.
       SNO done 2026-12-08 (the compact lab is undecided: see the open question below).
 - [x] Install the operators from OperatorHub (Subscriptions as YAML) and pin their channels and versions.
       Record the tested RHBK version (the CSV) here: lsn-operator WP-0004 pins against it.
@@ -155,7 +155,7 @@ run first on the SNO (version, node and capacity, StorageClass, catalogs and pac
 ingress domain, proxy, network and MetalLB feasibility, monitoring, OLM, tuning), and drafts of the
 Subscriptions (cert-manager, CloudNativePG, RHBK; MetalLB and External Secrets optional) pinned by
 `installPlanApproval: Manual` + `startingCSV`. Tested against a fake `oc` only. Nothing is applied before
-`lsn-main` has validated the batch. Access to the lab: in the team vault, never in this repository.
+`lsn-main` has validated the batch. Access to the lab: kept by the user outside any repository, in local files (mode 600, in a directory such as `~/.config/lsn/secrets/` with mode 700); no shared vault yet: to decide when more people join; never in this repository.
 
 ## Lab notes (SNO on AWS, 2026-12-08)
 
@@ -310,4 +310,9 @@ Plan: [environments/openshift/opensearch/](../../environments/openshift/opensear
   runAsNonRoot: true` and the cluster's ServiceAccount is allowed a SCC that accepts UID 1000: the built-in `nonroot-v2` (any non-root UID) or a dedicated
   SCC that only allows `MustRunAs` UID 1000 and fsGroup 1000, with no other privilege (narrower, preferred over `nonroot-v2`, never `anyuid`); (2) an image rebuilt
   with group-writable and group-executable permissions (`g=u`), which we do not have; (3) another distribution of the image, not found.
+
+### S3 credentials Secret (2026-12-08)
+
+- The Secret `lasuite-s3` exists in `lasuite-prod`, created by the user on 2026-12-08, as reported and checked by lsn-main: both keys, `AWS_ACCESS_KEY_ID`
+  and `AWS_SECRET_ACCESS_KEY`, are present, with 20 and 40 characters. The values were not read (lsn-assist never reads Secrets).
 

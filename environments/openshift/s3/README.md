@@ -3,7 +3,7 @@
 AWS S3 buckets in the same account and region as the SNO (`eu-north-1`), created by a **person** with their own AWS access.
 This is the "external S3" of [ADR-0010](../../../docs/adr/ADR-0010-infrastructure-providers.md): ODF is not available on SNO, and
 MinIO community is archived. **Nothing here is executed by Claude, and Claude never handles AWS keys.** The access key goes to the
-team vault, never to a file in a repository, never to a chat.
+user's local secret files outside any repository (mode 600, in a directory such as `~/.config/lsn/secrets/` with mode 700; no shared vault yet, to decide when more people join), never to a file in a repository, never to a chat.
 
 Files (drafts, for review by lsn-main before they go to the user):
 
@@ -84,7 +84,7 @@ for APP in docs drive messages; do
   aws iam put-user-policy --user-name "$IAMUSER" --policy-name "$BUCKET-access" --policy-document "$(J iam-policy.json)"
 done
 
-# 5. the access key: copy the two values straight into the team vault.
+# 5. the access key: copy the two values straight into a local secret file (mode 600, outside any repository).
 #    Never redirect them to a file in a repository, never paste them in a chat or to an assistant.
 aws iam create-access-key --user-name "$IAMUSER" --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text
 ```
@@ -92,7 +92,7 @@ aws iam create-access-key --user-name "$IAMUSER" --query 'AccessKey.[AccessKeyId
 ### Check it (still by the person, with a profile that holds the app key)
 
 `aws configure --profile lsnsno-app` **writes the app key to `~/.aws/credentials`** (and the region to `~/.aws/config`), in clear text on this
-workstation. Use it only for these checks and **remove the profile afterwards** (last step below): the key must live in the team vault only.
+workstation. Use it only for these checks and **remove the profile afterwards** (last step below): the key must live in the local secret file only.
 
 ```bash
 B="$PREFIX-drive"      # then repeat for docs and messages (no CORS on docs)
@@ -120,7 +120,7 @@ PY
 
 Finally remove the app key from the workstation: delete the `[lsnsno-app]` section from `~/.aws/credentials` and the `[profile lsnsno-app]`
 section from `~/.aws/config` by hand (the AWS CLI has no command for it), then check with `aws configure list-profiles`. The key is
-used from the vault, by whoever creates the Secret.
+used from that local secret file, by whoever creates the Secret.
 
 ## From the credentials to the apps (contract validated with lsn-operator, 2026-12-08)
 
@@ -139,7 +139,7 @@ The shape is decided by lsn-operator (ADR-0005, `ExternalComponent`) and the key
 - The upload ACL (`AWS_S3_UPLOAD_ACL=default` for Drive) is an app setting, carried by the Drive values (operator WP-0005).
 
 Creating the Secret is a later step, once the buckets exist and the operator version that reads it (v0.4) is there; the existing bucket, if any, can be one of the three. A way that keeps the key out of shell history and
-out of the process list (the key is read from the vault into the two variables, here shown with prompts):
+out of the process list (the key is read from the local secret file into the two variables, here shown with prompts):
 
 ```bash
 read -rsp 'AWS_ACCESS_KEY_ID: ' AK; echo; read -rsp 'AWS_SECRET_ACCESS_KEY: ' SK; echo
