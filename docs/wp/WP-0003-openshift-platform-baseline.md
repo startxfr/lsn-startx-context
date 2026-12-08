@@ -200,3 +200,13 @@ stay unapproved, which is the pin. Times are UTC.
   The operator then started its operands in namespace `cert-manager`: `cert-manager`, `cainjector` and `webhook`, all `1/1 Running`
   about 30 s later. No other InstallPlan exists.
 
+### CloudNativePG
+
+- Applied `subscriptions/cloudnative-pg.yaml` (Subscription in `openshift-operators`, source `certified-operators`, channel `stable-v1`).
+  `openshift-operators` had no InstallPlan before: the Manual approval there now applies to every future Subscription in that namespace.
+- InstallPlan `install-fzmc2` (created 12:53:19) contained only `cloudnative-pg.v1.30.2`: approved by hand.
+- CSV `cloudnative-pg.v1.30.2` `Succeeded` at 12:53:42 (23 s after the plan). Subscription `AtLatestKnown`.
+- Deployment `cnpg-controller-manager` `1/1`; the `postgresql.cnpg.io` CRDs are present (`clusters`, `databases`, `poolers`,
+  `scheduledbackups`, `backups`, `imagecatalogs`, `clusterimagecatalogs`, `databaseroles`, `failoverquorums`, `publications`, `subscriptions`).
+  Nothing deployed with it.
+
