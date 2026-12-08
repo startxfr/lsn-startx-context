@@ -172,7 +172,9 @@ First publication of the STARTX Drive chart: `oci://quay.io/startx_lsn/charts/dr
 
 The done criteria are met as follows: on the SNO the user did the browser tests and reported that they work (the steps were not detailed: sharing in particular is not checked by me), and the whole upload, download
 and preview flow is proven through the API on the real bucket and with the published chart; on kind the same flow is proven through the API with the published chart (`openshift` not set), and the user reported that the browser test on kind works too (steps not detailed). Remaining, none blocking:
-- **The next publication** of the chart (the duplicate `nosniff` fix, commit "send the media security headers once" in `lsn-drive` and `lsn-docs`, waiting for the user's push go): then the kind pins of Drive and Docs
-  move to the new versions, in one commit.
+- **Publication of the `nosniff` fix (2026-12-09, after the user's push go):** Docs `6.1.1-startx.6` (`sha256:b9099fc9c99d5a503ebe2ab5b7f4a3887fb5f098a61cc869f19e67b422c277c1`) and Drive `1.2.0-startx.2`
+  (`sha256:aea9232e8c1047d2c44ed311dc26e789a1145fc9fed774991b1156d7a4258596`). Both kind pins moved in one commit; `make up` pulled both by digest, all Deployments rolled out, Docs and Drive answer 200 on `/` and
+  `/api/v1.0/config/`, and the Drive API flow on kind (create, S3 PUT, upload-ended, download and preview with a session 200, without 403) shows a single `X-Content-Type-Options: nosniff`.
+  The SNO release still runs `startx.1` until the next upgrade there. The upstream `Release Chart` workflow (chart-releaser, needs a `gh-pages` branch) fails on the fork: it is not ours and does not publish anything we use.
 - **File-scanner** moved to [WP-0008](WP-0008-mvp-integration-openshift.md); the **wave 3 WOPI hairpin** is noted above and in the WP index.
 - **A real WOPI editor, DeployCenter entitlements and Find** are out of scope of this WP.
