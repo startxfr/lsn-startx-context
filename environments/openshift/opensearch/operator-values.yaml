@@ -8,6 +8,13 @@ legacyAPI:
 manager:
   image:
     pullPolicy: IfNotPresent
+  extraEnv:
+    # On OpenShift the operator must NOT add its root init container (busybox:latest, runAsUser 0, chown -R 1000:1000 on the data
+    # volume): restricted-v2 refuses it. With this variable the data pods carry no init container, and restricted-v2 assigns the
+    # fsGroup, which makes the volume writable. A baseline setting, not something a platform sets. Read in operator 3.0.14,
+    # helpers.SkipInitContainer(); it also removes the unpinned busybox:latest pull.
+    - name: SKIP_INIT_CONTAINER
+      value: "true"
   loglevel: info
   resources:
     requests: {cpu: 200m, memory: 350Mi}

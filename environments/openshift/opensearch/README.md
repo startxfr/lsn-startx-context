@@ -54,6 +54,9 @@ helm upgrade --install opensearch-operator opensearch-operator \
   --namespace opensearch-operator --create-namespace -f operator-values.yaml --wait --timeout 5m
 ```
 
+- **`SKIP_INIT_CONTAINER=true` on the operator is required on OpenShift** (`manager.extraEnv` in the values). Without it the operator adds a root init
+  container (`busybox:latest`, `chown -R 1000:1000` on the data volume) to every pod, and `restricted-v2` refuses it (found in the first smoke test, 2026-12-08;
+  read in the operator source, `helpers.SkipInitContainer()`). With it, `restricted-v2` assigns the `fsGroup` and the volume is writable.
 - Pods run as non-root (`restricted-v2` assigns the UID). The webhook gets its certificate from a cert-manager self-signed `Issuer` and `Certificate` created
   by the chart: the install also proves cert-manager. Image `opensearchproject/opensearch-operator` comes from Docker Hub: anonymous pulls are rate limited
   per source address and the SNO leaves through one NAT gateway (to watch; a mirror would be the fix).
