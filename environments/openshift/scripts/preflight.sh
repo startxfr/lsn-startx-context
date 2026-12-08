@@ -7,7 +7,7 @@
 #
 # Safety:
 #   - Only `get`, `describe`, `api-resources`, `version`, `whoami` and `auth can-i` are ever run: every
-#     call goes through ro(), which refuses anything else.
+#     call goes through ro(), which refuses anything else, any call naming Secrets, and `--raw`.
 #   - The kubeconfig is read from $KUBECONFIG (or ~/.kube/config) and must stay outside every Git
 #     repository; its path is never printed or written. Credentials are never printed.
 #   - It refuses a cluster that is not OpenShift (for example the kind cluster).
@@ -39,9 +39,23 @@ if git -C "$kdir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   die "the kubeconfig is inside a Git repository: move it out first (it must never be committed)"
 fi
 
+# Secrets are never read, even read-only: refuse any get/describe that names them (secret, secrets,
+# secret.v1, secrets/name, a comma list containing them) and every --raw call.
+refuse_secrets() {
+  local a x
+  for a in "$@"; do
+    [[ "$a" == --raw* ]] && die "refused (raw API access): $*"
+    [[ "$a" == -* ]] && continue
+    for x in ${a//,/ }; do
+      x="${x%%/*}"; x="${x%%.*}"
+      [[ "${x,,}" == secret || "${x,,}" == secrets ]] && die "refused (Secrets are never read): $*"
+    done
+  done
+}
 ro() {
   case "$1" in
-    get|describe|api-resources|api-versions|version|whoami) "$CLI" "$@" ;;
+    get|describe) refuse_secrets "$@"; "$CLI" "$@" ;;
+    api-resources|api-versions|version|whoami) "$CLI" "$@" ;;
     auth) [[ "${2:-}" == can-i ]] || die "refused (not read-only): $*"; "$CLI" "$@" ;;
     *) die "refused (not read-only): $*" ;;
   esac
