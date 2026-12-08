@@ -11,12 +11,13 @@ the platform of lsn-operator (`lasuite-prod` belongs to it) and nothing here is 
 | `20-valkey.yaml` | `valkey-backend` and durable `valkey-yhub` (AOF, noeviction), no password |
 | `30-minio.yaml` | MinIO build (`pgsty/silo`) and the bucket `docs-media-storage` |
 | `40-keycloak.yaml`, `realm.json.tpl` | Keycloak 26 in dev mode, realm `docs`, client `docs`, users `docs1` and `docs2` (not the RHBK operator, whose OperatorGroup only watches `lasuite-prod`) |
+| `50-backend-internal.yaml` | nginx giving yhub and y-provider an in-cluster door to the backend (adds `X-Forwarded-Proto: https` and the public Host), see finding D10 of WP-0004 |
 | `docs-overlay.yaml` | values-only overlay of the chart (task 1 of the WP) |
 
 ```bash
 export KUBECONFIG=~/.kube/lsnsno.kubeconfig        # for the shell of the test only
 oc apply -f 00-namespace.yaml && ./secrets.sh
-oc apply -f 10-postgres.yaml -f 20-valkey.yaml -f 30-minio.yaml -f 40-keycloak.yaml
+oc apply -f 10-postgres.yaml -f 20-valkey.yaml -f 30-minio.yaml -f 40-keycloak.yaml -f 50-backend-internal.yaml
 helm upgrade --install docs <path>/lsn-docs/src/helm/impress -n lsn-docs-test -f docs-overlay.yaml
 ```
 

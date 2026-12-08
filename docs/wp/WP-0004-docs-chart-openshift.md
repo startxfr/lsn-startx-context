@@ -226,3 +226,41 @@ too); the version stays in `versions.yaml` as the readable name. `make up` from 
 file as before (deleted): **200 with a session**, **403 without**, **403 for an unknown key**, CSP and `nosniff` present. One fix on the way:
 a `null` for an annotation key the chart does not set renders an empty annotation (`rewrite-target: ""`), so the kind values only null the
 four keys the chart defaults set. The `docs-media` Ingress points to `docs-media-proxy` on `/media/`.
+
+## Finding D10: yhub cannot reach the backend through the router (2026-12-08, user's browser test on the SNO)
+
+**Symptom.** Documents cannot be edited on the SNO (kind works). yhub answers every WebSocket upgrade, for example on
+`/collaboration/ws/v1/docs/<id>`, with `503 Authentication backend is unavailable`. Reproduced in-cluster with a throwaway user and
+document (session cookie from the backend pod, upgrade request sent to the yhub Service): 503.
+
+**What `COLLABORATION_BACKEND_BASE_URL` is.** Read in the yhub and y-provider sources: it is only used server to server (the JWKS of the
+backend, `users/me`, the document abilities and accesses with the browser's cookie forwarded, `content-updated`). Nothing browser-facing
+uses it; the origins a browser may come from are `COLLABORATION_SERVER_ORIGIN`, which stays the public URL.
+
+**Cause (lsn-main's diagnosis, confirmed).** The value is the public URL, so the call leaves the cluster and comes back through the router,
+whose certificate on the lab is the self-signed default one: Node refuses it (`SELF_SIGNED_CERT_IN_CHAIN`). On kind the mkcert CA is
+trusted, which is why kind works. On a cluster whose router has a certificate the pods trust, nothing breaks.
+
+**Pointing it at the Service is not enough.** With `http://docs-backend`: Django answers `400 DisallowedHost` (add the Service name to
+`DJANGO_ALLOWED_HOSTS`), and then **`301` to https** on every call, because `SECURE_SSL_REDIRECT = True` is hard-coded in the `Production`
+configuration (`settings.py`) and the request carries no `X-Forwarded-Proto: https` (the setting `SECURE_PROXY_SSL_HEADER` only trusts that
+header). Node then follows the redirect to https and fails the same way. There is no environment toggle for it, and the images are
+upstream's: no chart value can switch it off.
+
+**Fix in the test bed** (`50-backend-internal.yaml`): a small nginx, `docs-internal`, in front of the backend Service. It adds
+`X-Forwarded-Proto: https` and sets `Host` to the public host, exactly what the router does, so neither `ALLOWED_HOSTS` nor the router
+certificate matter. yhub and y-provider use `COLLABORATION_BACKEND_BASE_URL: http://docs-internal`. Proven: the WebSocket upgrade now
+answers `101 Switching Protocols`, yhub's calls (`users/me`, abilities, accesses, JWKS) are `200` in the nginx log, and the media checks
+on the SNO still give 200 with a session, 403 without, 403 for an unknown key. The browser editing check is the user's.
+
+**Chart options** (not done, for the team; nothing is changed in `lsn-docs` for this finding yet):
+
+| Option | Effect | Cost |
+|---|---|---|
+| 1. An in-chart internal gateway (recommended) | with `openshift` on (or a value), a tiny nginx Deployment and Service in front of the backend, the default of yhub and y-provider `COLLABORATION_BACKEND_BASE_URL`; the Host comes from `ingress.host` | one more small Deployment, like the media proxy (it could be the same nginx on a second port); no CA, no `ALLOWED_HOSTS`, no Django change; the operator sets nothing |
+| 2. Trust the router CA in yhub and y-provider (`NODE_EXTRA_CA_CERTS`) | keeps the hairpin through the router | rejected as the default (lsn-main); a documented alternative for setups that keep the public URL; the operator must provide the CA |
+| 3. Service URL + `DJANGO_ALLOWED_HOSTS` | does not work alone (301) | needs an upstream backend change (an environment switch for `SECURE_SSL_REDIRECT`, or an exemption for in-cluster calls) and our own image until it lands |
+| 4. Do nothing | works on clusters whose router certificate the pods trust (public or corporate CA mounted) | lab and customers with a private CA break silently: the document opens and cannot be edited |
+
+If option 1 is chosen it also belongs in the upstream split (PR 6, or its own PR): it is generic to any cluster where the public host is
+not reachable or trusted from the pods.

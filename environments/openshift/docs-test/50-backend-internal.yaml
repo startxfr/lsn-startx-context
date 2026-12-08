@@ -1,0 +1,63 @@
+# In-cluster door to the Docs backend for yhub and y-provider (WP-0004, finding D10). They call the backend with
+# COLLABORATION_BACKEND_BASE_URL. Through the public URL the call goes out and back in through the router, whose certificate
+# is the lab's self-signed one (Node refuses it). Straight to the Service it is refused too: Django redirects plain HTTP to HTTPS
+# (SECURE_SSL_REDIRECT, no X-Forwarded-Proto) and answers 400 for a Host that is not in ALLOWED_HOSTS. This nginx adds
+# `X-Forwarded-Proto: https` and the public Host, as the router does. TEST BED ONLY: the chart will own this once decided.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: docs-internal, namespace: lsn-docs-test}
+data:
+  nginx.conf: |
+    worker_processes 1;
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr warn;
+    events { worker_connections 256; }
+    http {
+      access_log /dev/stdout;
+      client_body_temp_path /tmp/client_temp;
+      proxy_temp_path /tmp/proxy_temp;
+      fastcgi_temp_path /tmp/fastcgi_temp;
+      uwsgi_temp_path /tmp/uwsgi_temp;
+      scgi_temp_path /tmp/scgi_temp;
+      server {
+        listen 8080;
+        location = /__lbheartbeat__ { access_log off; return 200 "ok"; }
+        location / {
+          proxy_pass http://docs-backend:80;
+          proxy_set_header Host docs-test.apps.lsnsno.startx.fr;
+          proxy_set_header X-Forwarded-Proto https;
+          proxy_set_header X-Forwarded-For $remote_addr;
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: docs-internal, namespace: lsn-docs-test}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: docs-internal}}
+  template:
+    metadata: {labels: {app: docs-internal}}
+    spec:
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.29.8-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /__lbheartbeat__, port: http}}
+          resources: {requests: {cpu: 20m, memory: 32Mi}, limits: {memory: 128Mi}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: config, mountPath: /etc/nginx/nginx.conf, subPath: nginx.conf}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: config, configMap: {name: docs-internal}}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: docs-internal, namespace: lsn-docs-test}
+spec:
+  selector: {app: docs-internal}
+  ports: [{name: http, port: 80, targetPort: http}]

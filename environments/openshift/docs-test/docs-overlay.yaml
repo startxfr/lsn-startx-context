@@ -76,7 +76,7 @@ yProvider:
     pullPolicy: IfNotPresent
     tag: v6.1.1
   envVars:
-    COLLABORATION_BACKEND_BASE_URL: https://docs-test.apps.lsnsno.startx.fr
+    COLLABORATION_BACKEND_BASE_URL: http://docs-internal   # in-cluster, never through the router: see 50-backend-internal.yaml
     COLLABORATION_SERVER_ORIGIN: https://docs-test.apps.lsnsno.startx.fr
     COLLABORATION_LOGGING: "true"
     Y_PROVIDER_API_KEY: {secretKeyRef: {name: docs-secrets, key: y-provider-api-key}}
@@ -93,7 +93,7 @@ yhub:
     POSTGRES: postgres://dinum:$(DB_PASSWORD)@pg-rw:5432/yhub
     REDIS: redis://valkey-yhub:6379/0
     REDIS_PREFIX: yhub
-    COLLABORATION_BACKEND_BASE_URL: https://docs-test.apps.lsnsno.startx.fr
+    COLLABORATION_BACKEND_BASE_URL: http://docs-internal   # in-cluster, never through the router: see 50-backend-internal.yaml
     COLLABORATION_SERVER_ORIGIN: https://docs-test.apps.lsnsno.startx.fr
 
 jwtKeys:
