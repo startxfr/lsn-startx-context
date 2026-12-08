@@ -122,22 +122,23 @@ Finally remove the app key from the workstation: delete the `[lsnsno-app]` secti
 section from `~/.aws/config` by hand (the AWS CLI has no command for it), then check with `aws configure list-profiles`. The key is
 used from the vault, by whoever creates the Secret.
 
-## From the credentials to the apps (PROVISIONAL, to confirm in lsn-operator WP-0003, target v0.4)
+## From the credentials to the apps (contract validated with lsn-operator, 2026-12-08)
 
-The shape is decided by lsn-operator (ADR-0005, `ExternalComponent`); the key names are not yet. Provisional proposal, being validated:
+The shape is decided by lsn-operator (ADR-0005, `ExternalComponent`) and the key layout was validated by the user on 2026-12-08
+(recorded in operator WP-0003, implementation target v0.4):
 
 - The platform declares `components: [{kind: objectStorage, managed: false, external: {endpoint, settings, credentialsSecretRef}}]`.
   Non-secret values go in `settings`, **never in the Secret**; the Secret holds credentials only.
   - `endpoint`: `https://s3.eu-north-1.amazonaws.com`
   - `settings`: `region: eu-north-1`, `bucket.docs`, `bucket.drive`, `bucket.messages` (the three buckets), optional `addressingStyle`
     (`virtual`, the AWS default) and `signatureVersion` (`s3v4`, the default).
-- **The Secret** (name free, suggested `lasuite-s3`, in the platform namespace, `lasuite-prod` on the SNO): keys `AWS_ACCESS_KEY_ID` and
+- **The Secret** (name free, suggested `lasuite-s3`; in the platform namespace, `lasuite-prod` on the SNO, for a SuitePlatform default, or in the Suite namespace for a Suite override): keys `AWS_ACCESS_KEY_ID` and
   `AWS_SECRET_ACCESS_KEY`, the same as an `ObjectBucketClaim` Secret, so managed (ODF) and external S3 converge on one layout.
 - lsn-operator reads it and writes **its own per-app Secrets** with the app setting names (`AWS_S3_ENDPOINT_URL`, `AWS_S3_REGION_NAME`,
   `AWS_STORAGE_BUCKET_NAME`, ...) for the charts. So the app variable names are **not** the contract and nobody creates app Secrets by hand.
 - The upload ACL (`AWS_S3_UPLOAD_ACL=default` for Drive) is an app setting, carried by the Drive values (operator WP-0005).
 
-Creating the Secret is a later step, after the buckets exist and the contract is confirmed. A way that keeps the key out of shell history and
+Creating the Secret is a later step, once the buckets exist and the operator version that reads it (v0.4) is there; the existing bucket, if any, can be one of the three. A way that keeps the key out of shell history and
 out of the process list (the key is read from the vault into the two variables, here shown with prompts):
 
 ```bash
@@ -146,5 +147,8 @@ oc create secret generic lasuite-s3 -n lasuite-prod --from-env-file=<(printf 'AW
 unset AK SK
 ```
 
-Do not create the Secret from a file in this repository. Optional, later: a gateway VPC endpoint for S3 keeps the traffic off the NAT gateway
+Do not create the Secret from a file in this repository.
+
+Limit to know: IAM inline user policies share a 2048-character aggregate limit. Three inline policies fit; a fourth app would not. If more
+buckets come, switch to one customer-managed policy listing all the buckets. Optional, later: a gateway VPC endpoint for S3 keeps the traffic off the NAT gateway
 (cost only; no change for the apps).
