@@ -68,6 +68,6 @@ The apps call the token, userinfo and JWKS endpoints of the realm **from the pod
 
 ## 6. Check before you give the Secrets to the operator
 
-- [ ] `curl -s https://<keycloak>/realms/<realm>/.well-known/openid-configuration` answers, and its `issuer` is the URL you gave the operator.
+- [ ] `curl -s https://<keycloak>/realms/<realm>/.well-known/openid-configuration` answers, and its `issuer` is `<external.url of the SuitePlatform>/realms/<realm>` (the operator receives the Keycloak base URL, not the issuer).
 - [ ] A test user logs in to the first app from a browser, and the app shows the right name and email.
 - [ ] After the Suite is created, `kubectl get suite <name> -o jsonpath='{.status.conditions}'` shows `IdentityReady=True`, reason `ConnectionOnly`: the message lists what is unavailable.

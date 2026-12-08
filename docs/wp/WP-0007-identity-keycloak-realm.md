@@ -60,7 +60,7 @@ integration platform).
 
 ## Done criteria
 
-**Status (2026-12-08):** the realm template and its Docs login are ready for the user's browser test; the brokered ProConnect login is **not** proven (no integration credentials yet);
+**Status (2026-12-08):** the realm template and its Docs login are ready for the user's browser test; the brokered ProConnect login is **not** proven (no integration credentials, the user chose "later"; it does not block `v0.5`, see Open points);
 Drive and Messages are not deployed on the SNO. Details in the install log below.
 
 - On SNO, one local Keycloak user logs in to Docs, Drive and Messages, and an admin-created
@@ -73,7 +73,12 @@ Drive and Messages are not deployed on the SNO. Details in the install log below
   (see [the ProConnect section](#proconnect-what-keycloaks-generic-oidc-provider-does-2026-12-08-fake-upstream)). Decide before ProConnect MFA becomes
   mandatory on 2027-02-28.
 - **`nonce` of 22 characters** against the 32 that the ProConnect documentation asks for: test with the real integration platform, fallback `disableNonce`.
-- **ProConnect integration credentials** (DataPass) and the DataPass procedure: waiting for the user.
+  **Open, waiting for a client from the ProConnect integration platform, no date.**
+- **The real ProConnect test** (a test account logging in through the broker, the checks marked "to repeat with the real platform" above): **open, waiting for a client
+  from the integration platform, no date.** The user chose "later" on 2026-12-08: there are no integration credentials for now.
+- **The DataPass procedure** (task above): stays open.
+- **Not blocking `v0.5`** (2027-01-08): private mode (local accounts) is enough for Docs on the SNO, and the realm template, its clients and the broker configuration tested
+  on a fake upstream are ready. The done criterion "a ProConnect integration test account logs in to the three apps" stays unmet until then.
 
 ## Upstream contribution
 
