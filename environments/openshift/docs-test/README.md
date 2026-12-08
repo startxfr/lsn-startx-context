@@ -18,7 +18,7 @@ export KUBECONFIG=~/.kube/lsnsno.kubeconfig        # for the shell of the test o
 oc apply -f 00-namespace.yaml && ./secrets.sh
 oc apply -f 10-postgres.yaml -f 20-valkey.yaml -f 30-minio.yaml -f 40-keycloak.yaml
 # the published STARTX chart, by the digest pinned in environments/kind/versions.yaml (anonymous pull); a path to lsn-docs/src/helm/impress also works
-helm upgrade --install docs oci://quay.io/startx_lsn/charts/docs@sha256:af39abd974ddf61b4492ad0a12c321f817a01c483dd15ae0a25c771a29bfa593 \
+helm upgrade --install docs oci://quay.io/startx_lsn/charts/docs@sha256:b9099fc9c99d5a503ebe2ab5b7f4a3887fb5f098a61cc869f19e67b422c277c1 \
   -n lsn-docs-test -f docs-overlay.yaml
 ```
 
