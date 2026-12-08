@@ -28,7 +28,8 @@ collaborative editing and attachments all work, and the same chart still install
       Done 2026-12-08, see [Overlay results](#overlay-results-2026-12-08); browser checks still to do.
 - [x] `openshift: auto|true|false` helper that strips the UIDs and renders a Route per enabled ingress, with timeouts and the metrics `ip_whitelist`.
       Done 2026-12-08 in `lsn-docs` (local commit `e58a9f0f` on `devel`, not pushed), see [Helper results](#helper-results-2026-12-08).
-- [ ] `mediaProxy` component ([ADR-0013](../adr/ADR-0013-media-auth-proxy.md)), based on `docker/files/etc/nginx/conf.d/default.conf`.
+- [x] `mediaProxy` component ([ADR-0013](../adr/ADR-0013-media-auth-proxy.md)), based on `docker/files/etc/nginx/conf.d/default.conf`.
+      Done 2026-12-08 in `lsn-docs` (local commit `bb36476c` on `devel`, not pushed), see [Media proxy results](#media-proxy-results-2026-12-08).
 - [ ] `oidc.preset: keycloak|proconnect|none`, merged under `backend.envVars`.
 - [ ] Make the theme ConfigMap name release-scoped.
 - [ ] Complete placement per component ([ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md)):
@@ -102,3 +103,25 @@ When on, the chart:
 Not done: the media Route (next task), the `README.md` of the chart was edited by hand (the generator needs Docker and a clone
 of `readme-generator-for-helm`): regenerate it before an upstream PR; `kubectl` image of the jwt-keys job unchanged (root image,
 works once the UID is not forced).
+
+## Media proxy results (2026-12-08)
+
+`mediaProxy.*` values and templates `media_proxy.yaml` (ConfigMap, Deployment, Service) and `_media_proxy.tpl` (nginx.conf):
+`nginxinc/nginx-unprivileged:1.29-alpine` on `:8080`, `auth_request` to the backend `media-auth` endpoint with `X-Original-URL`, then
+the object storage with the `Authorization`, `X-Amz-Date` and `X-Amz-Content-SHA256` headers the backend returned; CSP
+`default-src 'none'; sandbox` and `nosniff`. Placement keys are there (`nodeSelector`, `tolerations`, `affinity`,
+`topologySpreadConstraints`, `priorityClassName`).
+- `mediaProxy.enabled: null` follows `openshift` (on with OpenShift, off otherwise) and only applies when `ingressMedia.enabled`.
+  This differs from ADR-0013 ("on every platform"): the default render of an existing install does not change, and kind keeps the
+  annotation mode until someone turns it on. Decision to confirm with lsn-main.
+- With the proxy on, the media Route (or Ingress, path `/media/`, `Prefix`) points to the proxy and the ExternalName Service is not
+  rendered. With it off, the Ingress is the one upstream renders.
+- `mediaProxy.s3.bucket` is required (path-style `/<bucket>/<key>`); `s3.host` is what the backend signs for, `s3.address` is what nginx
+  connects to. **nginx ignores the DNS `search` domains**: an in-cluster Service must be given fully qualified in `s3.address`
+  (found on the SNO: `minio could not be resolved`).
+
+**Checks:** `tests/openshift.sh` now has 24 checks, all ok. `helm diff` of the live kind release against the local chart: no
+difference. On the SNO (release `docs`, MinIO), with a throwaway user, document and file created in the backend pod and deleted
+afterwards: through the proxy, **with a session 200** and the file content, `Content-Security-Policy` and `nosniff` present;
+**without a session 403**; **unknown key 403**. The browser upload and download is still for the user.
+Not done: S3 virtual-host addressing (only path-style), a real AWS S3 endpoint (`https`, region host) not tested, Drive reuse (WP-0005).

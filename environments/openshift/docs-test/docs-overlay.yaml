@@ -113,14 +113,17 @@ ingressCollaborationApi:
 ingressAdmin:
   enabled: true
   host: docs-test.apps.lsnsno.startx.fr
-# Media: no Route until the in-chart media proxy exists (ADR-0013): the nginx auth_request annotations are ignored
-# by the router (D3).
+# Media: the in-chart proxy (ADR-0013, on with `openshift: true`) asks the backend, then reads the bucket of the in-cluster MinIO.
 ingressMedia:
   enabled: true
   host: docs-test.apps.lsnsno.startx.fr
 serviceMedia:
   host: minio
   port: 9000
+mediaProxy:
+  s3:
+    bucket: docs-media-storage
+    address: minio.lsn-docs-test.svc.cluster.local   # nginx ignores the DNS search domains
 posthog:
   ingress: {enabled: false}
   ingressAssets: {enabled: false}
