@@ -48,7 +48,7 @@ Upload, sharing, download and preview work. The same chart still installs on kin
   [WP-0008](WP-0008-mvp-integration-openshift.md), once the upstream webhook is released.)
 - On kind: the same scenario works with `openshift: false`.
 
-**Status (2026-12-09):** the user did the Drive tests on the SNO in a browser and reported that they work ("ça marche", 2026-12-09; the report does not detail which steps). Upload, download and preview are also proven on the SNO and on kind **through the API** with a throwaway user (see below). Kind: the browser check is not done.
+**Status (2026-12-09):** the user did the Drive tests on the SNO in a browser and reported that they work ("ça marche", 2026-12-09; the report does not detail which steps). Upload, download and preview are also proven on the SNO and on kind **through the API** with a throwaway user (see below). Kind: the user also tested Drive in a browser and reported that it works too ("ça marche dans kind aussi pour drive", 2026-12-09; steps not detailed).
 
 ## Upstream contribution
 
@@ -166,13 +166,12 @@ First publication of the STARTX Drive chart: `oci://quay.io/startx_lsn/charts/dr
 - **Kubernetes mode** (`openshift` not set): `mediaProxy.enabled: true` explicitly, the media Ingresses go to the proxy, the browser uploads to MinIO at `https://docs-minio.127.0.0.1.nip.io` (`AWS_S3_DOMAIN_REPLACE`).
 - **Proof** (throwaway user, deleted afterwards, bucket empty): the same flow as on the SNO, through ingress-nginx and MinIO: png download `attachment` and inline preview, text preview 403, svg `attachment`
   both ways, 403 without a session; `/` and `/api/v1.0/config/` 200, the login redirect reaches the Keycloak page (200). **A finding**: MinIO sends its own `X-Content-Type-Options: nosniff` and the proxy sent a second
-  one (`nosniff, nosniff`): fixed in the Docs and Drive charts (hide the storage's copy of the two headers the proxy sets), a republication is needed before kind picks it up. The browser login on kind is not done.
+  one (`nosniff, nosniff`): fixed in the Docs and Drive charts (hide the storage's copy of the two headers the proxy sets), a republication is needed before kind picks it up. The user reported that the browser test on kind works (2026-12-09).
 
 ## What is left (2026-12-09)
 
 The done criteria are met as follows: on the SNO the user did the browser tests and reported that they work (the steps were not detailed: sharing in particular is not checked by me), and the whole upload, download
-and preview flow is proven through the API on the real bucket and with the published chart; on kind the same flow is proven through the API with the published chart (`openshift` not set). Remaining, none blocking:
-- **A browser login on kind** for Drive (https://drive.127.0.0.1.nip.io, `docs` / `docs`) was not done.
+and preview flow is proven through the API on the real bucket and with the published chart; on kind the same flow is proven through the API with the published chart (`openshift` not set), and the user reported that the browser test on kind works too (steps not detailed). Remaining, none blocking:
 - **The next publication** of the chart (the duplicate `nosniff` fix, commit "send the media security headers once" in `lsn-drive` and `lsn-docs`, waiting for the user's push go): then the kind pins of Drive and Docs
   move to the new versions, in one commit.
 - **File-scanner** moved to [WP-0008](WP-0008-mvp-integration-openshift.md); the **wave 3 WOPI hairpin** is noted above and in the WP index.
