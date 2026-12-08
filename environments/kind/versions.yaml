@@ -40,6 +40,15 @@ docs:
   chartPath: ""            # a path to a chart directory (lsn-docs/src/helm/impress) beats both: `make up DOCS_CHART=<absolute path>`, for chart development
   namespace: docs
 
+drive:                      # the STARTX chart of lsn-drive devel, published as OCI on quay.io/startx_lsn (ADR-0015, WP-0005), with the media proxy on
+  startx:
+    chart: oci://quay.io/startx_lsn/charts/drive   # public, anonymous pull
+    version: 1.2.0-startx.1  # <upstream version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
+    digest: sha256:03aa5f5dead3dbf01855ca45db9da673bf877f6c5add92e693cecf8debfaacd1   # the chart is pulled by this digest; version is the readable name
+  imageTag: v1.2.0         # lasuite/drive-{backend,frontend}
+  chartPath: ""            # a path to a chart directory (lsn-drive/src/helm/drive) beats the published chart: `make up DRIVE_CHART=<absolute path>`
+  namespace: drive
+
 certifi:
   tag: 2026.11.20           # python-certifi CA bundle, extended with the mkcert root CA
 

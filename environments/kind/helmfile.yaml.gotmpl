@@ -64,3 +64,25 @@ releases:
       - {{ .Values.devBackend.namespace }}/redis
       - {{ .Values.devBackend.namespace }}/minio
     values: [values/docs.yaml.gotmpl]
+
+  # Drive (WP-0005): the STARTX chart of lsn-drive, by digest. Its database, bucket and Keycloak client are made by the Jobs of
+  # manifests/drive-prereqs.yaml in the presync hooks (DEVELOPMENT ONLY).
+{{- $drive := .Values.drive }}
+  - name: drive
+    namespace: {{ $drive.namespace }}
+    chart: {{ if $drive.chartPath }}{{ $drive.chartPath }}{{ else }}{{ $drive.startx.chart }}@{{ $drive.startx.digest }}{{ end }}
+    needs:
+      - {{ .Values.devBackend.namespace }}/keycloak
+      - {{ .Values.devBackend.namespace }}/postgresql
+      - {{ .Values.devBackend.namespace }}/redis
+      - {{ .Values.devBackend.namespace }}/minio
+    hooks:
+      - events: [presync]
+        showlogs: true
+        command: kubectl
+        args: [--context, "kind-{{ .Values.cluster.name }}", apply, -f, manifests/drive-prereqs.yaml]
+      - events: [presync]
+        showlogs: true
+        command: kubectl
+        args: [--context, "kind-{{ .Values.cluster.name }}", -n, "{{ .Values.devBackend.namespace }}", wait, --for=condition=complete, --timeout=300s, job/drive-prereq-db, job/drive-prereq-bucket, job/drive-prereq-client]
+    values: [values/drive.yaml.gotmpl]

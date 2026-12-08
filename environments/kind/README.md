@@ -19,7 +19,7 @@ Never reuse them elsewhere, never expose this cluster.
 ```bash
 cd environments/kind
 make doctor      # read-only: tells you what is missing and the exact fix
-make up          # cluster, registry, ingress-nginx, mkcert TLS, dev-backend, Docs
+make up          # cluster, registry, ingress-nginx, mkcert TLS, dev-backend, Docs, Drive
 make urls        # addresses and logins
 make down        # delete everything
 ```
@@ -42,6 +42,7 @@ make down        # delete everything
 | Service | Address | Login |
 |---|---|---|
 | Docs | https://docs.127.0.0.1.nip.io | `docs` / `docs` (Keycloak realm `docs`) |
+| Drive | https://drive.127.0.0.1.nip.io | `docs` / `docs` (the same realm, client `drive`) |
 | Keycloak admin | https://docs-keycloak.127.0.0.1.nip.io | `admin` / `pass` |
 | Local registry | `localhost:5001` from the host, `kind-registry:5000` in the cluster | none, plain HTTP |
 
@@ -50,8 +51,8 @@ Backends in namespace `dev-backend` (connection details also in the ConfigMap
 
 | Service | Host (in cluster) | Port | User / password | Notes |
 |---|---|---|---|---|
-| PostgreSQL | `postgresql-dev-backend-postgres.dev-backend.svc.cluster.local` | 5432 | `dinum` / `pass` | databases `dinum` (Docs) and `yhub` |
-| Redis | `redis-dev-backend-redis.dev-backend.svc.cluster.local` | 6379 | `user` / `pass` | db 1 Docs, db 2 yhub |
+| PostgreSQL | `postgresql-dev-backend-postgres.dev-backend.svc.cluster.local` | 5432 | `dinum` / `pass` | databases `dinum` (Docs), `yhub` and `drive` |
+| Redis | `redis-dev-backend-redis.dev-backend.svc.cluster.local` | 6379 | `user` / `pass` | db 1 Docs, db 2 yhub, db 3 Drive |
 | MinIO (S3) | `http://minio-dev-backend-minio.dev-backend.svc.cluster.local:9000` | 9000 | `dinum` / `password` | bucket `docs-media-storage`; kind only, an embedded S3 is not allowed in production (ADR-0010) |
 | Keycloak | `https://docs-keycloak.127.0.0.1.nip.io` | 443 | `admin` / `pass` | realm `docs`, client `docs` |
 
@@ -67,6 +68,10 @@ Backends in namespace `dev-backend` (connection details also in the ConfigMap
 - `scripts/tls.sh`: mkcert wildcard certificate in `.tls/` (git-ignored, never committed), the ingress
   default certificate Secret, and the `certifi` ConfigMap (Python CA bundle plus the mkcert root CA)
   that Docs mounts in `/cert/cacert.pem` so that no TLS verification is turned off.
+- **Drive** (WP-0005): the STARTX chart of `lsn-drive` `devel`, published as OCI on `quay.io/startx_lsn/charts/drive`, pinned by version and digest in `versions.yaml` (`drive.startx`),
+  `make up DRIVE_CHART=<absolute path of lsn-drive/src/helm/drive>` beats it for chart development. Its database `drive`, its bucket `drive-media-storage` and its Keycloak client `drive` (realm `docs`) are
+  made by the three Jobs of [manifests/drive-prereqs.yaml](manifests/drive-prereqs.yaml), applied by the presync hooks of its release. The media proxy of the chart serves `/media/` and `/media/preview/`;
+  the browser uploads to MinIO at its public name (`AWS_S3_DOMAIN_REPLACE`, the domain is part of the signature).
 - **Docs chart source** (`docs.chartSource` in `versions.yaml`). `startx` (default): the chart of `lsn-docs` `devel`, published as OCI on
   `quay.io/startx_lsn/charts/docs` ([ADR-0015](../../docs/adr/ADR-0015-startx-artifact-registry.md), WP-0004), pinned by version
   (`docs.startx.version`) and pulled by digest (`docs.startx.digest`, accepted by helmfile), with the in-chart media proxy on (ADR-0013) and the

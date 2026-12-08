@@ -1,0 +1,70 @@
+# What Drive needs from the dev-backend services before its release installs (WP-0005): a database, a bucket and a Keycloak client. Applied by
+# the presync hook of the `drive` release in helmfile.yaml.gotmpl, idempotent, DEVELOPMENT ONLY (the well-known credentials of the kind environment).
+apiVersion: batch/v1
+kind: Job
+metadata: {name: drive-prereq-db, namespace: dev-backend}
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: psql
+          image: postgres:16-alpine
+          env: [{name: PGPASSWORD, value: pass}]
+          command: [/bin/sh, -c]
+          args:
+            - |
+              H=postgresql-dev-backend-postgres
+              psql -h $H -U dinum -d dinum -tAc "SELECT 1 FROM pg_database WHERE datname='drive'" | grep -q 1 \
+                || psql -h $H -U dinum -d dinum -c "CREATE DATABASE drive OWNER dinum"
+              echo "database drive ready"
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: drive-prereq-bucket, namespace: dev-backend}
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: mc
+          image: pgsty/mc
+          env: [{name: MC_CONFIG_DIR, value: /tmp/mc}]
+          command: [/bin/sh, -c]
+          args:
+            - |
+              mc alias set s3 http://minio-dev-backend-minio:9000 dinum password &&
+              mc mb --ignore-existing s3/drive-media-storage &&
+              echo "bucket drive-media-storage ready"
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: drive-prereq-client, namespace: dev-backend}
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: kcadm
+          image: quay.io/keycloak/keycloak:20.0.1
+          env: [{name: HOME, value: /tmp}]
+          command: [/bin/bash, -c]
+          args:
+            - |
+              K=/opt/keycloak/bin/kcadm.sh
+              $K config credentials --server http://keycloak-dev-backend-keycloak:8080 --realm master --user admin --password pass >/dev/null
+              id=$($K get clients -r docs -q clientId=drive --fields id --format csv --noquotes)
+              if [ -z "$id" ]; then
+                $K create clients -r docs -s clientId=drive -s enabled=true -s publicClient=false -s secret=ThisIsAnExampleKeyForDevPurposeOnly \
+                  -s standardFlowEnabled=true -s directAccessGrantsEnabled=false \
+                  -s 'redirectUris=["https://drive.127.0.0.1.nip.io/api/v1.0/callback/"]' \
+                  -s 'webOrigins=["https://drive.127.0.0.1.nip.io"]' \
+                  -s 'attributes."post.logout.redirect.uris"=https://drive.127.0.0.1.nip.io/*'
+              fi
+              echo "client drive ready"

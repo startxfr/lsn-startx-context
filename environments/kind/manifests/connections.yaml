@@ -12,16 +12,17 @@ data:
   postgresql.port: "5432"
   postgresql.user: dinum
   postgresql.password: pass
-  postgresql.databases: "dinum (Docs backend), yhub (collaboration server, created by the Docs init-db job)"
+  postgresql.databases: "dinum (Docs backend), yhub (collaboration server, created by the Docs init-db job), drive (Drive, created by the drive-prereq-db Job)"
   redis.host: redis-dev-backend-redis.dev-backend.svc.cluster.local
   redis.port: "6379"
   redis.user: user
   redis.password: pass
-  redis.databases: "1 (Docs cache and celery), 2 (yhub)"
+  redis.databases: "1 (Docs cache and celery), 2 (yhub), 3 (Drive cache and celery)"
   s3.endpoint: http://minio-dev-backend-minio.dev-backend.svc.cluster.local:9000
   s3.accessKey: dinum
   s3.secretKey: password
   s3.bucket: docs-media-storage
+  s3.bucket.drive: drive-media-storage
   s3.note: "MinIO is for kind only: an embedded S3 is not allowed in production (ADR-0010)"
   keycloak.url: https://docs-keycloak.127.0.0.1.nip.io
   keycloak.adminUser: admin

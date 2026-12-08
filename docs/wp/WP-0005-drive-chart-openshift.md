@@ -48,7 +48,7 @@ Upload, sharing, download and preview work. The same chart still installs on kin
   [WP-0008](WP-0008-mvp-integration-openshift.md), once the upstream webhook is released.)
 - On kind: the same scenario works with `openshift: false`.
 
-**Status (2026-12-09):** upload, download and preview are proven on the SNO **through the API** with a throwaway user (see below); the user's browser check and kind are not done.
+**Status (2026-12-09):** the user did the Drive tests on the SNO in a browser and reported that they work ("ça marche", 2026-12-09; the report does not detail which steps). Upload, download and preview are also proven on the SNO and on kind **through the API** with a throwaway user (see below). Kind: the browser check is not done.
 
 ## Upstream contribution
 
@@ -154,3 +154,14 @@ First publication of the STARTX Drive chart: `oci://quay.io/startx_lsn/charts/dr
 (revision 4, `drive-1.2.0-startx.1`). The same checks as with the local chart, on the real bucket and with a throwaway user (deleted afterwards, bucket empty): path-style signing, presigned PUT 200 with
 `private` and without ACL, read with the `media-auth` headers 200 and anonymous 403, and the whole flow through the media proxy: png download `attachment` and inline preview, text preview 403 (not previewable), svg
 `attachment` for both, 403 without a session everywhere; `HOME=/tmp` and no `/.gunicorn` warning; `/`, `/api/v1.0/config/` and `/admin/login/` answer 200. The browser upload and download stay the user's check.
+
+## Drive on kind (2026-12-09)
+
+`make up` now installs Drive on the kind environment, from the published chart by digest (`environments/kind`, `drive.startx` in `versions.yaml`, release `drive` in the namespace `drive`):
+- **Prerequisites by hook**: three Jobs ([drive-prereqs.yaml](../../environments/kind/manifests/drive-prereqs.yaml)) create the database `drive` in the dev-backend PostgreSQL, the bucket `drive-media-storage` in its MinIO and the client
+  `drive` in the Keycloak realm `docs` (Keycloak 20, `kcadm`); dev credentials only. Redis database 3. The `certifi` ConfigMap (mkcert root CA) is now made for both namespaces and mounted at `/cert/cacert.pem`
+  (`REQUESTS_CA_BUNDLE`), so the backend reaches the public Keycloak over HTTPS without turning verification off.
+- **Kubernetes mode** (`openshift` not set): `mediaProxy.enabled: true` explicitly, the media Ingresses go to the proxy, the browser uploads to MinIO at `https://docs-minio.127.0.0.1.nip.io` (`AWS_S3_DOMAIN_REPLACE`).
+- **Proof** (throwaway user, deleted afterwards, bucket empty): the same flow as on the SNO, through ingress-nginx and MinIO: png download `attachment` and inline preview, text preview 403, svg `attachment`
+  both ways, 403 without a session; `/` and `/api/v1.0/config/` 200, the login redirect reaches the Keycloak page (200). **A finding**: MinIO sends its own `X-Content-Type-Options: nosniff` and the proxy sent a second
+  one (`nosniff, nosniff`): fixed in the Docs and Drive charts (hide the storage's copy of the two headers the proxy sets), a republication is needed before kind picks it up. The browser login on kind is not done.

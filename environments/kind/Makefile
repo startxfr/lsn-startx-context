@@ -3,7 +3,8 @@
 export KIND_CLUSTER ?= lsn
 S := scripts
 # DOCS_CHART=<absolute path of a chart directory>: install that Docs chart instead of the released one (WP-0004)
-HELMFILE := helmfile --state-values-file versions.yaml $(if $(DOCS_CHART),--state-values-set docs.chartPath=$(DOCS_CHART)) -f helmfile.yaml.gotmpl
+# DRIVE_CHART=<absolute path of lsn-drive/src/helm/drive>: the same for Drive (WP-0005)
+HELMFILE := helmfile --state-values-file versions.yaml $(if $(DOCS_CHART),--state-values-set docs.chartPath=$(DOCS_CHART)) $(if $(DRIVE_CHART),--state-values-set drive.chartPath=$(DRIVE_CHART)) -f helmfile.yaml.gotmpl
 KUBECTL := kubectl --context kind-$(KIND_CLUSTER)
 
 .PHONY: help doctor up-bare up tls status urls down versions
@@ -19,7 +20,7 @@ up-bare: ## Bare cluster and local registry only (no ingress, TLS or ports 80/44
 	@$(S)/doctor.sh --bare
 	@$(S)/cluster.sh up --bare
 
-up: ## Full environment: cluster, registry, ingress-nginx, mkcert TLS, dev-backend, Docs
+up: ## Full environment: cluster, registry, ingress-nginx, mkcert TLS, dev-backend, Docs, Drive
 	@$(S)/doctor.sh
 	@$(S)/cluster.sh up
 	@$(S)/tls.sh certs
@@ -41,6 +42,7 @@ status: ## Cluster, nodes and pods that are not completed
 urls: ## Addresses and logins
 	@d=$$(yq -r .domain versions.yaml); \
 	echo "Docs      https://docs.$$d           login docs / docs"; \
+	echo "Drive     https://drive.$$d          login docs / docs"; \
 	echo "Keycloak  https://docs-keycloak.$$d   admin / pass"; \
 	echo "Registry  localhost:$$(yq -r .registry.hostPort versions.yaml) (in cluster: $$(yq -r .registry.name versions.yaml):5000)"
 

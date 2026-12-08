@@ -22,7 +22,6 @@ upstream pull request records the decision and the PR link (rule R6).
 
 Not written yet; create the WP when the work starts.
 
-- Kind environment: add Drive.
 - Kind environment: add People (desk) and menshen + find.
 - Kind environment: add Meet with LiveKit.
 - Kind environment: add Conversations.
