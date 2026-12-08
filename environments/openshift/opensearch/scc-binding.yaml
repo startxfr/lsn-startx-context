@@ -1,0 +1,33 @@
+# Binds the SCC lsn-opensearch to the ServiceAccount of ONE OpenSearch cluster (ADR-0020): a Role with the `use` verb on that SCC only, and a
+# RoleBinding in the namespace of the cluster, to that ServiceAccount only. Never to a group, never to a whole namespace.
+# Here: the smoke-test namespace. Repeat per cluster with its namespace and ServiceAccount name (the cluster spec sets general.serviceAccount).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opensearch
+  namespace: lsn-opensearch-test
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: use-scc-lsn-opensearch
+  namespace: lsn-opensearch-test
+rules:
+  - apiGroups: ["security.openshift.io"]
+    resources: ["securitycontextconstraints"]
+    resourceNames: ["lsn-opensearch"]
+    verbs: ["use"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: use-scc-lsn-opensearch
+  namespace: lsn-opensearch-test
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: use-scc-lsn-opensearch
+subjects:
+  - kind: ServiceAccount
+    name: opensearch
+    namespace: lsn-opensearch-test

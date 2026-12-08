@@ -1,0 +1,35 @@
+# SecurityContextConstraints for OpenSearch on OpenShift: ADR-0020 (docs/adr/ADR-0020-*.md). Cluster-scoped, part of the OpenSearch baseline,
+# not of a platform. The official image only runs as UID 1000 (/usr/share/opensearch is drwx------ 1000:1000), so the SCC pins UID and fsGroup to
+# 1000 and grants nothing else. It is NOT granted to any user or group here: scc-binding.yaml binds it to the ServiceAccount of one cluster.
+apiVersion: security.openshift.io/v1
+kind: SecurityContextConstraints
+metadata:
+  name: lsn-opensearch
+  annotations:
+    kubernetes.io/description: "OpenSearch official image: UID and fsGroup 1000, no privilege, no host access. See ADR-0020 of lsn-startx-context."
+allowPrivilegedContainer: false
+allowPrivilegeEscalation: false
+allowHostDirVolumePlugin: false
+allowHostIPC: false
+allowHostNetwork: false
+allowHostPID: false
+allowHostPorts: false
+readOnlyRootFilesystem: false
+requiredDropCapabilities: ["ALL"]
+defaultAddCapabilities: null
+allowedCapabilities: null
+runAsUser:
+  type: MustRunAs
+  uid: 1000
+seLinuxContext:
+  type: MustRunAs
+fsGroup:
+  type: MustRunAs
+  ranges: [{min: 1000, max: 1000}]
+supplementalGroups:
+  type: MustRunAs
+  ranges: [{min: 1000, max: 1000}]
+seccompProfiles: ["runtime/default"]
+volumes: ["configMap", "secret", "emptyDir", "projected", "persistentVolumeClaim", "downwardAPI"]
+users: []
+groups: []

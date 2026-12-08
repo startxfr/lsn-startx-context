@@ -2,9 +2,8 @@
 # The permanent OpenSearch of a platform is created later by lsn-operator, not from this file.
 # Sizing from WP-0003: 1 CPU, 2 GiB (1 GiB heap), 20 GiB volume.
 #
-# Fixed UID: the operator may set runAsUser/fsGroup itself. The restricted-v2 SCC refuses UID 1000, so securityContext and
-# podSecurityContext are left unset here. If the pods are refused, the fallback is the nonroot-v2 SCC on the cluster's ServiceAccount.
-# NOT VERIFIED until the first run.
+# UID 1000: the official image cannot run with an arbitrary UID (ADR-0020), so the pods use the dedicated SCC lsn-opensearch, bound to the
+# ServiceAccount of this cluster. The operator itself must run with SKIP_INIT_CONTAINER=true (operator-values.yaml).
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -21,6 +20,15 @@ spec:
     version: 2.19.2                 # the version of the Messages compose stack
     httpPort: 9200
     setVMMaxMapCount: false         # no privileged init container: the Tuned profile sets the sysctl
+    # ADR-0020: the official image only runs as UID 1000. The dedicated SCC lsn-opensearch (scc.yaml) is bound to this ServiceAccount
+    # only (scc-binding.yaml); restricted-v2 cannot run the image.
+    serviceAccount: opensearch
+    podSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      runAsNonRoot: true
+      seccompProfile: {type: RuntimeDefault}
     drainDataNodes: false
   dashboards:
     enable: false
