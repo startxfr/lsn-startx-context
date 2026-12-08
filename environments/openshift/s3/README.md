@@ -40,12 +40,11 @@ Consequences:
   needs no CORS. If a frontend turns out to read them with `fetch`, add `GET` and test. `POST`, `DELETE` and `HEAD` are not needed by any
   flow we read. The origin is `https://*.apps.lsnsno.startx.fr` (S3 accepts one wildcard per origin); tighten it to the exact app hosts
   once they are fixed.
-- **Upload ACL: set `AWS_S3_UPLOAD_ACL: default` on Drive.** Drive defaults to `private`, which adds an `x-amz-acl` header to the
-  presigned `PUT`. The buckets have ACLs disabled (`BucketOwnerEnforced`, the AWS default, set explicitly below): AWS rejects most
-  canned ACLs there but accepts `bucket-owner-full-control`, and setting `x-amz-acl` also needs `s3:PutObjectAcl`, which the IAM policy
-  does not grant. `default` skips the header (the code comment of that setting says so) and is the recommendation. Any other value needs
-  both a canned ACL that `BucketOwnerEnforced` accepts and `s3:PutObjectAcl` in the policy. Both points stay unverified until the first
-  Drive upload test (WP-0005). The setting belongs to the Drive app values, not to the S3 component.
+- **Upload ACL: the Drive default `private` works, `default` is not needed.** Drive defaults to `AWS_S3_UPLOAD_ACL=private`, which adds an `x-amz-acl: private` header to the
+  presigned `PUT`. The buckets have ACLs disabled (`BucketOwnerEnforced`, the AWS default, set explicitly below). The expectation written here first was that AWS would reject the header (it
+  rejects most canned ACLs there) and that `s3:PutObjectAcl`, which the IAM policy does not grant, would be needed: **the first Drive test on the real bucket (2026-12-09,
+  [WP-0005](../../../docs/wp/WP-0005-drive-chart-openshift.md#s3-on-the-real-aws-bucket-2026-12-09)) shows the PUT with `private` returning 200**, as does the PUT without ACL. So nothing
+  to set: keep the Drive default, `default` stays a valid value for storages that reject the header. The setting belongs to the Drive app values, not to the S3 component.
 - **No bucket or CORS creation by the apps.** The IAM user has no `CreateBucket` nor `PutBucketCORS`: do not run Drive's
   `bucket_cors --set` command, and disable the Messages bootstrap jobs that create the bucket and the CORS (its analysis, M8).
 - **Multipart:** `AbortMultipartUpload`, `ListMultipartUploadParts` and `ListBucketMultipartUploads` are in the policy for Messages
