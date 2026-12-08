@@ -183,3 +183,20 @@ Subscriptions (cert-manager, CloudNativePG, RHBK; MetalLB and External Secrets o
 - **Decisions of 2026-12-08 (lsn-main):** CloudNativePG from `certified-operators`, channel `stable-v1`; RHBK on the
   default stable channel of the 4.22 catalog; cert-manager on the default channel `stable-v1`. Package names and
   install modes are re-read on 4.22 before `startingCSV` is filled.
+
+## Install log (SNO, 2026-12-08)
+
+Applied one operator at a time with `oc apply` on the reviewed Subscriptions, `installPlanApproval: Manual`. Only
+the InstallPlan whose `clusterServiceVersionNames` is exactly the pinned `startingCSV` is approved; later plans
+stay unapproved, which is the pin. Times are UTC.
+
+### cert-manager
+
+- Applied `subscriptions/cert-manager.yaml` (Namespace `cert-manager-operator`, OwnNamespace OperatorGroup, Subscription).
+- InstallPlan `install-zrl68` (created 12:51:56) contained only `cert-manager-operator.v1.21.0`: approved by hand.
+- CSV `cert-manager-operator.v1.21.0` `Succeeded` at 12:52:24 (28 s after the plan was created, a few minutes in all
+  with the BundleUnpacking wait before it).
+- Operator pod `Running`; CRDs present (`certificates`, `issuers`, `clusterissuers.cert-manager.io`, `certmanagers.operator.openshift.io`, ...).
+  The operator then started its operands in namespace `cert-manager`: `cert-manager`, `cainjector` and `webhook`, all `1/1 Running`
+  about 30 s later. No other InstallPlan exists.
+
