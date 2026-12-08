@@ -35,7 +35,7 @@ integration platform).
       Done 2026-12-08 on the SNO, see the install log (modes 1 and 2 tested by hand; mode 3, an external PostgreSQL, was not).
       The operator supports three database modes and two external Keycloak levels (lsn-operator ADR-0014):
       test on the SNO the CNPG cluster made by the operator and an existing CNPG cluster.
-- [ ] Write the customer checklist for an external Keycloak in connection-only mode: the realm and client
+- [x] Write the customer checklist for an external Keycloak in connection-only mode: the realm and client
       settings the customer creates (redirect URIs, scopes, mappers, ProConnect broker in public-sector
       mode), taken from the realm template. It feeds case 5 of the lsn-operator identity guide.
 - [x] Write the realm template: one confidential client per app, redirect URIs, `serviceaccount-messages`.
@@ -43,20 +43,25 @@ integration platform).
       Use the operator's naming (lsn-operator ADR-0007), so the template can be encoded as-is:
       realm `<namespace>-<name>` of the Suite (immutable once created), and the operator's
       admin client `lsn-operator` in the `master` realm.
+      Done 2026-12-08: [keycloak-connection-only-checklist.md](../analysis/openshift-readiness/keycloak-connection-only-checklist.md).
 - [ ] Configure the ProConnect integration platform as a generic OIDC identity provider. Check that it handles:
   - [x] userinfo returned as a signed JWT (Keycloak side, fake upstream; to repeat with the real platform);
   - [ ] `nonce`, and a `state` of at least 32 characters (`state` is 238 characters, **`nonce` is 22**: below the minimum, see the ProConnect section);
   - [x] no extra authorize parameter (`Y000400`) (the request carries only the six standard parameters; to repeat with the real platform);
   - [ ] `acr` requested through `claims` (not sent by default; possible by forwarding the `claims` parameter of the application, see the ProConnect section);
   - [x] logout via `session/end` (Keycloak sends `id_token_hint`, `state` and `post_logout_redirect_uri`; to repeat with the real platform).
-- [ ] First-login flow: import `usual_name` into `lastName`, and the `siret` and role attributes.
+- [x] First-login flow: import `usual_name` into `lastName`, and the `siret` and role attributes.
       Keep "detect existing user" on, since `sub` is pairwise and links depend on the client.
+      Done on a fake upstream 2026-12-08 (`lastName` and `siret` filled, an existing account detected); the role attribute (`proconnect:roles`) is not defined yet. To repeat with the real ProConnect.
 - [ ] Check every app with `oidc.preset: keycloak` in both modes.
       For Messages: run `identity_sync` with `FEATURE_MAILDOMAIN_MANAGE_TOTP` off.
 - [ ] Write the DataPass procedure: one ProConnect client per tenant realm, filed on behalf of
       the administration, with STARTX as the technical contact.
 
 ## Done criteria
+
+**Status (2026-12-08):** the realm template and its Docs login are ready for the user's browser test; the brokered ProConnect login is **not** proven (no integration credentials yet);
+Drive and Messages are not deployed on the SNO. Details in the install log below.
 
 - On SNO, one local Keycloak user logs in to Docs, Drive and Messages, and an admin-created
   mailbox appears as a Keycloak user.
