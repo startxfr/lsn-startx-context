@@ -157,3 +157,64 @@ CronJobs, which had none. A test checks that every pod spec carries the priority
 showed one blank line in the env blocks (fixed by a later commit); it is now empty.
 Still open in this WP: the Valkey test as the operator deploys them (the test bed has the two, with the operator's AOF and
 `noeviction` settings, the check on a real login and a document is for the browser), and the upstream split.
+
+## Upstream split analysis (2026-12-08)
+
+Analysis only. **No issue, PR or comment has been or will be opened from automation (rule R1)**; the team decision is recorded
+below once taken. Base: `lsn-docs` `main` = `upstream/main` = `1503e53d` (2026-12-07), `devel` = `638e13ca`.
+
+**What is upstream-sized and what is not.** Six commits of `devel` carry this WP's chart work (`e58a9f0f`, `bb36476c`, `7db3f3db`,
+`a6a6d41b`, `40b83112`, `638e13ca`). They were written for STARTX review, not for upstream, and break two upstream rules
+([CONTRIBUTING.md](https://github.com/suitenumerique/docs/blob/main/CONTRIBUTING.md)): *one commit = one concern* (`e58a9f0f` mixes
+the UID helper, the Routes, the superuser guard and the redirects) and *tests and docs in the same commit as the change* (the
+`tests/openshift.sh` and README rows grew across several commits, and `638e13ca` is a fix of `7db3f3db`). Changelog lines are 99 to
+119 characters, the limit is 80. So the PRs are **re-authored from `upstream/main`**, not cherry-picked as they are.
+
+**STARTX only, never proposed:** `dfdee570` and `e1948092` (workflow `startx-chart-oci.yml`, publication on `quay.io/startx_lsn`),
+the kind environment (`DOCS_CHART`, `docs.chartSource`, the pids limit), the `environments/openshift/docs-test` test bed, and the
+branch `devel` itself.
+
+**PR candidates, in the proposed order** (each independent of the next ones; one commit each unless said otherwise; type `helm`, 74
+upstream commits already use it):
+
+| # | PR | From | Needs | Size | Risk upstream |
+|---|---|---|---|---|---|
+| 1 | Name the theme ConfigMap after the release | `a6a6d41b` | nothing | 3 templates, a helper | none: release `docs` renders the same |
+| 2 | `topologySpreadConstraints` and `priorityClassName` on every workload, placement on the CronJobs | `40b83112` | nothing | 13 templates, 8 value blocks | none: defaults empty |
+| 3 | `oidc.preset` (keycloak, proconnect) | `7db3f3db` + `638e13ca` squashed | nothing | helper, 6 call sites, 7 values | low: `none` by default; variable names are Docs ones (`OIDC_USERINFO_*`), each chart keeps its own preset |
+| 4 | `mediaProxy`, default **off**, no OpenShift notion | `bb36476c` minus the `openshift` follow | the issue below | 3 new templates, `ingress_media` | medium: new component, to discuss; `mediaProxy.enabled` default `false` instead of `null` |
+| 5 | `openshift` flag: the UID helper only (`impress.securityContext`), `auto` detection | part of `e58a9f0f` | 1 to 4 not required | 15 call sites | medium: touches every security context |
+| 6 | Routes (`routes.yaml`), no Ingress when on, `route.*`, superuser guard, redirects and PostHog off; `mediaProxy.enabled: null` follows `openshift` | rest of `e58a9f0f` + the follow of `bb36476c` | 4 and 5 | one template, one helper | medium: a second exposure path to keep in sync with the Ingresses |
+
+PRs 1 to 3 are the easy ones and show good faith; 4 is the argument (ingress-nginx is retired); 5 and 6 are the OpenShift support
+itself and only make sense if upstream wants it, which the issue asks first. The tests (`tests/openshift.sh` today) split the same
+way: each PR carries its own checks, in the same commit. Upstream has no chart test framework: ask which one they want
+(`helm-unittest` is the usual one) before writing 20 more checks in a shell script.
+
+**Issue to open first, by a person** (media proxy and OpenShift), as CONTRIBUTING.md asks for large features: one EPIC with the six
+sub-issues above, written around ingress-nginx being retired since March 2026 (so the `auth-url`, `configuration-snippet` and regex
+path annotations lose their only implementation), with the Compose nginx `auth_request` as precedent, and the ask: *do you want the
+chart to carry a controller-independent media path and OpenShift support, and in which slicing?* No code before the answer. Contact
+the product manager before a significant feature (PR template). Disclose the AI-assisted work in each PR (CONTRIBUTING.md,
+"Human accountability"): the person who opens it must be able to explain every line.
+
+**Upstream requirements per PR** (CONTRIBUTING.md, AGENTS.md, PR template): gitmoji commit `<gitmoji>(helm) lowercase title` under 80
+characters with a mandatory body; `--signoff` and `-S`; one concern per commit with tests and docs inside it; `CHANGELOG.md` line under
+`[Unreleased]` of at most 80 characters, with the PR number added once it exists; every value documented with `@param` and the chart
+`README.md` regenerated with `generate-readme.sh` (Docker and a clone of `readme-generator-for-helm`: **not done yet**, the README was
+edited by hand here); `make lint` and `make test` green; the `helmfile -e <env> lint` job (envs `dev` and `feature`, helmfile v0.171.0)
+must still pass: **not run yet**, and the kind-side `helmfile diff` I ran is not that check. The maintainers bump `Chart.yaml` in their
+release commits, so the PRs do not touch it. Docs ships two to three releases a month: rebase on `upstream/main` right before each PR.
+
+**Open points for the team decision:**
+1. **Branching.** Rule R3/R5 says PRs start from the fork's `main`, which `lsn-promote` fast-forwards from `devel`. That carries every
+   STARTX commit (the workflow, the six chart commits) at once, so independent PRs 1 to 6 cannot go out one by one that way. Proposal
+   for an ADR: one topic branch per PR on the fork, created from `upstream/main` with the re-authored commit, named `upstream/<topic>`
+   and kept off `devel`; `main` stays a mirror of upstream; the compare URL is printed for that branch. Without it, the only
+   option is one big PR.
+2. **Order and appetite**: all six, or only 1 to 4 and keep the OpenShift part STARTX only (which then needs a rebase of `devel` onto
+   every upstream release: that is the cost of not upstreaming 5 and 6).
+3. **Who opens the issue** and who talks to the product manager.
+4. **Tests**: shell script, `helm-unittest`, or `helm template` snapshots.
+5. After the PRs are merged, the chart source of the kind environment and the operator goes back to the upstream chart and
+   `docs.chartSource: startx` can be dropped.
