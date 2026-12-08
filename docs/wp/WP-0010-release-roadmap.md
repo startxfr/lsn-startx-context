@@ -76,6 +76,10 @@ Roadmap tasks:
       this WP). No milestones for the waves `W0` to `W3` (user decision): a wave ends with a release
       milestone (`v0.6`, `v1.0.0`, then `v1.3` and `v2.0.0`, created when they come closer).
 - [ ] Publish the compatibility matrix (operator minor, suite release, chart versions) with each minor.
+      It lives in lsn-operator
+      [docs/compatibility.md](https://github.com/startxfr/lsn-operator/blob/devel/docs/compatibility.md)
+      (user decision of 2026-12-08), updated in the release-prep commit of each release; rows for
+      `v0.1.0` and `v0.2.0` added on 2026-12-08. Stays open as a recurring task.
 - [ ] Compact cluster and OKD 4.22 ready by 2027-02-15 (gate of `v1.0.0-rc.1`).
 - [ ] Decide the `v1alpha1` to `v1beta1` conversion in lsn-operator ADR-0011, during `v0.7` at
       the latest. Direction: same schema, both versions served, `v1beta1` stored, conversion
