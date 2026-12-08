@@ -1,0 +1,28 @@
+# Removes the fake upstream realm and the brokered test user of the lab realm, so that e2e.sh can start again with new random passwords.
+apiVersion: batch/v1
+kind: Job
+metadata: {name: fake-delete, namespace: lsn-kc-test}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: kcadm
+          image: registry.redhat.io/rhbk/keycloak-rhel9@sha256:4051e55809f125806b5eed8fac034819530c673ae21bef113f544a5223f98c0f
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: KC_USER, valueFrom: {secretKeyRef: {name: keycloak-initial-admin, key: username}}}
+            - {name: KC_PASS, valueFrom: {secretKeyRef: {name: keycloak-initial-admin, key: password}}}
+          command: [/bin/bash, -c]
+          args:
+            - |
+              K=/opt/keycloak/bin/kcadm.sh
+              $K config credentials --server http://keycloak-service:8080 --realm master --user "$KC_USER" --password "$KC_PASS" >/dev/null
+              $K delete realms/fake-proconnect 2>&1 | head -1; 
+              # the users that earlier runs created in the lab realm through the broker (not the lab users docs1 and docs2)
+              for id in $($K get users -r lsn-docs-test-lab -q email=agent1@collectivite.example --fields id --format csv --noquotes); do $K delete users/$id -r lsn-docs-test-lab; done
+              echo done

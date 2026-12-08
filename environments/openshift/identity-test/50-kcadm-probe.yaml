@@ -24,9 +24,9 @@ spec:
               set -e
               K=/opt/keycloak/bin/kcadm.sh
               $K config credentials --server http://keycloak-service:8080 --realm master --user "$KC_USER" --password "$KC_PASS" >/dev/null
-              echo "== realm lsn-docs-test-lab"
-              $K get realms/lsn-docs-test-lab --fields accessTokenLifespan,ssoSessionIdleTimeout,ssoSessionMaxLifespan,sslRequired,registrationAllowed,duplicateEmailsAllowed,loginWithEmailAllowed | tr -d '\n '; echo
-              $K get realms/lsn-docs-test-lab --fields 'attributes(*)' | tr -d '\n '; echo
-              id=$($K get clients -r lsn-docs-test-lab -q clientId=docs --fields id --format csv --noquotes)
-              echo "docs client attributes:"; $K get clients/$id -r lsn-docs-test-lab --fields 'attributes(*)' | tr -d '\n '; echo
-              echo "authorizationServicesEnabled of serviceaccount-messages:"; id=$($K get clients -r lsn-docs-test-lab -q clientId=serviceaccount-messages --fields id --format csv --noquotes); $K get clients/$id -r lsn-docs-test-lab --fields authorizationServicesEnabled,serviceAccountsEnabled | tr -d '\n '; echo
+              echo "== brokered user agent1 in the lab realm"
+              uid=$($K get users -r lsn-docs-test-lab -q email=agent1@collectivite.example --fields id --format csv --noquotes)
+              $K get users/$uid -r lsn-docs-test-lab --fields 'username,email,emailVerified,firstName,lastName,attributes(*)' | tr -d '\n '; echo
+              echo "federated identity:"; $K get users/$uid/federated-identity -r lsn-docs-test-lab --fields identityProvider | tr -d '\n '; echo
+              echo "== the fake upstream client signs the userinfo"
+              fid=$($K get clients -r fake-proconnect -q clientId=lsn-broker --fields id --format csv --noquotes); $K get clients/$fid -r fake-proconnect --fields 'attributes(*)' | tr -d '\n '; echo

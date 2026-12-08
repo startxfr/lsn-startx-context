@@ -44,11 +44,11 @@ integration platform).
       realm `<namespace>-<name>` of the Suite (immutable once created), and the operator's
       admin client `lsn-operator` in the `master` realm.
 - [ ] Configure the ProConnect integration platform as a generic OIDC identity provider. Check that it handles:
-  - [ ] userinfo returned as a signed JWT;
-  - [ ] `nonce`, and a `state` of at least 32 characters;
-  - [ ] no extra authorize parameter (`Y000400`);
-  - [ ] `acr` requested through `claims`;
-  - [ ] logout via `session/end`.
+  - [x] userinfo returned as a signed JWT (Keycloak side, fake upstream; to repeat with the real platform);
+  - [ ] `nonce`, and a `state` of at least 32 characters (`state` is 238 characters, **`nonce` is 22**: below the minimum, see the ProConnect section);
+  - [x] no extra authorize parameter (`Y000400`) (the request carries only the six standard parameters; to repeat with the real platform);
+  - [ ] `acr` requested through `claims` (not sent by default; possible by forwarding the `claims` parameter of the application, see the ProConnect section);
+  - [x] logout via `session/end` (Keycloak sends `id_token_hint`, `state` and `post_logout_redirect_uri`; to repeat with the real platform).
 - [ ] First-login flow: import `usual_name` into `lastName`, and the `siret` and role attributes.
       Keep "detect existing user" on, since `sub` is pairwise and links depend on the client.
 - [ ] Check every app with `oidc.preset: keycloak` in both modes.
@@ -148,3 +148,33 @@ Secrets; the value is the one of the realm client, generated once and written to
 redirects to the realm's authorization endpoint and Keycloak answers 200. **The browser login is the user's:** https://docs-test.apps.lsnsno.startx.fr, users `docs1` and `docs2`,
 password in the key `lab-password` of the Secret `lsn-kc-clients` (`oc -n lsn-kc-test get secret lsn-kc-clients -o jsonpath='{.data.lab-password}' | base64 -d`).
 Not done: Drive and Messages are not deployed on the SNO, so their clients exist and the `serviceaccount-messages` token works, but no app logged in through them yet.
+
+### ProConnect: what Keycloak's generic OIDC provider does (2026-12-08, fake upstream)
+
+Files: [identity-test/proconnect/](../../environments/openshift/identity-test/proconnect/README.md). **Nothing here was tested against the real ProConnect**: it needs integration credentials
+(DataPass, about 5 working days) that only the user can obtain, and none was given. What was checked is **Keycloak's side**, with a second realm of the same Keycloak as a fake upstream
+that returns the userinfo as a signed JWT (RS256) with `given_name`, `usual_name` and `siret`. A fake cannot prove what ProConnect itself accepts.
+
+The provider `proconnect` (generic `oidc`, `clientAuthMethod: client_secret_post`, `validateSignature` and `useJwksUrl` on, `trustEmail`, scope `openid email given_name usual_name siret`,
+first-login flow `lsn first broker login`) and three mappers (`usual_name` to `lastName`, `given_name` to `firstName`, `siret` to the user attribute `siret`) are created by `70-idp-job.yaml`,
+which is the content lsn-operator will reconcile through the Admin API. Read from the sources of the ProConnect partner documentation
+([implementation technique](https://partenaires.proconnect.gouv.fr/docs/fournisseur-service/implementation_technique)): paths `/api/v2/authorize`, `/token`, `/userinfo`, `/session/end`;
+the host of each platform (integration, internet, RIE) and the JWKS path are **not on that page**: take the `jwks_uri` and the endpoints from the discovery document
+`https://<domain>/api/v2/.well-known/openid-configuration` of the platform (the only host seen in the documentation is the integration example `fca.integ01.dev-agentconnect.fr`).
+
+| ProConnect requirement | What Keycloak does (observed) | Result |
+|---|---|---|
+| userinfo as a signed JWT | the provider validated the signature (JWKS) and filled the user from the signed userinfo | **works** (fake upstream) |
+| `state` of at least 32 characters | 238 characters | **works** |
+| `nonce` of at least 32 characters | **22 characters**; `disableNonce: true` removes the parameter | **does not match the documented minimum**: to test with the real platform. If it is rejected, `disableNonce` is the fallback if ProConnect accepts a request without nonce (not documented, to ask) |
+| no extra authorize parameter (`Y000400`) | the request has exactly `scope`, `state`, `response_type`, `client_id`, `redirect_uri`, `nonce`: no `prompt`, `ui_locales`, `acr_values`, `claims` | **works** |
+| `acr` through `claims` | the provider setting `claims` is **not sent** (the request had no `claims` parameter). With `forwardParameters: claims`, the `claims` parameter of the application's own request is forwarded as is (`acr_values` is not, which is right: ProConnect would reject it) | **not by default**: `eidas1` is the default level; a higher level needs the application to send `claims` (django-lasuite `OIDC_AUTH_REQUEST_EXTRA_PARAMS`), to decide before MFA becomes mandatory on 2027-02-28. The template keeps `forwardParameters: claims` |
+| logout `session/end` | on a logout of the application Keycloak redirects to the provider's `logoutUrl` with `id_token_hint` (about 1200 characters), `state` and `post_logout_redirect_uri` = `https://<keycloak>/realms/<realm>/broker/proconnect/endpoint/logout_response` | **matches** the three parameters ProConnect requires; the `post_logout_redirect_uri` must be registered with ProConnect exactly as it is |
+| first login, new user | the user is created, `lastName` from `usual_name`, `firstName`, the email, the attribute `siret`; the browser reaches the application's callback | **works** |
+| first login, an account with that email exists | the page "Account already exists, add to existing account" (`lsn first broker login`: detect existing user, then confirm and verify by email or by password) | **works**, as ADR-0011 requires |
+
+Registration at ProConnect, per tenant realm: redirect URI `https://<keycloak>/realms/<realm>/broker/proconnect/endpoint`, post-logout URI as above, scopes `openid email given_name usual_name siret`, ID token and userinfo signed RS256,
+token endpoint authentication `client_secret_post` (the documentation sends `client_id` and `client_secret` in the body). One client per realm for life: `sub` is pairwise.
+
+Not tested: the real ProConnect; the `acr` request; the verification by email (no SMTP in the lab realm); the confirmation by password of "add to existing account"; `proconnect:roles`
+(People, wave 2: the claim is not defined by ProConnect, to specify with People's own needs); the RIE platform.

@@ -1,0 +1,76 @@
+# Adds the ProConnect generic OIDC identity provider and its first-login mappers to the Suite realm with kcadm: the content lsn-operator will
+# reconcile through the Admin API in public-sector mode (lsn-operator ADR-0007). Here it points at the FAKE upstream realm (fake-realm.yaml);
+# for the real ProConnect integration platform change the six PC_* values and the Secret (keys clientId and clientSecret), nothing else:
+#   PC_AUTHORIZE=https://<proconnect domain>/api/v2/authorize   PC_TOKEN=.../api/v2/token   PC_USERINFO=.../api/v2/userinfo
+#   PC_JWKS=.../api/v2/jwks (check the jwks_uri of the discovery document)   PC_LOGOUT=.../api/v2/session/end   PC_ISSUER=https://<proconnect domain>/api/v2
+# The admin credentials and the client secret come from secretKeyRef and are never printed.
+apiVersion: batch/v1
+kind: Job
+metadata: {name: proconnect-idp, namespace: lsn-kc-test}
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: kcadm
+          image: registry.redhat.io/rhbk/keycloak-rhel9@sha256:4051e55809f125806b5eed8fac034819530c673ae21bef113f544a5223f98c0f
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: REALM, value: lsn-docs-test-lab}
+            - {name: FAKE, value: "1"}   # the fake upstream only: it needs the client scopes that the real ProConnect has
+            - {name: PC_CLIENT_ID, value: lsn-broker}
+            - {name: PC_AUTHORIZE, value: "https://kc-test.apps.lsnsno.startx.fr/realms/fake-proconnect/protocol/openid-connect/auth"}
+            - {name: PC_TOKEN, value: "http://keycloak-service:8080/realms/fake-proconnect/protocol/openid-connect/token"}
+            - {name: PC_USERINFO, value: "http://keycloak-service:8080/realms/fake-proconnect/protocol/openid-connect/userinfo"}
+            - {name: PC_JWKS, value: "http://keycloak-service:8080/realms/fake-proconnect/protocol/openid-connect/certs"}
+            - {name: PC_LOGOUT, value: "https://kc-test.apps.lsnsno.startx.fr/realms/fake-proconnect/protocol/openid-connect/logout"}
+            - {name: PC_ISSUER, value: "https://kc-test.apps.lsnsno.startx.fr/realms/fake-proconnect"}
+            - {name: KC_USER, valueFrom: {secretKeyRef: {name: keycloak-initial-admin, key: username}}}
+            - {name: KC_PASS, valueFrom: {secretKeyRef: {name: keycloak-initial-admin, key: password}}}
+            - {name: PC_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: lsn-kc-fake-pc, key: client-secret}}}
+          command: [/bin/bash, -c]
+          args:
+            - |
+              set -eu
+              K=/opt/keycloak/bin/kcadm.sh
+              $K config credentials --server http://keycloak-service:8080 --realm master --user "$KC_USER" --password "$KC_PASS" >/dev/null
+              if [ "${FAKE:-}" = 1 ]; then
+                F=fake-proconnect
+                cid=$($K get clients -r $F -q clientId=lsn-broker --fields id --format csv --noquotes)
+                for pair in "given_name:firstName:oidc-usermodel-property-mapper" "usual_name:usual_name:oidc-usermodel-attribute-mapper" "siret:siret:oidc-usermodel-attribute-mapper"; do
+                  IFS=: read -r sc attr mapper <<< "$pair"
+                  sid=$($K get client-scopes -r $F --fields id,name --format csv --noquotes | grep ",$sc\$" | cut -d, -f1 || true)
+                  if [ -z "$sid" ]; then
+                    sid=$($K create client-scopes -r $F -s name=$sc -s protocol=openid-connect -s 'attributes."include.in.token.scope"=true' -s 'attributes."display.on.consent.screen"=false' -i)
+                    $K create client-scopes/$sid/protocol-mappers/models -r $F -s name=$sc -s protocol=openid-connect -s protocolMapper=$mapper \
+                      -s 'config."user.attribute"='$attr -s 'config."claim.name"='$sc -s 'config."jsonType.label"=String' \
+                      -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=true' -s 'config."userinfo.token.claim"=true'
+                  fi
+                  $K update clients/$cid/default-client-scopes/$sid -r $F -n
+                done
+                echo "fake upstream scopes ready"
+              fi
+              $K delete identity-provider/instances/proconnect -r $REALM >/dev/null 2>&1 || true
+              cat > /tmp/idp.json <<JSON
+              {"alias":"proconnect","displayName":"ProConnect","providerId":"oidc","enabled":true,"trustEmail":true,"storeToken":false,
+               "addReadTokenRoleOnCreate":false,"linkOnly":false,"hideOnLogin":false,"firstBrokerLoginFlowAlias":"lsn first broker login",
+               "config":{"clientId":"$PC_CLIENT_ID","clientSecret":"$PC_CLIENT_SECRET","clientAuthMethod":"client_secret_post",
+                 "authorizationUrl":"$PC_AUTHORIZE","tokenUrl":"$PC_TOKEN","userInfoUrl":"$PC_USERINFO","jwksUrl":"$PC_JWKS","logoutUrl":"$PC_LOGOUT","issuer":"$PC_ISSUER",
+                 "validateSignature":"true","useJwksUrl":"true","defaultScope":"openid email given_name usual_name siret",
+                 "sendIdTokenOnLogout":"true","sendClientIdOnLogout":"false","pkceEnabled":"false","backchannelSupported":"false",
+                 "forwardParameters":"claims","disableUserInfo":"false","syncMode":"IMPORT","passMaxAge":"false","uiLocales":"false","filteredByClaim":"false"}}
+              JSON
+              $K create identity-provider/instances -r $REALM -f /tmp/idp.json
+              for m in "usual_name lastName" "given_name firstName" "siret siret"; do
+                set -- $m
+                $K create identity-provider/instances/proconnect/mappers -r $REALM -s name=$1 -s identityProviderAlias=proconnect \
+                  -s identityProviderMapper=oidc-user-attribute-idp-mapper -s "config.claim=$1" -s 'config."user.attribute"='$2 -s config.syncMode=INHERIT
+              done
+              rm -f /tmp/idp.json
+              echo "== provider as stored (no secret)"
+              $K get identity-provider/instances/proconnect -r $REALM --fields alias,providerId,trustEmail,firstBrokerLoginFlowAlias,'config(authorizationUrl,clientAuthMethod,validateSignature,useJwksUrl,defaultScope,forwardParameters,disableNonce,logoutUrl,sendIdTokenOnLogout,sendClientIdOnLogout,uiLocales,pkceEnabled,issuer)' | tr -d '\n '; echo
+              $K get identity-provider/instances/proconnect/mappers -r $REALM --fields name,identityProviderMapper | tr -d '\n '; echo

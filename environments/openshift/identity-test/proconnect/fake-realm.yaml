@@ -1,0 +1,56 @@
+# A FAKE upstream, for the tests only: a second realm of the same Keycloak that behaves like ProConnect where Keycloak's generic OIDC provider
+# matters: userinfo returned as a SIGNED JWT (application/jwt), the claims `usual_name` and `siret`, and ID token and userinfo signed RS256.
+# It is NOT ProConnect: no pairwise `sub`, no `acr` computation, none of its parameter checks (those are checked by reading the authorize request
+# that Keycloak sends). Secrets from the Secret lsn-kc-fake-pc (keys client-secret and agent-password), created by e2e.sh with random values.
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakRealmImport
+metadata: {name: fake-proconnect, namespace: lsn-kc-test}
+spec:
+  keycloakCRName: keycloak
+  placeholders:
+    FAKE_CLIENT_SECRET: {secret: {name: lsn-kc-fake-pc, key: client-secret}}
+    FAKE_AGENT_PASSWORD: {secret: {name: lsn-kc-fake-pc, key: agent-password}}
+  realm:
+    realm: fake-proconnect
+    enabled: true
+    sslRequired: external
+    components:
+      org.keycloak.userprofile.UserProfileProvider:
+        - providerId: declarative-user-profile
+          config:
+            kc.user.profile.config:
+              - '{"attributes":[{"name":"username","permissions":{"view":["admin","user"],"edit":["admin"]}},{"name":"email","permissions":{"view":["admin","user"],"edit":["admin"]}},{"name":"firstName","permissions":{"view":["admin","user"],"edit":["admin"]}},{"name":"lastName","permissions":{"view":["admin","user"],"edit":["admin"]}}],"unmanagedAttributePolicy":"ENABLED"}'
+    clients:
+      - clientId: lsn-broker
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        secret: ${FAKE_CLIENT_SECRET}
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        redirectUris: ["https://kc-test.apps.lsnsno.startx.fr/realms/lsn-docs-test-lab/broker/proconnect/endpoint"]
+        defaultClientScopes: [web-origins, acr, profile, roles, basic, email]
+        attributes:
+          user.info.response.signature.alg: RS256
+          id.token.signed.response.alg: RS256
+        protocolMappers:
+          - {name: usual_name, protocol: openid-connect, protocolMapper: oidc-usermodel-attribute-mapper, config: {user.attribute: usual_name, claim.name: usual_name, jsonType.label: String, id.token.claim: "true", access.token.claim: "true", userinfo.token.claim: "true"}}
+          - {name: siret, protocol: openid-connect, protocolMapper: oidc-usermodel-attribute-mapper, config: {user.attribute: siret, claim.name: siret, jsonType.label: String, id.token.claim: "true", access.token.claim: "true", userinfo.token.claim: "true"}}
+    users:
+      - username: agent1
+        enabled: true
+        email: agent1@collectivite.example
+        emailVerified: true
+        firstName: Alice
+        lastName: Martin
+        attributes: {usual_name: ["Martin-Dupont"], siret: ["13002526500013"]}
+        credentials: [{type: password, value: "${FAKE_AGENT_PASSWORD}", temporary: false}]
+      # the same email as the lab user docs1: tests "detect existing user"
+      - username: agent2
+        enabled: true
+        email: docs1@example.com
+        emailVerified: true
+        firstName: Bob
+        lastName: Durand
+        attributes: {usual_name: ["Durand"], siret: ["13002526500013"]}
+        credentials: [{type: password, value: "${FAKE_AGENT_PASSWORD}", temporary: false}]

@@ -1,0 +1,28 @@
+# Changes settings of the ProConnect identity provider of the lab realm with kcadm (UPDATES holds the -s arguments), to test one at a time how
+# Keycloak's generic OIDC provider behaves. Admin credentials by secretKeyRef.
+apiVersion: batch/v1
+kind: Job
+metadata: {name: idp-update, namespace: lsn-kc-test}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: kcadm
+          image: registry.redhat.io/rhbk/keycloak-rhel9@sha256:4051e55809f125806b5eed8fac034819530c673ae21bef113f544a5223f98c0f
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: UPDATES, value: "-s config.forwardParameters=claims -s config.disableNonce=false"}
+            - {name: KC_USER, valueFrom: {secretKeyRef: {name: keycloak-initial-admin, key: username}}}
+            - {name: KC_PASS, valueFrom: {secretKeyRef: {name: keycloak-initial-admin, key: password}}}
+          command: [/bin/bash, -c]
+          args:
+            - |
+              K=/opt/keycloak/bin/kcadm.sh
+              $K config credentials --server http://keycloak-service:8080 --realm master --user "$KC_USER" --password "$KC_PASS" >/dev/null
+              $K update identity-provider/instances/proconnect -r lsn-docs-test-lab $UPDATES && echo updated
+              $K get identity-provider/instances/proconnect -r lsn-docs-test-lab --fields 'config(forwardParameters,disableNonce,claims)' | tr -d '\n '; echo
