@@ -25,7 +25,8 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
 - [ ] Provision or obtain a SNO 4.22 lab and a compact 3-node 4.22 lab. Record their access in the team vault, not here.
 - [ ] Install the operators from OperatorHub (Subscriptions as YAML) and pin their channels and versions.
       Record the tested RHBK version (the CSV) here: lsn-operator WP-0004 pins against it.
-      Pinned RHBK CSV (4.22.24 catalog): `rhbk-operator.v26.6.9-opr.2`; not installed yet, so not tested yet.
+      Tested RHBK CSV: `rhbk-operator.v26.6.9-opr.2` (channel `stable-v26.6`, 4.22.24 catalog), installed and `Succeeded`
+      on the SNO on 2026-12-08 (see the install log). Only the operator is tested, no `Keycloak` CR yet.
 - [ ] Find the S3 for SNO: a customer-like external S3 reachable from browsers, with its Route, TLS and CORS.
 - [ ] Set up a MetalLB `IPAddressPool` and an `L2Advertisement`. Test a TCP LoadBalancer Service on port 25 with `externalTrafficPolicy: Local`.
       MetalLB L2 cannot work on AWS: the SNO tests the AWS NLB instead; proposal and decision in
@@ -194,8 +195,7 @@ stay unapproved, which is the pin. Times are UTC.
 
 - Applied `subscriptions/cert-manager.yaml` (Namespace `cert-manager-operator`, OwnNamespace OperatorGroup, Subscription).
 - InstallPlan `install-zrl68` (created 12:51:56) contained only `cert-manager-operator.v1.21.0`: approved by hand.
-- CSV `cert-manager-operator.v1.21.0` `Succeeded` at 12:52:24 (28 s after the plan was created, a few minutes in all
-  with the BundleUnpacking wait before it).
+- CSV `cert-manager-operator.v1.21.0` `Succeeded` at 12:52:24 (28 s after the plan was created).
 - Operator pod `Running`; CRDs present (`certificates`, `issuers`, `clusterissuers.cert-manager.io`, `certmanagers.operator.openshift.io`, ...).
   The operator then started its operands in namespace `cert-manager`: `cert-manager`, `cainjector` and `webhook`, all `1/1 Running`
   about 30 s later. No other InstallPlan exists.
@@ -209,4 +209,14 @@ stay unapproved, which is the pin. Times are UTC.
 - Deployment `cnpg-controller-manager` `1/1`; the `postgresql.cnpg.io` CRDs are present (`clusters`, `databases`, `poolers`,
   `scheduledbackups`, `backups`, `imagecatalogs`, `clusterimagecatalogs`, `databaseroles`, `failoverquorums`, `publications`, `subscriptions`).
   Nothing deployed with it.
+
+### Red Hat build of Keycloak
+
+- Applied `subscriptions/rhbk.yaml`: Namespace `lasuite-prod` (created by the baseline, no `lasuite.startx.fr/*` label, as lsn-operator
+  requires), OwnNamespace OperatorGroup `rhbk-operator`, Subscription (channel `stable-v26.6`, `redhat-operators`).
+- InstallPlan `install-wbwl9` (created 12:54:36) contained only `rhbk-operator.v26.6.9-opr.2`: approved by hand.
+- CSV `rhbk-operator.v26.6.9-opr.2` `Succeeded` at 12:55:02 (26 s after the plan). Deployment `rhbk-operator` `1/1`.
+- CRDs present: `keycloaks.k8s.keycloak.org` and `keycloakrealmimports.k8s.keycloak.org`. No `Keycloak` CR created: the operator is tested,
+  not a running Keycloak. The tested version, for lsn-operator WP-0004: `rhbk-operator.v26.6.9-opr.2`.
+- The three operators were installed in about 4 minutes in all (12:51 to 12:55), and no InstallPlan beyond the pinned ones exists.
 
