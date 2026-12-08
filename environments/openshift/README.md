@@ -62,6 +62,11 @@ Exit status: 0 when there is no FAIL (warnings allowed).
   taken from the documentation and are marked `VERIFY`, because they could not be read from a catalog yet.
 - `kustomization.yaml` lists the three required ones. **Not applied before the review.**
 
+## Tests
+
+- `tests/port25-nlb.yaml`: throwaway test of the AWS NLB for inbound port 25 (see the WP-0003 install log for the result). It is a
+  write: apply it only after review, with the client address substituted, and delete the Service before the namespace.
+
 ## 3. Decisions of 2026-12-08 (lsn-main) and open points
 
 1. **MetalLB L2 cannot work on AWS.** A VPC does not forward ARP and gives no spare IPs in the node

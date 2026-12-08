@@ -220,3 +220,28 @@ stay unapproved, which is the pin. Times are UTC.
   not a running Keycloak. The tested version, for lsn-operator WP-0004: `rhbk-operator.v26.6.9-opr.2`.
 - The three operators were installed in about 4 minutes in all (12:51 to 12:55), and no InstallPlan beyond the pinned ones exists.
 
+### NLB test for inbound port 25 (instead of MetalLB L2), 12:55 to 13:00 UTC
+
+Manifest: [environments/openshift/tests/port25-nlb.yaml](../../environments/openshift/tests/port25-nlb.yaml). Namespace
+`lsn-nlb-test`, a TCP server (UBI 9 Python, non-root, `restricted` SCC) on 2525 that answers with the address it sees, behind a
+Service of type `LoadBalancer`: annotation `aws-load-balancer-type: nlb`, `externalTrafficPolicy: Local`, port 25 to 2525, plus
+port 8025 to 2525 to tell an NLB problem from a filtered outbound port 25. `loadBalancerSourceRanges` set to the workstation's
+public address as a /32 (substituted at apply time, never committed).
+
+| Check | Result |
+|---|---|
+| NLB created by the Service, hostname in `status.loadBalancer` | yes, events `EnsuringLoadBalancer` then `EnsuredLoadBalancer` within seconds; usable about 3 minutes after the apply |
+| External TCP from the workstation through the NLB, port 8025 | **works**: banner `220 lsn-nlb-test ready` |
+| Source IP preserved with `externalTrafficPolicy: Local` | **yes**: the pod saw `peer=` the workstation's public address, not a node or NAT address |
+| External TCP through the NLB, port 25 | **not demonstrated**: times out, but outbound TCP 25 from this workstation is blocked (a TCP connection to `portquiz.net:25` also fails), so the client side is filtered |
+| Port 25 to targetPort 2525 mapping | **yes**, checked from inside the pod through the ClusterIP `echo:25` |
+| NLB listener on port 25 | not observed directly (no AWS API access here); the listener is created by the same Service mechanism as 8025, which works |
+| Hairpin from a pod through the NLB hostname | not run: the source range allows only the workstation, and it was not widened |
+| Cleanup | Service deleted first: events `DeletingLoadBalancer` then `DeletedLoadBalancer`; then the namespace (0 pods left); `router-default` is the only `LoadBalancer` Service left |
+
+Conclusion: the AWS NLB path works for inbound TCP on the SNO with the client address preserved, which is what the Messages
+inbound SMTP service needs. A real SMTP connection on port 25 from the Internet still has to be shown from a network that
+allows outbound 25 (or from a pod, with a temporary wider range, if lsn-main allows it). Other limits: EC2 blocks *outbound*
+port 25 by default (the relay on 587, e.g. SES, is a separate test), and the NLB takes about 3 minutes to become reachable.
+The MetalLB task stays open: it can only be done on a bare-metal or vSphere lab.
+
