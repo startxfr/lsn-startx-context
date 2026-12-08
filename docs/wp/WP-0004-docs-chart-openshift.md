@@ -1,8 +1,8 @@
 # WP-0004: Docs chart on OpenShift
 
-- Status: draft
-- Owner: Christophe Larue
-- Created: 2026-12-07 · Updated: 2026-12-07
+- Status: in progress (started 2026-12-08, needed on SNO by `v0.5`, 2027-01-08, WP-0010)
+- Owner: Christophe Larue; work done by lsn-assist (Claude session, coordinated by lsn-main)
+- Created: 2026-12-07 · Updated: 2026-12-08
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0013](../adr/ADR-0013-media-auth-proxy.md),
   [docs.md](../analysis/openshift-readiness/docs.md), fork `lsn-docs` (chart `src/helm/impress`)
 
