@@ -183,13 +183,12 @@ ingressMedia:
   host: docs.{{ .Values.domain }}
 {{- if or .Values.docs.chartPath (eq (.Values.docs.chartSource | default "upstream") "startx") }}
   # STARTX chart (chartSource startx, or DOCS_CHART): the media proxy of the chart serves /media/ (ADR-0013). The annotations of the chart
-  # defaults and of the released-chart mode are removed: ingress-nginx must not run its own auth or rewrite.
+  # defaults are removed (only the keys the chart sets: a null for any other key renders an empty annotation): ingress-nginx must not run its own auth or rewrite.
   annotations:
     nginx.ingress.kubernetes.io/auth-url: null
     nginx.ingress.kubernetes.io/auth-response-headers: null
     nginx.ingress.kubernetes.io/upstream-vhost: null
     nginx.ingress.kubernetes.io/configuration-snippet: null
-    nginx.ingress.kubernetes.io/rewrite-target: null
 {{- else }}
   annotations:
     nginx.ingress.kubernetes.io/auth-url: https://docs.{{ .Values.domain }}/api/v1.0/documents/media-auth/

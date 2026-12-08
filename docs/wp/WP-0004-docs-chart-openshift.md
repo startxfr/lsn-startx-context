@@ -218,3 +218,11 @@ release commits, so the PRs do not touch it. Docs ships two to three releases a 
 4. **Tests**: shell script, `helm-unittest`, or `helm template` snapshots.
 5. After the PRs are merged, the chart source of the kind environment and the operator goes back to the upstream chart and
    `docs.chartSource: startx` can be dropped.
+
+**Published chart on kind (2026-12-08, evening):** the STARTX chart `6.1.1-startx.3` (digest `sha256:b48f7cc2…`, anonymous pull checked) is now
+the default of the kind environment. helmfile accepts the chart by digest (`oci://…/docs@sha256:…`, no version; `helm pull` by digest
+too); the version stays in `versions.yaml` as the readable name. `make up` from the existing cluster: all releases updated, `docs` at revision
+4 from the OCI chart, pods Ready, the node container still without a pids limit. Media checks through ingress-nginx, same throwaway user and
+file as before (deleted): **200 with a session**, **403 without**, **403 for an unknown key**, CSP and `nosniff` present. One fix on the way:
+a `null` for an annotation key the chart does not set renders an empty annotation (`rewrite-target: ""`), so the kind values only null the
+four keys the chart defaults set. The `docs-media` Ingress points to `docs-media-proxy` on `/media/`.

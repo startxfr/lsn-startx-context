@@ -52,10 +52,10 @@ releases:
 {{- fail "docs.chartSource is startx but docs.startx.version is empty: fill in versions.yaml from the STARTX chart to Quay run" }}
 {{- end }}
     # chartPath (a directory) beats chartSource (startx: OCI on quay.io/startx_lsn, upstream: the released chart)
-    chart: {{ if $docs.chartPath }}{{ $docs.chartPath }}{{ else if $startx }}{{ $docs.startx.chart }}{{ else }}docs/docs{{ end }}
-{{- if $startx }}
+    chart: {{ if $docs.chartPath }}{{ $docs.chartPath }}{{ else if $startx }}{{ $docs.startx.chart }}{{ if $docs.startx.digest }}@{{ $docs.startx.digest }}{{ end }}{{ else }}docs/docs{{ end }}
+{{- if and $startx (not $docs.startx.digest) }}
     version: {{ $docs.startx.version }}
-{{- else if not $docs.chartPath }}
+{{- else if and (not $startx) (not $docs.chartPath) }}
     version: {{ $docs.chart }}
 {{- end }}
     needs:

@@ -29,15 +29,15 @@ devBackend:                 # https://github.com/suitenumerique/helm-dev-backend
   namespace: dev-backend
 
 docs:
-  chartSource: upstream     # startx | upstream. startx: the chart of lsn-docs devel, published as OCI on quay.io/startx_lsn (ADR-0015,
-                            # WP-0004), with the media proxy on; upstream: the released chart below. TO FLIP to startx once `startx` below is filled in.
-  chart: 6.1.1              # upstream released chart, https://suitenumerique.github.io/docs/ (chartSource: upstream)
+  chartSource: startx      # startx | upstream. startx: the chart of lsn-docs devel, published as OCI on quay.io/startx_lsn (ADR-0015, WP-0004),
+                           # with the media proxy on; upstream: the released chart `chart` below (`make up` with chartSource=upstream in this file)
+  chart: 6.1.1             # upstream released chart, https://suitenumerique.github.io/docs/ (chartSource: upstream)
   startx:
-    chart: oci://quay.io/startx_lsn/charts/docs
-    version: ""             # <upstream version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run. FILL IN after the publish
-    digest: ""              # sha256:... of that version, from the same summary
-  imageTag: v6.1.1          # lasuite/impress-{backend,frontend,y-provider,yhub}
-  chartPath: ""             # a path to a chart directory (lsn-docs/src/helm/impress) beats both: `make up DOCS_CHART=<absolute path>`, for chart development
+    chart: oci://quay.io/startx_lsn/charts/docs   # public, anonymous pull
+    version: 6.1.1-startx.3  # <upstream version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
+    digest: sha256:b48f7cc2648ecd5540de9e826564a70681e531251a831ae673743ce7eb48fe06   # the chart is pulled by this digest (helmfile accepts it); version is the readable name
+  imageTag: v6.1.1         # lasuite/impress-{backend,frontend,y-provider,yhub}
+  chartPath: ""            # a path to a chart directory (lsn-docs/src/helm/impress) beats both: `make up DOCS_CHART=<absolute path>`, for chart development
   namespace: docs
 
 certifi:

@@ -67,13 +67,13 @@ Backends in namespace `dev-backend` (connection details also in the ConfigMap
 - `scripts/tls.sh`: mkcert wildcard certificate in `.tls/` (git-ignored, never committed), the ingress
   default certificate Secret, and the `certifi` ConfigMap (Python CA bundle plus the mkcert root CA)
   that Docs mounts in `/cert/cacert.pem` so that no TLS verification is turned off.
-- **Docs chart source** (`docs.chartSource` in `versions.yaml`). `upstream` (today): the released chart `docs.chart` from the upstream
-  Pages repository. `startx` (to become the default once `docs.startx.version` and `.digest` are filled in from the summary of the
-  "STARTX chart to Quay" run of `lsn-docs`): the chart of `lsn-docs` `devel`, published as OCI on `quay.io/startx_lsn/charts/docs`
-  ([ADR-0015](../../docs/adr/ADR-0015-startx-artifact-registry.md), WP-0004), with the in-chart media proxy on (ADR-0013) and the
-  ingress-nginx media annotations removed. `make up DOCS_CHART=<absolute path of lsn-docs/src/helm/impress>` beats both, for chart
-  development. An empty `docs.startx.version` with `chartSource: startx` stops with a message. The OCI repository `charts/docs` is public (anonymous
-  `helm pull` checked).
+- **Docs chart source** (`docs.chartSource` in `versions.yaml`). `startx` (default): the chart of `lsn-docs` `devel`, published as OCI on
+  `quay.io/startx_lsn/charts/docs` ([ADR-0015](../../docs/adr/ADR-0015-startx-artifact-registry.md), WP-0004), pinned by version
+  (`docs.startx.version`) and pulled by digest (`docs.startx.digest`, accepted by helmfile), with the in-chart media proxy on (ADR-0013) and the
+  ingress-nginx media annotations removed. The repository is public (anonymous `helm pull` checked). `upstream`: the released chart
+  `docs.chart` from the upstream Pages repository, with the ingress-nginx annotation mode; set it in `versions.yaml`.
+  `make up DOCS_CHART=<absolute path of lsn-docs/src/helm/impress>` beats both, for chart development. To move to a new chart
+  publication, copy the version and the digest from the summary of the "STARTX chart to Quay" run.
 - The node container gets no pids limit (`scripts/cluster.sh`): podman gives 2048, and an ingress-nginx reload then fails with
   `pthread_create() failed (11: Resource temporarily unavailable)` and the controller stays unready. On an existing cluster:
   `podman update --pids-limit -1 lsn-control-plane`.
