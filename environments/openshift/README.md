@@ -87,6 +87,8 @@ Exit status: 0 when there is no FAIL (warnings allowed).
    `ProviderMissing` when their CRDs are absent), so this baseline does.
    **Namespace ownership:** the baseline creates `lasuite-prod` before any SuitePlatform exists. When
    lsn-operator later reconciles a SuitePlatform there, it must **adopt** that existing namespace and never
-   delete or prune it, because the RHBK operator lives in it. To be confirmed with lsn-operator.
+   delete or prune it, because the RHBK operator lives in it. Confirmed by lsn-operator (2026-12-08): it adopts a
+   pre-existing namespace, only adds its labels, sets no ownerReference, never deletes it, and never reads or
+   changes OperatorGroups and Subscriptions; its prune only touches its own inventory. Covered by an envtest case.
 5. **Subscriptions**: `installPlanApproval: Manual`; `startingCSV` is filled from the preflight output and
    `lsn-main` reviews the filled files before anything is applied.
