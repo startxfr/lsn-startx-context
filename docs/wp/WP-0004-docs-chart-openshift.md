@@ -1,6 +1,6 @@
 # WP-0004: Docs chart on OpenShift
 
-- Status: in progress (started 2026-12-08, needed on SNO by `v0.5`, 2027-01-08, WP-0010)
+- Status: done (2026-12-08; needed on SNO by `v0.5`, 2027-01-08, WP-0010). The upstream contributions are tracked in [WP-0011](WP-0011-upstream-contributions.md)
 - Owner: Christophe Larue; work done by lsn-assist (Claude session, coordinated by lsn-main)
 - Created: 2026-12-07 · Updated: 2026-12-08
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0013](../adr/ADR-0013-media-auth-proxy.md),
@@ -44,7 +44,8 @@ collaborative editing and attachments all work, and the same chart still install
 - [x] Add helm-unittest cases or `helm template` snapshots for both `openshift=true` and `openshift=false`. Check that kind still works (WP-0001).
       Done 2026-12-08: `tests/openshift.sh` in the chart, 50 `helm template` assertions in both modes (a shell script, not snapshots nor
       `helm-unittest`: the format is an open point of the upstream split); kind checked with `helmfile diff` and `make up`.
-- [ ] Split the work into upstream-sized PRs: media proxy, Routes, OIDC preset, ConfigMap name.
+- [x] Split the work into upstream-sized PRs: media proxy, Routes, OIDC preset, ConfigMap name.
+      Analysis done 2026-12-08 ([below](#upstream-split-analysis-2026-12-08)); the decision and the PRs themselves are [WP-0011](WP-0011-upstream-contributions.md).
 
 ## Done criteria
 
@@ -57,8 +58,8 @@ stated, and is covered by the media checks (200 with a session, 403 without, 403
 
 ## Upstream contribution
 
-Target: suitenumerique/docs. Before any PR, a person opens an issue about the media proxy,
-pointing out that ingress-nginx is retired. The decision is to be recorded here.
+The decision and the work are in [WP-0011](WP-0011-upstream-contributions.md) (after `v1.0.0`). The analysis of the six PRs, what stays
+STARTX only and the upstream requirements are kept here, in [Upstream split analysis](#upstream-split-analysis-2026-12-08).
 
 ## Notes
 
@@ -171,7 +172,7 @@ Analysis only. **No issue, PR or comment has been or will be opened from automat
 below once taken. Base: `lsn-docs` `main` = `upstream/main` = `1503e53d` (2026-12-07), `devel` = `638e13ca`.
 
 **What is upstream-sized and what is not.** Six commits of `devel` carry this WP's chart work (`e58a9f0f`, `bb36476c`, `7db3f3db`,
-`a6a6d41b`, `40b83112`, `638e13ca`). They were written for STARTX review, not for upstream, and break two upstream rules
+`a6a6d41b`, `40b83112`, `638e13ca`), and two more came later (`f1f6696a` the internal door, `017e84ba` the Job labels). They were written for STARTX review, not for upstream, and break two upstream rules
 ([CONTRIBUTING.md](https://github.com/suitenumerique/docs/blob/main/CONTRIBUTING.md)): *one commit = one concern* (`e58a9f0f` mixes
 the UID helper, the Routes, the superuser guard and the redirects) and *tests and docs in the same commit as the change* (the
 `tests/openshift.sh` and README rows grew across several commits, and `638e13ca` is a fix of `7db3f3db`). Changelog lines are 99 to
@@ -193,6 +194,9 @@ upstream commits already use it):
 | 5 | `openshift` flag: the UID helper only (`impress.securityContext`), `auto` detection | part of `e58a9f0f` | 1 to 4 not required | 15 call sites | medium: touches every security context |
 | 6 | Routes (`routes.yaml`), no Ingress when on, `route.*`, superuser guard, redirects and PostHog off; `mediaProxy.enabled: null` follows `openshift` | rest of `e58a9f0f` + the follow of `bb36476c` | 4 and 5 | one template, one helper | medium: a second exposure path to keep in sync with the Ingresses |
 
+Two items came after the table: the Job label fix of D11 (`017e84ba`, independent of OpenShift, small, with a clear failure case: the best first PR) and
+the internal door of D10 (`f1f6696a`, a second server block of the media proxy: it goes with PR 6, or on its own once PR 4 is in).
+
 PRs 1 to 3 are the easy ones and show good faith; 4 is the argument (ingress-nginx is retired); 5 and 6 are the OpenShift support
 itself and only make sense if upstream wants it, which the issue asks first. The tests (`tests/openshift.sh` today) split the same
 way: each PR carries its own checks, in the same commit. Upstream has no chart test framework: ask which one they want
@@ -213,26 +217,9 @@ edited by hand here); `make lint` and `make test` green; the `helmfile -e <env> 
 must still pass: **not run yet**, and the kind-side `helmfile diff` I ran is not that check. The maintainers bump `Chart.yaml` in their
 release commits, so the PRs do not touch it. Docs ships two to three releases a month: create each PR branch from the current `upstream/main`.
 
-**Open points for the team decision, to decide before the first upstream PR, after `v1.0.0` (2027-03-05, [WP-0010](WP-0010-release-roadmap.md), rule R6). No ADR now.**
-1. **Branching.** Rule R3/R5 says PRs start from the fork's `main`, which `lsn-promote` fast-forwards from `devel`. That carries every
-   STARTX commit (the workflow, the six chart commits) at once, so independent PRs 1 to 6 cannot go out one by one that way. Leading
-   option: one topic branch per PR on the fork, created from `upstream/main` with the re-authored commit, named `upstream/<topic>`
-   and kept off `devel`; `main` stays a mirror of upstream; the compare URL is printed for that branch. Without it, the only
-   option is one big PR.
-2. **Order and appetite**: all six, or only 1 to 4 and keep the OpenShift part STARTX only (which then stays carried by merge in `devel` on every
-   upstream sync: that is the cost of not upstreaming 5 and 6).
-3. **Who opens the issue** and who talks to the product manager.
-4. **Tests**: shell script, `helm-unittest`, or `helm template` snapshots.
-5. After the PRs are merged, the chart source of the kind environment and the operator goes back to the upstream chart and
-   `docs.chartSource: startx` can be dropped.
-
-**Published chart on kind (2026-12-08, evening):** the STARTX chart `6.1.1-startx.3` (digest `sha256:b48f7cc2…`, anonymous pull checked) is now
-the default of the kind environment. helmfile accepts the chart by digest (`oci://…/docs@sha256:…`, no version; `helm pull` by digest
-too); the version stays in `versions.yaml` as the readable name. `make up` from the existing cluster: all releases updated, `docs` at revision
-4 from the OCI chart, pods Ready, the node container still without a pids limit. Media checks through ingress-nginx, same throwaway user and
-file as before (deleted): **200 with a session**, **403 without**, **403 for an unknown key**, CSP and `nosniff` present. One fix on the way:
-a `null` for an annotation key the chart does not set renders an empty annotation (`rewrite-target: ""`), so the kind values only null the
-four keys the chart defaults set. The `docs-media` Ingress points to `docs-media-proxy` on `/media/`.
+**Open points** (branching, six PRs or only 1 to 4, who opens the issue, the test format): moved to [WP-0011](WP-0011-upstream-contributions.md), to
+decide before the first upstream PR, after `v1.0.0`. The leading option for the branching is one topic branch per PR on the fork, created
+from `upstream/main`, with `main` kept as a mirror of upstream.
 
 ## Finding D10: yhub cannot reach the backend through the router (2026-12-08, user's browser test on the SNO)
 
@@ -332,16 +319,29 @@ subrequest); it did not come back. Probably the backend refusing for a moment du
 **Symptom.** The transient 500 of the kind media check right after `make up` (`connect() failed (111: Connection refused)` to the backend, see above).
 Not an auth-subrequest retry problem and not a backend readiness probe problem.
 
-**Cause.** The pod template of the migrate, createsuperuser and generic Jobs, of the backend CronJobs and of the yhub init-db Job uses
+**Cause.** The pod template of the migrate, createsuperuser and generic Jobs and of the yhub init-db Job uses
 `impress.common.selectorLabels` with the component of the application (`backend`, `yhub`): the same labels as the Service selector. While such a Job
 pod runs it is Ready (no probe), so it becomes an **endpoint of the Service**, and the connections sent to it are refused (nothing listens
 on 8000). Measured on kind, polling the endpoints of `docs-backend` during a `helmfile sync` that re-ran the jobs: the endpoints
 were the backend pod alone, then the backend pod plus `docs-backend-migrate-…` and `docs-backend-createsuperuser-…` (two thirds of the
-connections lost) for as long as the jobs ran (15 of the 44 one-second samples listed the two job pods next to the backend pod, the 29 others the backend pod alone). The same labels also match the
-PodDisruptionBudgets and the PodMonitors (job pods scraped as targets). The same chart is concerned upstream on every `helm upgrade`:
-visitors get 502 during the migration. The jwt-keys Job has its own component (`jwt-keys`) and is not concerned.
+connections lost) for as long as the jobs ran (15 of the 44 one-second samples listed the two job pods next to the backend pod, the 29 others the backend pod alone).
+The same labels also made the pods count in the PodDisruptionBudgets and the PodMonitors (job pods scraped as targets). The same chart is
+concerned upstream on every `helm upgrade`: visitors get 502 during the migration. The backend CronJobs are **not** concerned: upstream
+already labels their pods `backend-cronjob` (`43cc70b6`, for the same reason), and the jwt-keys Job has its own component (`jwt-keys`).
 
-**Fix proposed, not done (it changes the default render, so it waits for the team):** give the Job and CronJob pod templates their own component
-label (for example `backend-job` and `yhub-init-db`) in the pod `labels`, and keep the Job metadata labels. The Deployments' selectors
-are not touched (they are immutable). It is a bug fix independent of OpenShift, an upstream PR candidate of its own (before PR 1 of the split
-analysis).
+### D11 resolved (2026-12-08, `lsn-docs` `017e84ba`, local)
+
+The pod templates of the migrate, createsuperuser and generic Jobs now carry the component `backend-job`, and the init-db Job `yhub-init-db`,
+in the spirit of `backend-cronjob`. The Job metadata labels and the Deployment selectors (immutable) are unchanged. This is **the one
+change of the default render of this series** (three pod label values, no other line), the exception to the byte-identical rule: it fixes a
+defect of the released chart, and the new component is what any selector or NetworkPolicy aimed at those pods needs.
+- **Test:** `tests/openshift.sh` renders every Job, CronJob, Service, PodDisruptionBudget, PodMonitor and ServiceMonitor with the optional parts
+  on, and checks that no Job or CronJob pod label set matches any of the 18 selectors; it fails on the previous templates (it reports the
+  migrate Job matching the Service, the PodDisruptionBudget, the PodMonitor and the ServiceMonitor). 51 checks, all ok.
+- **Kind:** the same endpoint poll, one sample per second from before a `helmfile sync` of the local chart to 30 seconds after the jobs
+  ended: the jobs ran from 21:35:56 to 21:36:16 (local time), and **none of the 41 samples** (which cover that whole window) lists a job pod:
+  the endpoints stay the backend pod alone. The job pods carry `app.kubernetes.io/component=backend-job`.
+- The published chart `6.1.1-startx.4` does not have the fix yet: it is published with the next push of `lsn-docs` `devel`, and the kind pin is
+  then moved again.
+- It is an OpenShift-independent bug fix and the natural first upstream PR ([WP-0011](WP-0011-upstream-contributions.md)): small, with a clear
+  failure case and its test.
