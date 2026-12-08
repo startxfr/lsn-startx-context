@@ -56,7 +56,8 @@ Patches carry fixes and small changes between minors. Channels are `alpha` up to
 
 Prerequisites for the user:
 
-- [ ] By 2026-12-10 (before `v0.1`): give the go-ahead to start the operator scaffold.
+- [x] By 2026-12-10 (before `v0.1`): give the go-ahead to start the operator scaffold
+      (given 2026-12-07; lsn-operator `v0.1.0` tagged 2026-12-08, CI and kind e2e green).
 - [x] Create the Quay organisation `startx_lsn` and the CI robot account `startx_lsn+github`
       (done 2026-12-07).
 - [x] By 2026-12-16 (before `v0.2`, the first release that publishes images): store the robot
