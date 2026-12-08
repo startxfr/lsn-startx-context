@@ -1,0 +1,33 @@
+# Throwaway namespace for the identity tests of WP-0007: RHBK, a CNPG cluster, the Keycloak CR, the realm import.
+# lasuite-prod belongs to lsn-operator and gets its own Keycloak from the operator in v0.5: never use it here.
+# RHBK offers OwnNamespace and SingleNamespace only: one OperatorGroup and one Subscription per platform namespace
+# (baseline rule of WP-0003). Same package, channel and CSV as lasuite-prod (subscriptions/rhbk.yaml), Manual approval.
+# Delete with `oc delete namespace lsn-kc-test` (the volumes have reclaim policy Delete).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lsn-kc-test
+  labels:
+    lsn.startx.fr/purpose: identity-test
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: rhbk-operator
+  namespace: lsn-kc-test
+spec:
+  targetNamespaces:
+    - lsn-kc-test
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: rhbk-operator
+  namespace: lsn-kc-test
+spec:
+  channel: stable-v26.6
+  name: rhbk-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Manual
+  startingCSV: rhbk-operator.v26.6.9-opr.2

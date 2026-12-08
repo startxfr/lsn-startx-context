@@ -1,0 +1,17 @@
+# Database mode 1 of lsn-operator ADR-0014 (managed CNPG cluster in the platform namespace), by hand.
+# CNPG creates the Secret keycloak-db-app (username, password, uri) itself.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: keycloak-db
+  namespace: lsn-kc-test
+spec:
+  instances: 1
+  storage: {size: 2Gi}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  bootstrap:
+    initdb:
+      database: keycloak
+      owner: keycloak

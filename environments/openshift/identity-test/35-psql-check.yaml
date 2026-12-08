@@ -1,0 +1,28 @@
+# Checks the role created in database mode 2: connects with the copied Secret keycloak-db-m2 (values from secretKeyRef, never printed) and prints the role attributes, the owner of the database and a write test.
+apiVersion: batch/v1
+kind: Job
+metadata: {name: psql-m2, namespace: lsn-kc-test}
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: psql
+          image: docker.io/library/postgres:16-alpine
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          env:
+            - {name: PGHOST, valueFrom: {secretKeyRef: {name: keycloak-db-m2, key: host}}}
+            - {name: PGUSER, valueFrom: {secretKeyRef: {name: keycloak-db-m2, key: username}}}
+            - {name: PGDATABASE, valueFrom: {secretKeyRef: {name: keycloak-db-m2, key: database}}}
+            - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: keycloak-db-m2, key: password}}}
+          command: [sh, -c]
+          args:
+            - |
+              psql -v ON_ERROR_STOP=1 -At <<'SQL'
+              select 'user='||current_user||' db='||current_database()||' super='||(select rolsuper from pg_roles where rolname=current_user)||' createdb='||(select rolcreatedb from pg_roles where rolname=current_user);
+              select 'owner of db: '||pg_get_userbyid(datdba) from pg_database where datname=current_database();
+              create table t(x int); insert into t values (1); select 'write ok: '||count(*) from t; drop table t;
+              SQL

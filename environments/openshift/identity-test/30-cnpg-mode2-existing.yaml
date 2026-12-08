@@ -1,0 +1,27 @@
+# Database mode 2 of lsn-operator ADR-0014, by hand: an EXISTING CNPG cluster in ANOTHER namespace, with a role
+# already declared by its owner (other-app), to check that the operator's role is appended and the existing one stays.
+# The role passwords are random, created by mode2.sh through pipes: no password in this file.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lsn-kc-pg
+  labels:
+    lsn.startx.fr/purpose: identity-test
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: shared-pg
+  namespace: lsn-kc-pg
+spec:
+  instances: 1
+  storage: {size: 2Gi}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  managed:
+    roles:
+      - name: other-app
+        ensure: present
+        login: true
+        passwordSecret: {name: other-app-pw}
