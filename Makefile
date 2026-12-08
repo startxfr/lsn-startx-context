@@ -30,6 +30,8 @@ NO_PUSH  ?=
 NO_FETCH ?=
 PUSH     ?=
 SAVE     ?=
+HTML     ?=
+ACTIONS  ?=
 # Commit texts go through the environment, so quotes and emojis stay intact.
 export MSG BODY
 
@@ -47,7 +49,7 @@ help: ## Show the targets and their parameters
 	@printf 'Usage: make <target> [REPO=name] [BRANCH=type/slug] [...]\n\n'
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@printf '\nREPO: a fork (docs, drive, …) or a STARTX repository (startx-context, operator).\n'
-	@printf 'Flags (=1): ALL (stage everything), NO_SYNC, NO_PUSH, NO_FETCH, PUSH, SAVE, CHECK.\n'
+	@printf 'Flags (=1): ALL (stage everything), NO_SYNC, NO_PUSH, NO_FETCH, PUSH, SAVE, HTML, CHECK.\n'
 	@printf 'Forks: %s\n' "$$(awk -F'\t' '!/^#/ && NF>=4 {printf "%s ", $$1}' $(ROOT)/forks.tsv)"
 	@printf 'STARTX repositories: %s\n' "$$(awk -F'\t' '!/^#/ && NF>=4 {printf "%s ", $$1}' $(ROOT)/repos.tsv)"
 
@@ -57,8 +59,8 @@ setup: ## Prepare the workspace (CLAUDE.md, hook, skills); CLONE=1 also clones m
 status: ## lsn-status: state of every repository, or of REPO [NO_FETCH=1]
 	"$(SCRIPTS)/lsn-status.sh" $(fetch_flag) $(REPO)
 
-progress: ## lsn-progress: ADR and WP progress, changes since the last report [SAVE=1 records the new baseline]
-	"$(SCRIPTS)/lsn-progress.sh" $(if $(SAVE),--save)
+progress: ## lsn-progress: ADR and WP progress, changes since the last report [HTML=1 [ACTIONS=file.json] writes the HTML report] [SAVE=1 records the new baseline]
+	"$(SCRIPTS)/lsn-progress.sh" $(if $(SAVE),--save) $(if $(HTML),--html $(if $(ACTIONS),--actions "$(ACTIONS)"))
 
 sync: ## lsn-sync: update main and devel (all, or REPO) [NO_PUSH=1] [REBASE=type/slug with REPO]
 	$(if $(REBASE),$(call require,REPO,REPO=docs REBASE=feat/my-change))

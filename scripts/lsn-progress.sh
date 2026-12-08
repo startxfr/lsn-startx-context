@@ -2,9 +2,13 @@
 # Facts for the progress report on the ADRs and WPs of lsn-startx-context: inventory, and what
 # changed since the last saved report. Read-only unless --save is given.
 #
-# Usage: lsn-progress.sh [--save] [--no-changes]
+# Usage: lsn-progress.sh [--save] [--no-changes] [--html [--actions FILE] [--out FILE] [--lang fr|en]]
 #   --save        record the current state as the baseline of the next report
 #   --no-changes  only the inventory
+#   --html        write the HTML report (summary, progress against the roadmap, next tasks ordered by
+#                 priority and importance). --actions: JSON of the agent (see the lsn-progress skill).
+#                 --out: default ~/.local/state/lsn-progress/progress-<date>.html; refused inside a
+#                 Git repository, the report is never versioned. --lang: default fr.
 #
 # The baseline is .progress.state at the root of lsn-startx-context (git-ignored, local to the
 # person who asks for the reports): the commit, the date, and for each ADR and WP its status and
@@ -12,14 +16,19 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
 
-save=0; changes=1
-for a in "$@"; do
-  case "$a" in
+save=0; changes=1; html=0; actions=""; out=""; lang="fr"
+while (($#)); do
+  case "$1" in
     --save) save=1 ;;
     --no-changes) changes=0 ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
-    *) lsn_die "unknown argument: $a" ;;
+    --html) html=1 ;;
+    --actions) actions="${2:?--actions needs a file}"; shift ;;
+    --out) out="${2:?--out needs a file}"; shift ;;
+    --lang) lang="${2:?--lang needs fr or en}"; shift ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    *) lsn_die "unknown argument: $1" ;;
   esac
+  shift
 done
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -85,6 +94,18 @@ if ((changes)); then
     echo "  last commits on docs/adr and docs/wp:"
     git log --format='  %h %ad %s' --date=short -15 -- docs/adr docs/wp
   fi
+fi
+
+if ((html)); then
+  lsn_require python3
+  [[ -z "$actions" || -f "$actions" ]] || lsn_die "actions file not found: $actions"
+  out="${out:-${XDG_STATE_HOME:-$HOME/.local/state}/lsn-progress/progress-$today.html}"
+  tsv="$(mktemp)"; printf '%s\n' "$inv" > "$tsv"
+  echo
+  python3 -I "$root/scripts/lsn-progress-html.py" --inventory "$tsv" --state "$state" ${actions:+--actions "$actions"} \
+    --root "$root" --out "$out" --lang "$lang" || { rm -f "$tsv"; exit 1; }
+  rm -f "$tsv"
+  lsn_ok "HTML report written (not versioned): $out"
 fi
 
 if ((save)); then
