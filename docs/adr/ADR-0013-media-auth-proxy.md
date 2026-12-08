@@ -44,6 +44,9 @@ Chosen option 1.
   prefix path on any ingress or Route. No controller-specific annotation remains.
 - **On every platform:** the proxy is enabled on Kubernetes too. The legacy annotation mode
   stays available (`mediaProxy.enabled: false`) for backward compatibility upstream.
+  Clarified 2026-12-08: the chart default (`mediaProxy.enabled` unset) follows the `openshift` flag, so an
+  existing upstream install renders unchanged; STARTX deployments (kind environment, lsn-operator) set
+  `mediaProxy.enabled: true` on every platform.
 - **Implementation:** done first in Docs, then reused in Drive, then in Meet and Conversations
   (wave 2 and wave 3).
 
