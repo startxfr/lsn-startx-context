@@ -39,7 +39,8 @@ command and pinned versions.
       `environments/kind/README.md`.
 - [x] Rootless podman: run end to end on 2026-12-08 (RHEL 9, podman, kind v0.29.0). Prerequisites are
       checked by `make doctor`; `make up-bare` needs no ports and no ingress.
-- [ ] Browser check of the done criteria: Keycloak login, a document edited by two sessions.
+- [x] Browser check of the done criteria: Keycloak login, a document edited by two sessions
+      (done by the user on 2026-12-08, everything works).
 
 ## Done criteria
 
