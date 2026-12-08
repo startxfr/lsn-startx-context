@@ -326,3 +326,22 @@ revision 6 from `oci://quay.io/startx_lsn/charts/docs@sha256:9a3f7ebe…`, pods 
 **200 with a session, 403 without, 403 for an unknown key** on the second run. The first run, started a few seconds after `make up` while
 the migrate job was starting, gave 200 then **500 twice** (`connect() failed (111: Connection refused)` to the backend in the auth
 subrequest); it did not come back. Probably the backend refusing for a moment during the rollout: unexplained, to watch.
+
+## Finding D11: Job pods carry the Service selector (2026-12-08)
+
+**Symptom.** The transient 500 of the kind media check right after `make up` (`connect() failed (111: Connection refused)` to the backend, see above).
+Not an auth-subrequest retry problem and not a backend readiness probe problem.
+
+**Cause.** The pod template of the migrate, createsuperuser and generic Jobs, of the backend CronJobs and of the yhub init-db Job uses
+`impress.common.selectorLabels` with the component of the application (`backend`, `yhub`): the same labels as the Service selector. While such a Job
+pod runs it is Ready (no probe), so it becomes an **endpoint of the Service**, and the connections sent to it are refused (nothing listens
+on 8000). Measured on kind, polling the endpoints of `docs-backend` during a `helmfile sync` that re-ran the jobs: the endpoints
+were the backend pod alone, then the backend pod plus `docs-backend-migrate-…` and `docs-backend-createsuperuser-…` (two thirds of the
+connections lost) for as long as the jobs ran (the 15 of 19 samples that listed a job pod). The same labels also match the
+PodDisruptionBudgets and the PodMonitors (job pods scraped as targets). The same chart is concerned upstream on every `helm upgrade`:
+visitors get 502 during the migration. The jwt-keys Job has its own component (`jwt-keys`) and is not concerned.
+
+**Fix proposed, not done (it changes the default render, so it waits for the team):** give the Job and CronJob pod templates their own component
+label (for example `backend-job` and `yhub-init-db`) in the pod `labels`, and keep the Job metadata labels. The Deployments' selectors
+are not touched (they are immutable). It is a bug fix independent of OpenShift, an upstream PR candidate of its own (before PR 1 of the split
+analysis).
