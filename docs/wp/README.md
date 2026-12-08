@@ -30,5 +30,7 @@ Not written yet; create the WP when the work starts.
 - Build images from the `lsn-*` forks and load them into kind.
 - Wave 2 ([ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md)): People chart and Keycloak claims; menshen + find
   on OpenShift; Meet chart + LiveKit exposure (needs an ADR: MetalLB vs `hostnetwork-v2`).
+- Wave 3 warning: Collabora and OnlyOffice call Drive back on `WOPI_SRC_BASE_URL`, the server-to-server hairpin of WP-0004 finding D10 (self-signed router
+  certificate, `301` to HTTPS when called through the Service): plan the internal door of the Docs chart for it ([WP-0005](WP-0005-drive-chart-openshift.md)).
 - Wave 3: Conversations, Dictaphone, meet-whisperx chart (GPU), charts for transfers, projects,
   calendars (SabreDAV image), contacts; Collabora with a dedicated SCC; ClamAV for Messages.

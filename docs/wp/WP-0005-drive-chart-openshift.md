@@ -67,3 +67,33 @@ Drive is simpler than Docs (no collaboration server, no WebSocket) and weaker in
 | OIDC | `OIDC_USER_INFO` (essential claims), `OIDC_STORE_CLAIMS`, `OIDC_USERINFO_FULLNAME_FIELDS`, `OIDC_USERINFO_SHORTNAME_FIELD` | `oidc.preset` with these names |
 | S3 | `AWS_S3_UPLOAD_ACL` defaults to `private`, signed into the upload policy: **an AWS bucket with ACLs disabled may refuse it**, the value `default` skips the ACL; `AWS_S3_DOMAIN_REPLACE` is only for an internal endpoint that differs from the browser's | step 2 on the real bucket answers both |
 | not in the chart | no tests, no schema, no STARTX chart workflow, `src/helm/drive` has no `README` generator run recorded; the helmfile pins chart `0.25.0` while the chart is `1.2.0` | the workflow and tests are step 3 and 4 |
+
+## Malware scanning through file-scanner: assessment (2026-12-09)
+
+Assessment only, as asked; nothing was built or tested.
+
+**What exists**
+- **The backend**: `django-lasuite` 1.0.0 (the version Drive pins) has four malware detection backends: `dummy` (Drive's default), `filescanner`, `icap` and `jcop`. The
+  `filescanner` one submits files to a [suitenumerique/file-scanner](https://github.com/suitenumerique/file-scanner) instance with Ed25519-signed JWTs (the scanner downloads the
+  file **itself, from a storage URL**), and the verdict comes back on a **webhook** that the application mounts (`lasuite.malware_detection.urls`) and the scanner calls.
+- **Drive's side**: `MALWARE_DETECTION_BACKEND` and `MALWARE_DETECTION_PARAMETERS` (a JSON dict) select and configure it; the callback `core.malware_detection.malware_detection_callback`
+  marks the item. The chart already has the two reconciliation CronJobs (`check-pending-malware-analysis-tasks`, `reschedule-processing-malware-analysis`) and metrics of the queue.
+- **The file-scanner chart** is published upstream as OCI (`oci://ghcr.io/suitenumerique/charts/file-scanner`, see the map); lsn-operator has a `FileScanner` kind in wave 1.
+
+**What is missing**
+- **The webhook route is not in Drive `devel`** (= upstream `main` today, `v1.2.0`): the commit `d2e18579` "add file-scanner malware webhook endpoint" (2026-09-03) is only on the upstream branch
+  `feat/filescanner-webhook`, which also has a published image tag `feat-filescanner-webhook`. Until it is merged and released, only `icap`, `jcop` or `dummy` work with Drive.
+- **Parameters the chart should carry**: the scanner URL, the private key (a Secret), the issuer and audience, the callback and `webhook_base_url`, which is the URL **the scanner uses to call Drive**.
+- **The same server-to-server question as D10**: the scanner calls Drive back, so `webhook_base_url` is either the public host (a hairpin through the router, with the lab's self-signed certificate that
+  the scanner would have to trust) or the backend Service (Django then answers `301` to HTTPS: no `X-Forwarded-Proto`, and `400` for an unknown Host). It needs the **internal door** of the Docs chart
+  (`mediaProxy.internal`) or an equivalent. The scanner also must reach the object storage to download the file (egress to AWS S3 from the scanner pods, a presigned URL).
+
+**Recommendation**: not in this WP. Wait for the upstream release of the webhook, then treat it with the file-scanner chart, the `FileScanner` resource of the operator and the internal door, in
+the integration WP ([WP-0008](WP-0008-mvp-integration-openshift.md)) or in its own WP. The done criterion "the upload is scanned by file-scanner" of this WP stays unmet until then; the chart
+keeps `dummy` and all the other backends configurable through `backend.envVars`.
+
+## Wave 3 warning: WOPI editors call Drive back
+
+Collabora (and OnlyOffice) call Drive on `WOPI_SRC_BASE_URL`, a server-to-server call from the editor to Drive. Through the public host this is the hairpin of finding D10
+(the router's certificate may be self-signed in a lab or private in a customer cluster, which the editor would refuse), through the Service it is the `301` and `400` of D10.
+Plan for the internal door of the Docs chart (or an equivalent) in the WOPI work, before wave 3.
