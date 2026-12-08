@@ -67,6 +67,14 @@ Drive and Messages are not deployed on the SNO. Details in the install log below
   mailbox appears as a Keycloak user.
 - A ProConnect integration test account logs in to the three apps through the broker.
 
+## Open points
+
+- **`acr` above `eidas1`:** the apps must send `claims` (`OIDC_AUTH_REQUEST_EXTRA_PARAMS`); Keycloak forwards it with `forwardParameters: claims`
+  (see [the ProConnect section](#proconnect-what-keycloaks-generic-oidc-provider-does-2026-12-08-fake-upstream)). Decide before ProConnect MFA becomes
+  mandatory on 2027-02-28.
+- **`nonce` of 22 characters** against the 32 that the ProConnect documentation asks for: test with the real integration platform, fallback `disableNonce`.
+- **ProConnect integration credentials** (DataPass) and the DataPass procedure: waiting for the user.
+
 ## Upstream contribution
 
 None planned. A later option is to propose that Messages replace its script mapper with
