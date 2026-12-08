@@ -41,6 +41,15 @@ The scenario passes on both topologies:
 2. Attach a Drive file in Messages.
 3. Upload an infected test file (EICAR); file-scanner rejects it.
 
+## Open points
+
+- **The file-scanner webhook of Drive is not released.** The route that receives the scanner's verdict (`lasuite.malware_detection.urls`) is the upstream commit `d2e18579`
+  "add file-scanner malware webhook endpoint", only on the branch `feat/filescanner-webhook` (image tag `feat-filescanner-webhook`); Drive `devel` (= `main`, `v1.2.0`) does not have it.
+  The scan of Drive uploads (done criterion 3) and the Drive part of the file-scanner overlay wait for its release. Wiring and assessment: [WP-0005](WP-0005-drive-chart-openshift.md#malware-scanning-through-file-scanner-assessment-2026-12-09).
+- **The scanner calls the applications back** (webhook), and downloads the file from the storage: the same server-to-server question as finding D10 of [WP-0004](WP-0004-docs-chart-openshift.md).
+  `webhook_base_url` must not be the public host (the lab's router certificate is self-signed) nor the bare backend Service (`301` to HTTPS, `400` for the Host): it needs the **internal door**
+  pattern of the Docs chart (`mediaProxy.internal`: `X-Forwarded-Proto: https` and the public Host) on the Drive chart, or an equivalent, and egress from the scanner to the object storage.
+
 ## Upstream contribution
 
 None directly; see WP-0004, WP-0005 and WP-0006.

@@ -31,12 +31,13 @@ Upload, sharing, download and preview work. The same chart still installs on kin
 - [ ] `oidc.preset` with Drive's variable names (`OIDC_USER_INFO`, `OIDC_STORE_CLAIMS`).
 - [ ] Document the S3 requirements: a public endpoint, `AWS_S3_DOMAIN_REPLACE`, CORS on the bucket.
 - [ ] Fix the environment variable names in the example values (`OIDC_USERINFO_*`).
-- [ ] Wire malware detection to file-scanner (django-lasuite backend).
+- ~~Wire malware detection to file-scanner (django-lasuite backend).~~ Moved to [WP-0008](WP-0008-mvp-integration-openshift.md), after the upstream webhook is released
+      (see the [assessment](#malware-scanning-through-file-scanner-assessment-2026-12-09)).
 
 ## Done criteria
 
-- On SNO: a browser can upload a file, share it, download it and preview it. The upload is scanned
-  by file-scanner.
+- On SNO: a browser can upload a file, share it, download it and preview it. (The scan of the upload by file-scanner is checked in
+  [WP-0008](WP-0008-mvp-integration-openshift.md), once the upstream webhook is released.)
 - On kind: the same scenario works with `openshift: false`.
 
 ## Upstream contribution
@@ -88,9 +89,8 @@ Assessment only, as asked; nothing was built or tested.
   the scanner would have to trust) or the backend Service (Django then answers `301` to HTTPS: no `X-Forwarded-Proto`, and `400` for an unknown Host). It needs the **internal door** of the Docs chart
   (`mediaProxy.internal`) or an equivalent. The scanner also must reach the object storage to download the file (egress to AWS S3 from the scanner pods, a presigned URL).
 
-**Recommendation**: not in this WP. Wait for the upstream release of the webhook, then treat it with the file-scanner chart, the `FileScanner` resource of the operator and the internal door, in
-the integration WP ([WP-0008](WP-0008-mvp-integration-openshift.md)) or in its own WP. The done criterion "the upload is scanned by file-scanner" of this WP stays unmet until then; the chart
-keeps `dummy` and all the other backends configurable through `backend.envVars`.
+**Decision (lsn-main, 2026-12-09)**: out of this WP. The task and the done criterion moved to [WP-0008](WP-0008-mvp-integration-openshift.md), to do after the upstream release of the webhook, with the
+file-scanner chart, the `FileScanner` resource of the operator and the internal door. The chart keeps `dummy` and all the other backends configurable through `backend.envVars`.
 
 ## Wave 3 warning: WOPI editors call Drive back
 
