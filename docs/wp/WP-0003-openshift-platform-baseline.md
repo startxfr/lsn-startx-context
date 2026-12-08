@@ -1,8 +1,8 @@
 # WP-0003: OpenShift platform baseline (wave 0)
 
-- Status: ready
+- Status: in progress (assets drafted, nothing applied to a cluster)
 - Owner: lsn-assist (Claude session, coordinated by lsn-main)
-- Created: 2026-12-07 · Updated: 2026-12-07
+- Created: 2026-12-07 · Updated: 2026-12-08
 - Related: [ADR-0009](../adr/ADR-0009-openshift-target-platforms.md), [ADR-0010](../adr/ADR-0010-infrastructure-providers.md),
   [platform building blocks](../analysis/openshift-readiness/platform-building-blocks.md)
 
@@ -26,6 +26,8 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
 - [ ] Install the operators from OperatorHub (Subscriptions as YAML) and pin their channels and versions.
 - [ ] Find the S3 for SNO: a customer-like external S3 reachable from browsers, with its Route, TLS and CORS.
 - [ ] Set up a MetalLB `IPAddressPool` and an `L2Advertisement`. Test a TCP LoadBalancer Service on port 25 with `externalTrafficPolicy: Local`.
+      MetalLB L2 cannot work on AWS: the SNO tests the AWS NLB instead; proposal and decision in
+      [environments/openshift/README.md](../../environments/openshift/README.md#3-open-decisions-for-lsn-main).
 - [ ] Run OpenSearch with `setVMMaxMapCount: false` plus a Tuned profile.
 - [ ] Enable user workload monitoring and check that a ServiceMonitor is scraped.
 - [ ] List the community equivalents on OKD 4.22 and test at least Keycloak and cert-manager there.
@@ -132,3 +134,12 @@ install: the first certificate rotation happens then.
 
 ODF is not available on SNO; LVM Storage provides block volumes there. On AWS, the `gp3-csi`
 StorageClass is enough.
+
+## Batch 1 (drafts, 2026-12-08)
+
+In [environments/openshift/](../../environments/openshift/README.md): `scripts/preflight.sh`, read-only checks to
+run first on the SNO (version, node and capacity, StorageClass, catalogs and package channels, router and
+ingress domain, proxy, network and MetalLB feasibility, monitoring, OLM, tuning), and drafts of the
+Subscriptions (cert-manager, CloudNativePG, RHBK; MetalLB and External Secrets optional) pinned by
+`installPlanApproval: Manual` + `startingCSV`. Tested against a fake `oc` only. Nothing is applied before
+`lsn-main` has validated the batch. Access to the lab: in the team vault, never in this repository.

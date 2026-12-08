@@ -1,0 +1,30 @@
+# Red Hat build of Keycloak operator (RH, ADR-0010 and ADR-0011, standard image). DRAFT, NOT APPLIED.
+# The operator watches its own namespace: the Keycloak CR lives in the same namespace, unless lsn-operator's
+# design says otherwise (to align with lsn-operator before the first install).
+# Pin: installPlanApproval Manual + startingCSV. VERIFY: package name and channel (docs: 26.4).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rhbk-operator
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: rhbk-operator
+  namespace: rhbk-operator
+spec:
+  targetNamespaces:
+    - rhbk-operator
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: rhbk-operator
+  namespace: rhbk-operator
+spec:
+  channel: stable-v26.4                  # VERIFY (docs: Keycloak 26.4)
+  name: rhbk-operator                    # VERIFY package name
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Manual
+  # startingCSV: rhbk-operator.v26.4.X     # TODO from preflight, then it is the pin

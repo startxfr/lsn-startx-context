@@ -1,0 +1,7 @@
+# Safety net: a kubeconfig, an installer directory or a pull secret must never be committed here.
+# Keep them in the team vault, and pass KUBECONFIG=<path> to a command only.
+kubeconfig*
+*.kubeconfig
+auth/
+*pull-secret*
+install-config.yaml

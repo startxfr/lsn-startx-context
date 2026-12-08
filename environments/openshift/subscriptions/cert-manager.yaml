@@ -1,0 +1,31 @@
+# cert-manager Operator for Red Hat OpenShift (RH, ADR-0010). DRAFT, NOT APPLIED: reviewed by lsn-main first.
+# Pin: installPlanApproval Manual + startingCSV. Fill startingCSV (and check the channel) from the output of
+# scripts/preflight.sh, "packages of ADR-0010", then approve the InstallPlan by hand.
+# VERIFY against the catalog: package name, channel, OwnNamespace OperatorGroup.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cert-manager-operator
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: openshift-cert-manager-operator
+  namespace: cert-manager-operator
+spec:
+  targetNamespaces:
+    - cert-manager-operator
+  upgradeStrategy: Default
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: openshift-cert-manager-operator
+  namespace: cert-manager-operator
+spec:
+  channel: stable-v1                     # VERIFY (docs: stable-v1)
+  name: openshift-cert-manager-operator  # VERIFY package name
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Manual
+  # startingCSV: openshift-cert-manager-operator.v1.X.Y   # TODO from preflight, then it is the pin

@@ -1,0 +1,16 @@
+# CloudNativePG (community operator, ADR-0010). DRAFT, NOT APPLIED: reviewed by lsn-main first.
+# Global operator: installed in openshift-operators, which already has an AllNamespaces OperatorGroup.
+# Pin: installPlanApproval Manual + startingCSV (from scripts/preflight.sh, "packages of ADR-0010").
+# VERIFY against the catalog: package name and channel. The docs we read are for CloudNativePG 1.29.
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: cloudnative-pg
+  namespace: openshift-operators
+spec:
+  channel: stable-v1                     # VERIFY: a minor-specific channel (stable-v1.29) pins tighter, if it exists
+  name: cloudnative-pg                   # VERIFY package name
+  source: community-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Manual
+  # startingCSV: cloudnative-pg.v1.X.Y     # TODO from preflight, then it is the pin
