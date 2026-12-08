@@ -333,6 +333,9 @@ Decision: [ADR-0020](../adr/ADR-0020-opensearch-dedicated-scc.md), dedicated SCC
 - Note for the clients (Messages): the Secret `opensearch-ca` holds the CA **private key** (`ca.key`) next to `ca.crt`. A client must mount `ca.crt` only
   (`smoke-client.yaml` does, with `items`).
 - Cleanup: the namespace `lsn-opensearch-test` was deleted (volumes released). **Kept**: the SCC, the Tuned object and the node label, the operator in `opensearch-operator`.
-- The ServiceAccount, Role and RoleBinding of `rbac-per-namespace.yaml` were **not** applied to `lasuite-prod` yet: the action was refused by the permission check of this
-  session. It needs the user's explicit go (a namespace now adopted by lsn-operator's `SuitePlatform`).
+- The ServiceAccount `opensearch`, Role and RoleBinding `use-scc-lsn-opensearch` of `rbac-per-namespace.yaml` were **applied to `lasuite-prod` by the user on 2026-12-08**
+  (the command was refused by the permission check of lsn-assist's session; the namespace is now adopted by lsn-operator's `SuitePlatform`). Checked read-only afterwards:
+  `use` on the SCC is `yes` for `lasuite-prod:opensearch` and `no` for `lasuite-prod:default`. No OpenSearch cluster exists in `lasuite-prod` yet.
+- Finding to carry to lsn-operator and to the Messages chart: the operator's Secret `<cluster>-ca` holds the CA **private key** (`ca.key`) next to `ca.crt`; clients
+  mount `ca.crt` only. lsn-main told lsn-operator.
 
