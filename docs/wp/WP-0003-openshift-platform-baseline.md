@@ -295,3 +295,19 @@ Plan: [environments/openshift/opensearch/](../../environments/openshift/opensear
   `restricted-v2` assigns the `fsGroup`, so the CSI volume is writable without the chown. No SCC is granted (neither `anyuid` nor `nonroot-v2`).
   The step is stopped until lsn-main agrees.
 
+### OpenSearch, step 3 resumed: second failure, the image needs UID 1000 (13:19 to 13:27 UTC)
+
+- `SKIP_INIT_CONTAINER=true` set on the operator (`manager.extraEnv`, `helm upgrade`, revision 2, same chart 3.0.14): the new `StatefulSet` has no init container.
+  The operator did **not** update the existing `StatefulSet` and, after I deleted it, it did not recreate it either (it waits on its own `securityconfig-update`
+  job, which waits for a cluster that does not exist). Allowed in the test namespace, so I deleted the `OpenSearchCluster` and its Pending volume and applied
+  the same draft again: the pods were created.
+- **The pods now pass `restricted-v2`**: `runAsUser` and `fsGroup` are the UID assigned by the SCC (1000820000), `runAsNonRoot`, capabilities dropped, no privilege.
+- **Second failure, at start:** the containers crash with `./opensearch-docker-entrypoint.sh: Permission denied` (data pod and bootstrap pod,
+  `CrashLoopBackOff`). Cause, read in the image `docker.io/opensearchproject/opensearch:2.19.2` (inspected locally with podman): `/usr/share/opensearch` is
+  `drwx------ 1000:1000`, so only UID 1000 can enter the working directory; the files inside are `rwxr-xr-x` but unreachable. The image is not usable with an
+  arbitrary UID, so `restricted-v2` cannot run it, with or without the init container.
+- Options, **none applied**, for lsn-main: (1) the draft sets `general.podSecurityContext` to `runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000,
+  runAsNonRoot: true` and the cluster's ServiceAccount is allowed a SCC that accepts UID 1000: the built-in `nonroot-v2` (any non-root UID) or a dedicated
+  SCC that only allows `MustRunAs` UID 1000 and fsGroup 1000, with no other privilege (narrower, preferred over `nonroot-v2`, never `anyuid`); (2) an image rebuilt
+  with group-writable and group-executable permissions (`g=u`), which we do not have; (3) another distribution of the image, not found.
+
