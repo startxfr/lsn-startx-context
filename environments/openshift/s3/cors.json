@@ -1,0 +1,12 @@
+{
+  "CORSRules": [
+    {
+      "ID": "browser-uploads-from-the-apps",
+      "AllowedOrigins": ["https://*.apps.lsnsno.startx.fr"],
+      "AllowedMethods": ["PUT"],
+      "AllowedHeaders": ["*"],
+      "ExposeHeaders": ["ETag"],
+      "MaxAgeSeconds": 3000
+    }
+  ]
+}
