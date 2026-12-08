@@ -51,8 +51,9 @@ collaborative editing and attachments all work, and the same chart still install
 - On SNO, under `restricted-v2`: log in, edit a document with two browsers, upload and download an attachment.
 - On kind: same result with `openshift: false`.
 
-**Status (2026-12-08):** SNO criterion checked in a browser by the user (see below); kind criterion proven by the media checks and the
-identical render, the browser check on kind with the STARTX chart is not done yet.
+**Status (2026-12-08):** SNO criterion checked in a browser by the user (see below). Kind: the user reported "ça marche sur kind" the same day, when
+kind ran the STARTX chart `6.1.1-startx.3` with the media proxy: **login and editing checked by the user**; the attachment on kind was not
+stated, and is covered by the media checks (200 with a session, 403 without, 403 unknown key) and the identical `openshift: false` render.
 
 ## Upstream contribution
 
