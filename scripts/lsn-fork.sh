@@ -96,3 +96,16 @@ fi
 
 clone_fork "$name"
 "$LSN_CONTEXT_DIR/scripts/lsn-devel.sh" --push "$name"
+
+# Upstream workflows that publish to upstream registries or services fail on a fork, which has
+# none of their secrets: disable them (a GitHub setting, the files stay identical to upstream).
+# The list is in docs/workflow.md, "Upstream workflows disabled on the forks".
+upstream_publish_re='/(docker-hub|release-helm-chart|crowdin_upload)\.ya?ml$'
+gh workflow list -R "$fork" --all --json path,state --jq '.[] | select(.state == "active") | .path' 2>/dev/null \
+  | grep -E "$upstream_publish_re" | while read -r path; do
+      if gh workflow disable "${path##*/}" -R "$fork" >/dev/null 2>&1; then
+        lsn_ok "disabled upstream workflow $path on $fork"
+      else
+        lsn_warn "could not disable $path on $fork"
+      fi
+    done || true

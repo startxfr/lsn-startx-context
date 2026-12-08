@@ -122,3 +122,20 @@ script. Run `make help` for the list, for example
 | [startxfr/lsn-messages](https://github.com/startxfr/lsn-messages) | [suiteterritoriale/messages](https://github.com/suiteterritoriale/messages) |
 
 The source of truth is [`forks.tsv`](../forks.tsv); update this table when a fork is added.
+
+## Upstream workflows disabled on the forks
+
+Upstream workflows that publish to upstream registries or services fail on a fork, which has none of
+their secrets. They are disabled with `gh workflow disable` (user decision of 2026-12-09). It is a
+GitHub setting, so the workflow files stay identical to upstream and syncs never conflict.
+`lsn-fork.sh` disables them on every new fork, and again when it is run on an existing one.
+
+| Fork | Disabled workflows |
+|---|---|
+| lsn-docs | `release-helm-chart.yaml` (Release Chart), `docker-hub.yml` (Docker Hub Workflow), `crowdin_upload.yml` (Update crowdin sources) |
+| lsn-drive | `release-helm-chart.yaml` (Release Chart) |
+| lsn-meet | `docker-hub.yml` (Docker images) |
+
+The STARTX workflow `startx-chart-oci.yml` and the upstream CI (tests, lint) stay active. If a new upstream
+workflow starts failing after a sync, disable it the same way and add it here and to the pattern in
+`lsn-fork.sh`.
