@@ -62,12 +62,18 @@ fi
 
 # inotify limits (kind known issues): too low, pods such as ingress-nginx crash with "too many open files"
 echo "== inotify"
+# the fix writes only the settings that are below their target, at the target value: never lowers one
+inotify_conf=""
+for kv in max_user_instances:512 max_user_watches:524288; do
+  k="${kv%%:*}"; want="${kv##*:}"
+  (($(sysctl -n "fs.inotify.$k" 2>/dev/null || echo 0) >= want)) || inotify_conf+="fs.inotify.$k = $want\\n"
+done
 for kv in max_user_instances:512 max_user_watches:524288; do
   k="${kv%%:*}"; want="${kv##*:}"
   have="$(sysctl -n "fs.inotify.$k" 2>/dev/null || echo 0)"
   if ((have >= want)); then pass "fs.inotify.$k=$have (>= $want)"
   else fail "fs.inotify.$k=$have is below $want (pods crash with 'too many open files')" \
-    "as root: printf 'fs.inotify.max_user_instances = 512\nfs.inotify.max_user_watches = 524288\n' > /etc/sysctl.d/99-inotify.conf && sysctl --system"; fi
+    "as root: printf '$inotify_conf' > /etc/sysctl.d/99-inotify.conf && sysctl --system"; fi
 done
 
 if ! ((bare)); then
