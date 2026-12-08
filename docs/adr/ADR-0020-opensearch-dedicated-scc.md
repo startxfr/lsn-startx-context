@@ -44,10 +44,16 @@ Chosen option 1.
   context (`general.podSecurityContext`).
 - **Ownership.** The SCC is cluster-scoped. It is part of the OpenSearch baseline, like the operator, not of
   a platform.
-- **Binding.** The SCC is granted through a RoleBinding in the namespace of each OpenSearch cluster,
-  limited to that cluster's ServiceAccount, never to a whole namespace.
-- **lsn-operator** does not create the SCC. Where an OpenSearch cluster is needed and the SCC is missing,
-  lsn-operator reports it.
+- **Binding.** The baseline grants the SCC, per platform namespace, like the per-namespace RHBK
+  Subscription. It pre-creates:
+  - a ServiceAccount with a fixed name, `opensearch`;
+  - a Role with `use` on `securitycontextconstraints/lsn-opensearch`;
+  - a RoleBinding of that Role to that ServiceAccount only, never to a group or a whole namespace.
+
+  The OpenSearch clusters that lsn-operator creates use that ServiceAccount (`general.serviceAccount`).
+- **lsn-operator** creates no SCC, Role or RoleBinding, and holds no `use` right on SCCs. Where an
+  OpenSearch cluster is needed and the SCC or the ServiceAccount binding is missing, it reports
+  `ProviderMissing`.
 
 ## Consequences
 
