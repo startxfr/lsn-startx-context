@@ -26,7 +26,8 @@ command and pinned versions.
 - [x] Check prerequisites on a workstation: docker or podman, kind, kubectl, helm, mkcert
       (`make doctor`, also cgroups, ports, inotify).
 - [ ] Reproduce the upstream guide by hand with `lsn-docs/bin/start-kind.sh` and
-      note every deviation.
+      note every deviation. Compared with the script, not run: it would clash with the running
+      cluster (registry `kind-registry`, host ports 80/443); see the Notes.
 - [x] Choose the tooling in `environments/kind/` (Makefile + helmfile proposed) and
       pin the versions of kind node image, ingress-nginx, dev-backend and docs charts.
 - [x] Write the kind cluster config and the CoreDNS rewrite so `*.127.0.0.1.nip.io`
@@ -64,5 +65,23 @@ a fix in `lsn-docs` before any PR.
   captured pod traffic to `10.96.0.1:443`); longer ingress-nginx probe timeouts;
   `fs.inotify.max_user_instances` raised to 512 on the host. Doctor checks were added for the last two
   host settings.
-- Upstream kind script uses node image `kindest/node:v1.27.3`; check whether a
-  newer one works.
+- Node image: the upstream script (`create_cluster.sh`, fetched by `lsn-docs/bin/start-kind.sh`) does not
+  pin one and takes the default of the installed kind; we pin `kindest/node:v1.33.1` by digest, and it works.
+- Checks on 2026-12-08 (lsn-assist): `https://docs.127.0.0.1.nip.io/api/v1.0/authenticate/` answers 302 to
+  the Keycloak realm `docs`; the Docs backend reaches Keycloak over HTTPS with `requests` and the mkcert CA
+  (`certifi` ConfigMap), so no certificate check is disabled. A browser login is still to be done.
+- Deviations from the upstream script, from a line-by-line comparison (script not run):
+  - ingress-nginx: Helm chart pinned in `versions.yaml`, on NodePorts 30080/30443, instead of the `main`
+    static manifest of the kind provider with `hostPort`; no `nginx-errors` custom default backend and no
+    `custom-http-errors`, so error pages are the controller defaults.
+  - Registry `registry:3.1.3` pinned instead of `registry:2`; same `localhost:5001` alias and
+    `local-registry-hosting` ConfigMap.
+  - Certificates in `environments/kind/.tls/` (git-ignored), not `/tmp`; `mkcert -install` is a manual step
+    checked by `make doctor`, not run by the script. No `mkcert` Secret in the application namespace and no
+    `certifi` Secret: only the ConfigMap that the Docs dev values mount.
+  - `certifi` bundle taken from the pinned tag in `versions.yaml`, not from `master`.
+  - CoreDNS: the Corefile rewrite escapes the dots and keeps two replicas; the script scales to one.
+  - Release order and readiness through helmfile `needs` and `wait`, not a polling loop over all pods.
+  - Cluster `lsn` and namespaces `dev-backend` and `docs`, not `suite` and the application name; the
+    kubectl current namespace is not changed.
+  - Root cause of the `hostPort` change: the 443 rule caught pod traffic to `10.96.0.1:443`.
