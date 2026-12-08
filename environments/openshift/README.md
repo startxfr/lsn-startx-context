@@ -88,7 +88,10 @@ Exit status: 0 when there is no FAIL (warnings allowed).
    **Namespace ownership:** the baseline creates `lasuite-prod` before any SuitePlatform exists. When
    lsn-operator later reconciles a SuitePlatform there, it must **adopt** that existing namespace and never
    delete or prune it, because the RHBK operator lives in it. Confirmed by lsn-operator (2026-12-08): it adopts a
-   pre-existing namespace, only adds its labels, sets no ownerReference, never deletes it, and never reads or
+   pre-existing namespace, only adds the label `lasuite.startx.fr/platform=<name>` (it sets
+   `app.kubernetes.io/managed-by` only on a namespace it creates), sets no ownerReference, never deletes it, and never reads or
    changes OperatorGroups and Subscriptions; its prune only touches its own inventory. Covered by an envtest case.
+   The baseline therefore sets **no** `lasuite.startx.fr/*` label on `lasuite-prod`: a value other than the
+   SuitePlatform name would make the platform report `NamespaceConflict`.
 5. **Subscriptions**: `installPlanApproval: Manual`; `startingCSV` is filled from the preflight output and
    `lsn-main` reviews the filled files before anything is applied.

@@ -12,6 +12,8 @@
 #
 # Pin: installPlanApproval Manual + startingCSV (from the preflight, then recorded in WP-0003: lsn-operator
 # WP-0004 pins against the tested version). VERIFY: package name and channel (docs: 26.4).
+# No lasuite.startx.fr/* label here: lsn-operator adds lasuite.startx.fr/platform=<SuitePlatform name> itself, and a
+# different value would make the platform report NamespaceConflict. Do not set app.kubernetes.io/managed-by either.
 apiVersion: v1
 kind: Namespace
 metadata:
