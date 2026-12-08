@@ -338,8 +338,8 @@ defect of the released chart, and the new component is what any selector or Netw
 - **Test:** `tests/openshift.sh` renders every Job, CronJob, Service, PodDisruptionBudget, PodMonitor and ServiceMonitor with the optional parts
   on, and checks that no Job or CronJob pod label set matches any of the 18 selectors; it fails on the previous templates (it reports the
   migrate Job matching the Service, the PodDisruptionBudget, the PodMonitor and the ServiceMonitor). 51 checks, all ok.
-- **Kind:** the same endpoint poll, one sample per second from before a `helmfile sync` of the local chart to 30 seconds after the jobs
-  ended: the jobs ran from 21:35:56 to 21:36:16 (local time), and **none of the 41 samples** (which cover that whole window) lists a job pod:
+- **Kind:** the same endpoint poll, about one sample per second, from before a `helmfile sync` of the local chart to 40 seconds after the
+  jobs ended (21:35:53 to 21:36:59, local time): the jobs ran from 21:35:56 to 21:36:16, and **none of the 60 samples** lists a job pod:
   the endpoints stay the backend pod alone. The job pods carry `app.kubernetes.io/component=backend-job`.
 - The published chart `6.1.1-startx.4` does not have the fix yet: it is published with the next push of `lsn-docs` `devel`, and the kind pin is
   then moved again.
