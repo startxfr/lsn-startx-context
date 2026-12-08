@@ -24,7 +24,7 @@ KUBECONFIG=<path> environments/openshift/scripts/preflight.sh --expect 4.22 --ar
 ```
 
 It only runs `get`, `describe`, `api-resources`, `version`, `whoami` and `auth can-i` (every call goes
-through a guard that refuses anything else), refuses a cluster that is not OpenShift (for example kind),
+through a guard that refuses anything else, any call naming Secrets, and `--raw`), refuses a cluster that is not OpenShift (for example kind),
 and masks credentials of proxy URLs. It reports:
 
 | Check | What it tells |
@@ -62,25 +62,22 @@ Exit status: 0 when there is no FAIL (warnings allowed).
   taken from the documentation and are marked `VERIFY`, because they could not be read from a catalog yet.
 - `kustomization.yaml` lists the three required ones. **Not applied before the review.**
 
-## 3. Open decisions (for lsn-main)
+## 3. Decisions of 2026-12-08 (lsn-main) and open points
 
 1. **MetalLB L2 cannot work on AWS.** A VPC does not forward ARP and gives no spare IPs in the node
-   subnet, and the preflight says so on any cloud platform. The WP-0003 task "MetalLB `IPAddressPool` and
-   `L2Advertisement`, TCP LoadBalancer on port 25" therefore cannot run on the AWS SNO. Proposal:
-   - On AWS, test the **cloud load balancer**: a `Service` of type `LoadBalancer` with
-     `service.beta.kubernetes.io/aws-load-balancer-type: nlb` and `externalTrafficPolicy: Local`,
-     `port: 25`, `targetPort: 2525` (a non-root pod cannot bind 25), in front of a throwaway TCP echo
-     pod in its own namespace. Success: the NLB gets a hostname, a TCP connection to port 25 from
-     outside reaches the pod, and the pod sees the client address (source IP preserved by `Local`).
-     Delete the namespace afterwards. Needs a write on the cluster: part of the reviewed install batch.
-   - Outbound port 25 is blocked by default on EC2: the SMTP relay on 587 (SES) is a separate test.
-   - MetalLB itself is tested only on a lab that is not a cloud VPC (bare metal or vSphere), if one exists.
-     **Where does the compact lab run?** If it is also on AWS, MetalLB cannot be tested on any current lab:
-     decide whether to leave it to a later lab, and say so in WP-0010 (gate of `v1.0.0-rc.1`).
-2. **The building-blocks page is too broad**: "MetalLB works on SNO, compact and bare metal" and
-   "SNO: MetalLB L2 works" should say "on bare metal and vSphere; on cloud use the provider's LB".
-   ADR-0010 and WP-0003 already say it. Proposal: fix the page and the topology note.
-3. **The default router** on an IPI install on AWS publishes through a Classic ELB unless the
-   IngressController asks for an NLB: the preflight shows `awsLB`. No change proposed, to be aware of.
-4. **RHBK namespace**: `rhbk-operator` is a placeholder until the lsn-operator design says where the
-   Keycloak CR and the operator live.
+   subnet, and the preflight says so on any cloud platform. Decided: the port 25 task of WP-0003 tests the
+   **AWS NLB** on the SNO, as a write, only after `lsn-main` has validated the preflight output:
+   - a `Service` of type `LoadBalancer` with `service.beta.kubernetes.io/aws-load-balancer-type: nlb` and
+     `externalTrafficPolicy: Local`, `port: 25`, `targetPort: 2525` (a non-root pod cannot bind 25), in front of
+     a throwaway TCP echo pod in its own namespace;
+   - success: the NLB gets a hostname, a TCP connection to port 25 from outside reaches the pod, and the pod
+     sees the client address; then the namespace is deleted;
+   - outbound port 25 is blocked by default on EC2: the SMTP relay on 587 (SES) is a separate test.
+2. **Where does the compact lab run?** Not decided by the user. To settle before the `v1.0.0-rc.1` gate
+   (2027-02-15). MetalLB L2 needs a bare-metal or vSphere lab; AWS cannot provide one. Recorded in WP-0003.
+3. **The default router** on an IPI install on AWS publishes through a Classic ELB unless the IngressController
+   asks for an NLB: the preflight shows `awsLB`. No change, to be aware of.
+4. **RHBK namespace**: `rhbk-operator` stays a placeholder until the lsn-operator design (its WP-0004,
+   identity) fixes where the operator and the Keycloak CR live.
+5. **Subscriptions**: `installPlanApproval: Manual`; `startingCSV` is filled from the preflight output and
+   `lsn-main` reviews the filled files before anything is applied.
