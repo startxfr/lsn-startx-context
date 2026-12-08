@@ -34,8 +34,8 @@ docs:
   chart: 6.1.1             # upstream released chart, https://suitenumerique.github.io/docs/ (chartSource: upstream)
   startx:
     chart: oci://quay.io/startx_lsn/charts/docs   # public, anonymous pull
-    version: 6.1.1-startx.4  # <upstream version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
-    digest: sha256:9a3f7ebee0207959cd647335591514c875443c8bbb5b53d3281d747043201b23   # the chart is pulled by this digest (helmfile accepts it); version is the readable name
+    version: 6.1.1-startx.5  # <upstream version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
+    digest: sha256:af39abd974ddf61b4492ad0a12c321f817a01c483dd15ae0a25c771a29bfa593   # the chart is pulled by this digest (helmfile accepts it); version is the readable name
   imageTag: v6.1.1         # lasuite/impress-{backend,frontend,y-provider,yhub}
   chartPath: ""            # a path to a chart directory (lsn-docs/src/helm/impress) beats both: `make up DOCS_CHART=<absolute path>`, for chart development
   namespace: docs

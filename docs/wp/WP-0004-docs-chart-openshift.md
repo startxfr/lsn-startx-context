@@ -345,3 +345,14 @@ defect of the released chart, and the new component is what any selector or Netw
   then moved again.
 - It is an OpenShift-independent bug fix and the natural first upstream PR ([WP-0011](WP-0011-upstream-contributions.md)): small, with a clear
   failure case and its test.
+
+## Both environments on the published chart (2026-12-08, `startx.5`)
+
+Chart `oci://quay.io/startx_lsn/charts/docs` `6.1.1-startx.5`, digest `sha256:af39abd974ddf61b4492ad0a12c321f817a01c483dd15ae0a25c771a29bfa593`
+(anonymous pull checked, `backend-job` in the migrate template), pushed with the fix of D11. **No environment runs a local chart path any more.**
+- **Kind:** pin moved in `environments/kind/versions.yaml`; `make up` from the existing cluster, `docs` at revision 9 from the chart by digest, pods and
+  ingress-nginx Ready. Endpoint poll of `docs-backend` around the `make up` (21:38:55 to 21:40:12, 69 samples, the jobs ran about 21:39:16 to 21:39:40):
+  **none lists a job pod**. Media checks through ingress-nginx: 200 with a session, 403 without, 403 for an unknown key.
+- **SNO test namespace:** `helm upgrade --install docs oci://…@sha256:af39abd9…` with the same overlay (revision 9): yhub and y-provider at
+  `http://docs-media-proxy:8081`; the WebSocket upgrade answers **101**; `/`, `/api/v1.0/config/`, `/admin/login/` answer 200; media 200 with a session,
+  403 without, 403 for an unknown key. The test bed README now installs the published chart.

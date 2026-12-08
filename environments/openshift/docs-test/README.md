@@ -17,7 +17,9 @@ the platform of lsn-operator (`lasuite-prod` belongs to it) and nothing here is 
 export KUBECONFIG=~/.kube/lsnsno.kubeconfig        # for the shell of the test only
 oc apply -f 00-namespace.yaml && ./secrets.sh
 oc apply -f 10-postgres.yaml -f 20-valkey.yaml -f 30-minio.yaml -f 40-keycloak.yaml
-helm upgrade --install docs <path>/lsn-docs/src/helm/impress -n lsn-docs-test -f docs-overlay.yaml
+# the published STARTX chart, by the digest pinned in environments/kind/versions.yaml (anonymous pull); a path to lsn-docs/src/helm/impress also works
+helm upgrade --install docs oci://quay.io/startx_lsn/charts/docs@sha256:af39abd974ddf61b4492ad0a12c321f817a01c483dd15ae0a25c771a29bfa593 \
+  -n lsn-docs-test -f docs-overlay.yaml
 ```
 
 Docs: <https://docs-test.apps.lsnsno.startx.fr>, Keycloak: <https://docs-kc-test.apps.lsnsno.startx.fr>. The password of
