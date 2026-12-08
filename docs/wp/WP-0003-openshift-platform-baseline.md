@@ -270,3 +270,14 @@ Plan: [environments/openshift/opensearch/](../../environments/openshift/opensear
 - Value read with one `oc debug node` pod (`chroot /host sysctl vm.max_map_count`): `vm.max_map_count = 262144`. The debug pod is gone afterwards.
 - The profile merge (`include=openshift-control-plane` plus the sysctl) works on this build.
 
+### OpenSearch, step 2: the operator by Helm (13:15 UTC)
+
+- `helm upgrade --install opensearch-operator opensearch-operator --repo https://opensearch-project.github.io/opensearch-k8s-operator/ --version 3.0.14`
+  in namespace `opensearch-operator`, with the reviewed values (no repository added to the user's Helm configuration). Release `deployed`, revision 1.
+- The pod runs under **`restricted-v2`** with an assigned UID (1000810000), `runAsNonRoot`. No SCC was granted. Image `opensearchproject/opensearch-operator:3.0.0`,
+  Ready within the install `--wait`.
+- Only the `opensearch.org` CRDs exist (10 of them, among them `opensearchclusters`): the legacy `opensearch.opster.io` API is off. For lsn-operator, provider
+  detection keys on `opensearchclusters.opensearch.org`, version `v1`.
+- The webhook certificate comes from cert-manager: the self-signed `Issuer` and the serving `Certificate` are Ready, and the `ValidatingWebhookConfiguration` exists.
+  This also proves cert-manager on the SNO.
+
