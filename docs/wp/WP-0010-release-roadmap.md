@@ -117,5 +117,13 @@ and the pull requests are opened by hand (rule R5).
 
 ## Notes
 
+- Releases done:
+  - `v0.1.0`: tagged 2026-12-08, 3 days ahead of plan. CI and kind e2e green.
+  - `v0.2.0`: released 2026-12-08, 10 days ahead of plan. Signed tag; images, bundle and catalog on
+    `quay.io/startx_lsn`, with cosign signatures and SPDX attestations checked by the release run.
+    Installed through OLM from the STARTX catalog (channel `candidate-v0`) on the SNO lab (OpenShift
+    4.22.24, [WP-0003](WP-0003-openshift-platform-baseline.md)): CSV Succeeded, `SuitePlatform` `prod`
+    Available, and `lasuite-prod` adopted with a label only, the RHBK objects untouched. The operator
+    stays installed for the `v0.3` OLM upgrade test.
 - Waves are milestones, not OLM channels (see [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md)).
 - The content of the minors is a plan. Adjust it in this WP as the work shows what fits.
