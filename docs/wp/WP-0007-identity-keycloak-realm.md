@@ -31,7 +31,8 @@ integration platform).
 
 ## Tasks
 
-- [ ] Deploy RHBK, with a CNPG database, on the wave 0 baseline. Pin the operator channel.
+- [x] Deploy RHBK, with a CNPG database, on the wave 0 baseline. Pin the operator channel.
+      Done 2026-12-08 on the SNO, see the install log (modes 1 and 2 tested by hand; mode 3, an external PostgreSQL, was not).
       The operator supports three database modes and two external Keycloak levels (lsn-operator ADR-0014):
       test on the SNO the CNPG cluster made by the operator and an existing CNPG cluster.
 - [ ] Write the customer checklist for an external Keycloak in connection-only mode: the realm and client
@@ -64,3 +65,41 @@ integration platform).
 
 None planned. A later option is to propose that Messages replace its script mapper with
 standard mappers, which would need its own decision.
+
+## Install log
+
+### RHBK in its own namespace and the two database modes (2026-12-08)
+
+Files: [environments/openshift/identity-test/](../../environments/openshift/identity-test/README.md). Namespaces `lsn-kc-test` and `lsn-kc-pg`,
+not `lasuite-prod` (the SuitePlatform owns it and creates its own Keycloak there in `v0.5`). All Secrets random, through pipes, never read.
+
+**1. RHBK, one Subscription per platform namespace.** One `OperatorGroup` (`OwnNamespace`) and one Subscription (`stable-v26.6`, `startingCSV`
+`rhbk-operator.v26.6.9-opr.2`, Manual) in `lsn-kc-test`, next to the one in `lasuite-prod`. The InstallPlan contained exactly the pinned CSV, was
+approved, and the CSV is `Succeeded`; the Keycloak CRDs are shared, each operator watches its own namespace. The baseline rule of
+[WP-0003](WP-0003-openshift-platform-baseline.md) (one OperatorGroup and one Subscription per platform namespace) works as written.
+
+**2. Mode 1, a managed CNPG cluster.** A `Cluster` `keycloak-db` (database and owner `keycloak`) and a `Keycloak` resource (`k8s.keycloak.org`,
+`v2alpha1` accepted, `v2beta1` stored, the operator warns to migrate) with `db.vendor: postgres`, the CNPG `keycloak-db-app` Secret for the user and
+password, `http.httpEnabled`, `proxy.headers: xforwarded`, the public `hostname`, `ingress.enabled: false` and a Route written by hand. The
+resource is `Ready` and the pod `keycloak-0` runs the **standard image** (`registry.redhat.io/rhbk/keycloak-rhel9`, Keycloak `26.6.9.redhat-00002`)
+under `restricted-v2`; the RHBK operator creates `keycloak-initial-admin` itself. The master realm answers through the Route.
+
+**3. Mode 2, an existing CNPG cluster in another namespace** (`shared-pg` in `lsn-kc-pg`, already owning a role `other-app` of its own tool).
+What was done, and what it says about [lsn-operator ADR-0014](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0014-keycloak-database-modes-and-external-levels.md):
+
+| Check | Result | ADR-0014 |
+|---|---|---|
+| `spec.managed.roles` on CNPG 1.30.2 | no `x-kubernetes-list-type`: an atomic list, as the ADR says | confirmed |
+| JSON Patch `test` on `/metadata/resourceVersion` then `add` at `/spec/managed/roles/-` | appended, `other-app` kept; both roles `reconciled` | confirmed |
+| the same patch with a stale `resourceVersion` | refused: `the server rejected our request due to an error in our request` (HTTP 422), nothing changed | confirmed |
+| how often the guard fails on an idle cluster | 20 patches out of 20 accepted; the `resourceVersion` did not move in 5 s | the retry rule is rarely needed when idle |
+| CNPG `Database` owned by the role, `databaseReclaimPolicy: retain` | `applied`; the role is not a superuser, has no `CREATEDB`, owns the database, can create and drop a table; no superuser used | confirmed |
+| credentials copied into the Keycloak namespace | a Secret `keycloak-db-m2` (`username`, `password`, `host`, `database`); a Job in `lsn-kc-test` connects with it across namespaces | confirmed |
+| **password Secret without the label `cnpg.io/reload: "true"`** | **a changed password is NOT picked up** (no change of `passwordStatus` in 60 s). With the label: picked up in 5 s | **to add**: the operator labels the role password Secret, and rotates the CNPG Secret and the copy in the Keycloak namespace from one value |
+| the owner's tool rewrites `roles` without the operator's role (JSON Patch `remove` of its entry) | CNPG does **not** drop the role from PostgreSQL: it becomes `not-managed`, the login and the database keep working, only the password is no longer reconciled | softer than the ADR assumes: nothing breaks at once; `DatabaseRoleConflict` detection should look at the spec, not at a failure |
+| `ensure: absent` while the role still owns a database | `pending-reconciliation`, `could not perform DELETE on role …: owner of database …` | consistent with the order of the ADR |
+| `ensure: absent` once the `Database` (`databaseReclaimPolicy: delete`) is gone | role dropped within 5 s; the entry removed afterwards by an index-checked JSON Patch (`test` on the name at the index, then `remove`) | confirmed (this is the ADR order) |
+| **a failed `absent` is not retried by CNPG** | after the `Database` was deleted late, the role was still there 150 s later; **a change on the `Cluster` (an annotation) made CNPG drop it** | **to add**: if the operator finds a role `pending-reconciliation` after the `Database` is gone, it touches the `Cluster` (a patch) rather than waiting |
+
+Not tested: mode 3 (an external PostgreSQL, a plain connection), a real GitOps tool re-applying the whole `roles` list (only simulated by the
+`remove` patch), the Barman backup of mode 1, and several concurrent operator patches.
