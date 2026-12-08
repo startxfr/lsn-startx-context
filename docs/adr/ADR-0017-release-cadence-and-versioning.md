@@ -41,7 +41,7 @@ A release is cut only if its gates pass. A missed gate moves the release, not th
 
 **Versioning.** Each artifact keeps its own scheme, and a compatibility matrix links them:
 
-- Operator: SemVer. OLM channel `alpha` for `0.x`, then `stable`
+- Operator: SemVer. OLM channel `candidate-v0` for `0.x`, then `stable-v1` from `v1.0.0` (opm semver template)
   (lsn-operator ADR-0009). It is not redefined here.
 - Suite release: calendar versioning such as `2027.1.0`, an OCI manifest that names the
   minimum operator version and the releases it upgrades from (lsn-operator ADR-0006).
@@ -74,7 +74,7 @@ OKD 4.22.
 
 **Meaning of `v1.0`.** The platform (W0) and the MVP (W1: Docs, Drive, Messages, file-scanner)
 install and run on OCP SNO and on a compact cluster, are tested on OKD, and the operator is
-published in the STARTX catalog (`quay.io/startx_lsn/lsn-operator-catalog`, channel `stable`)
+published in the STARTX catalog (`quay.io/startx_lsn/lsn-operator-catalog`, channel `stable-v1`)
 at capability level II (lsn-operator ADR-0009). The listing in the community catalogs is not a
 `v1.0` criterion: its review is external and starts only after `v1.0.0`. The OLM bundle and
 catalog are released with every minor from `v0.2`. The API moves from `v1alpha1` to `v1beta1`.
@@ -90,7 +90,7 @@ principle as rule R5).
 
 - Good: a fixed rhythm for the team and for customers, and a clear promise per release type.
 - Good: customers keep one OLM Subscription across waves.
-- Bad: weekly minors in `0.x` mean frequent, possibly breaking changes. `alpha` says so.
+- Bad: weekly minors in `0.x` mean frequent, possibly breaking changes. `candidate-v0` says so.
 - Bad: the plan has little margin. The December holidays and the delivery date of the SNO lab
   can move releases; this is accepted and tracked in [WP-0010](../wp/WP-0010-release-roadmap.md).
 - Bad: breaking API changes must land during `0.x`. `v1beta1` keeps the `v1alpha1` schema, so
