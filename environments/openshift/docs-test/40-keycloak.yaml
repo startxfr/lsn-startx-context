@@ -1,0 +1,53 @@
+# Keycloak in development mode (embedded H2, no persistence) as the OIDC provider of the Docs test.
+# Why not the RHBK operator: its OperatorGroup in lasuite-prod only watches that namespace (OwnNamespace),
+# and lasuite-prod belongs to lsn-operator. This deployment tests Docs, not RHBK.
+# Secrets (created by secrets.sh): keycloak-admin (user, password), keycloak-realm (realm.json).
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: keycloak, namespace: lsn-docs-test}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: keycloak}}
+  template:
+    metadata: {labels: {app: keycloak}}
+    spec:
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.4
+          args: [start-dev, --import-realm]
+          env:
+            - {name: KC_BOOTSTRAP_ADMIN_USERNAME, valueFrom: {secretKeyRef: {name: keycloak-admin, key: user}}}
+            - {name: KC_BOOTSTRAP_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: keycloak-admin, key: password}}}
+            - {name: KC_HTTP_ENABLED, value: "true"}
+            - {name: KC_PROXY_HEADERS, value: xforwarded}
+            - {name: KC_HOSTNAME, value: "https://docs-kc-test.apps.lsnsno.startx.fr"}
+            - {name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC, value: "true"}
+            - {name: KC_HEALTH_ENABLED, value: "true"}
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /health/ready, port: 9000}, periodSeconds: 10, failureThreshold: 30}
+          volumeMounts:
+            - {name: data, mountPath: /opt/keycloak/data}
+            - {name: realm, mountPath: /opt/keycloak/data/import, readOnly: true}
+          resources: {requests: {cpu: 200m, memory: 512Mi}, limits: {memory: 1Gi}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      volumes:
+        - {name: data, emptyDir: {}}
+        - name: realm
+          secret: {secretName: keycloak-realm}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: keycloak, namespace: lsn-docs-test}
+spec:
+  selector: {app: keycloak}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata: {name: keycloak, namespace: lsn-docs-test}
+spec:
+  host: docs-kc-test.apps.lsnsno.startx.fr
+  to: {kind: Service, name: keycloak}
+  port: {targetPort: http}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}

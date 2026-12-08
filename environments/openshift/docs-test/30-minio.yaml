@@ -1,0 +1,66 @@
+# S3 for the chart tests only (an embedded S3 is not allowed in production, ADR-0010). Same images as the kind
+# environment (pgsty/silo, a MinIO build; quay.io/minio is no longer public). Credentials: Secret
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: minio, namespace: lsn-docs-test}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: minio, namespace: lsn-docs-test}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: minio}}
+  template:
+    metadata: {labels: {app: minio}}
+    spec:
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: minio
+          image: docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z
+          args: [server, /data, --address, ":9000", --console-address, ":9001"]
+          env:
+            - {name: MINIO_ROOT_USER, valueFrom: {secretKeyRef: {name: minio-root, key: user}}}
+            - {name: MINIO_ROOT_PASSWORD, valueFrom: {secretKeyRef: {name: minio-root, key: password}}}
+            - {name: HOME, value: /tmp}
+          ports: [{name: s3, containerPort: 9000}, {name: console, containerPort: 9001}]
+          volumeMounts: [{name: data, mountPath: /data}]
+          readinessProbe: {httpGet: {path: /minio/health/ready, port: s3}, periodSeconds: 5}
+          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 512Mi}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: minio}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: minio, namespace: lsn-docs-test}
+spec:
+  selector: {app: minio}
+  ports: [{name: s3, port: 9000, targetPort: s3}]
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: minio-bucket, namespace: lsn-docs-test}
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: mc
+          image: docker.io/pgsty/mc:RELEASE.2026-12-07T07-00-00Z
+          command: [/bin/sh, -c]
+          args:
+            - |
+              mc alias set s3 http://minio:9000 "$MINIO_USER" "$MINIO_PASSWORD" &&
+              mc mb --ignore-existing s3/docs-media-storage
+          env:
+            - {name: MC_CONFIG_DIR, value: /tmp/mc}
+            - {name: MINIO_USER, valueFrom: {secretKeyRef: {name: minio-root, key: user}}}
+            - {name: MINIO_PASSWORD, valueFrom: {secretKeyRef: {name: minio-root, key: password}}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}

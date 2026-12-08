@@ -1,0 +1,162 @@
+# Values-only overlay of the Docs chart for OpenShift 4.22 under restricted-v2 (WP-0004, task 1).
+# No chart template is changed: this is what the released chart can already do. Test release `docs` in
+# lsn-docs-test, against the infrastructure of this directory:
+#   helm upgrade --install docs <path>/lsn-docs/src/helm/impress -n lsn-docs-test -f docs-overlay.yaml
+# Every credential comes from a Secret (secrets.sh, CNPG): none is written here.
+image:
+  repository: lasuite/impress-backend
+  pullPolicy: IfNotPresent
+  tag: v6.1.1
+
+# Router host. The Ingress objects below are converted to Routes by the OpenShift ingress-to-route controller:
+# an empty className and the termination annotation are what it needs (D4); there is no TLS secret to name.
+backend:
+  replicas: 1
+  envVars: &backendEnv
+    DJANGO_CONFIGURATION: Feature
+    DJANGO_SETTINGS_MODULE: impress.settings
+    DJANGO_ALLOWED_HOSTS: docs-test.apps.lsnsno.startx.fr
+    DJANGO_CSRF_TRUSTED_ORIGINS: https://docs-test.apps.lsnsno.startx.fr
+    DJANGO_SECRET_KEY: {secretKeyRef: {name: docs-secrets, key: django-secret-key}}
+    DJANGO_SERVER_TO_SERVER_API_TOKENS: {secretKeyRef: {name: docs-secrets, key: server-to-server-token}}
+    STORAGES_STATICFILES_BACKEND: django.contrib.staticfiles.storage.StaticFilesStorage
+    LOGGING_LEVEL_HANDLERS_CONSOLE: ERROR
+    LOGGING_LEVEL_LOGGERS_ROOT: INFO
+    LOGGING_LEVEL_LOGGERS_APP: INFO
+    DB_HOST: pg-rw
+    DB_PORT: "5432"
+    DB_NAME: dinum
+    DB_USER: {secretKeyRef: {name: pg-app, key: username}}
+    DB_PASSWORD: {secretKeyRef: {name: pg-app, key: password}}
+    REDIS_URL: redis://valkey-backend:6379/1
+    DJANGO_CELERY_BROKER_URL: redis://valkey-backend:6379/1
+    AWS_S3_ENDPOINT_URL: http://minio:9000
+    AWS_S3_ACCESS_KEY_ID: {secretKeyRef: {name: minio-root, key: user}}
+    AWS_S3_SECRET_ACCESS_KEY: {secretKeyRef: {name: minio-root, key: password}}
+    AWS_STORAGE_BUCKET_NAME: docs-media-storage
+    # OIDC: the browser goes to the public Keycloak host; the backend reaches it in-cluster over plain HTTP
+    # (the router certificate is not in the CA bundle of the image).
+    OIDC_OP_AUTHORIZATION_ENDPOINT: https://docs-kc-test.apps.lsnsno.startx.fr/realms/docs/protocol/openid-connect/auth
+    OIDC_OP_LOGOUT_ENDPOINT: https://docs-kc-test.apps.lsnsno.startx.fr/realms/docs/protocol/openid-connect/logout
+    OIDC_OP_JWKS_ENDPOINT: http://keycloak:8080/realms/docs/protocol/openid-connect/certs
+    OIDC_OP_TOKEN_ENDPOINT: http://keycloak:8080/realms/docs/protocol/openid-connect/token
+    OIDC_OP_USER_ENDPOINT: http://keycloak:8080/realms/docs/protocol/openid-connect/userinfo
+    OIDC_RP_CLIENT_ID: docs
+    OIDC_RP_CLIENT_SECRET: {secretKeyRef: {name: docs-secrets, key: oidc-client-secret}}
+    OIDC_RP_SIGN_ALGO: RS256
+    OIDC_RP_SCOPES: "openid email"
+    LOGIN_REDIRECT_URL: https://docs-test.apps.lsnsno.startx.fr
+    LOGIN_REDIRECT_URL_FAILURE: https://docs-test.apps.lsnsno.startx.fr
+    LOGOUT_REDIRECT_URL: https://docs-test.apps.lsnsno.startx.fr
+    USER_RECONCILIATION_FORM_URL: https://docs-test.apps.lsnsno.startx.fr
+    DJANGO_EMAIL_BRAND_NAME: "La Suite Numérique"
+    DJANGO_EMAIL_URL_APP: https://docs-test.apps.lsnsno.startx.fr
+    DJANGO_EMAIL_HOST: localhost
+    DJANGO_EMAIL_PORT: "25"
+    # release `docs` contains the chart name, so the services are docs-yhub and docs-y-provider
+    YHUB_API_BASE_URL: http://docs-yhub:443
+    Y_PROVIDER_API_BASE_URL: http://docs-y-provider:443/api/
+    Y_PROVIDER_API_KEY: {secretKeyRef: {name: docs-secrets, key: y-provider-api-key}}
+  migrate:
+    restartPolicy: Never
+  createsuperuser:
+    enabled: false   # users come from Keycloak
+
+frontend:
+  replicas: 1
+  image:
+    repository: lasuite/impress-frontend
+    pullPolicy: IfNotPresent
+    tag: v6.1.1
+
+yProvider:
+  replicas: 1
+  image:
+    repository: lasuite/impress-y-provider
+    pullPolicy: IfNotPresent
+    tag: v6.1.1
+  envVars:
+    COLLABORATION_BACKEND_BASE_URL: https://docs-test.apps.lsnsno.startx.fr
+    COLLABORATION_SERVER_ORIGIN: https://docs-test.apps.lsnsno.startx.fr
+    COLLABORATION_LOGGING: "true"
+    Y_PROVIDER_API_KEY: {secretKeyRef: {name: docs-secrets, key: y-provider-api-key}}
+
+yhub:
+  replicas: 1
+  image:
+    repository: lasuite/impress-yhub
+    pullPolicy: IfNotPresent
+    tag: v6.1.1
+  # D1: restricted-v2 assigns the UID itself and rejects a fixed one.
+  securityContext:
+    runAsUser: null
+    runAsGroup: null
+  envVars:
+    # DB_PASSWORD comes first in the rendered list (keys are sorted), so $(DB_PASSWORD) is expanded in POSTGRES.
+    DB_PASSWORD: {secretKeyRef: {name: pg-app, key: password}}
+    POSTGRES: postgres://dinum:$(DB_PASSWORD)@pg-rw:5432/yhub
+    REDIS: redis://valkey-yhub:6379/0
+    REDIS_PREFIX: yhub
+    COLLABORATION_BACKEND_BASE_URL: https://docs-test.apps.lsnsno.startx.fr
+    COLLABORATION_SERVER_ORIGIN: https://docs-test.apps.lsnsno.startx.fr
+
+# D2: same for the job generating the signing keys.
+jwtKeys:
+  enabled: true
+  job:
+    securityContext:
+      runAsUser: null
+      runAsGroup: null
+
+# D4, D5, D7, D8: Ingress objects converted to Routes. The pathType of the nginx regex paths is not an issue
+# here; the WebSocket route needs a longer tunnel timeout instead of the nginx proxy-read-timeout (D5).
+ingress:
+  enabled: true
+  host: docs-test.apps.lsnsno.startx.fr
+  className: ""
+  tls: {enabled: false}   # no TLS secret: the router terminates TLS (edge)
+  annotations:
+    route.openshift.io/termination: edge
+    route.openshift.io/insecureEdgeTerminationPolicy: Redirect
+    haproxy.router.openshift.io/timeout: 60s
+ingressCollaborationWS:
+  enabled: true
+  host: docs-test.apps.lsnsno.startx.fr
+  className: ""
+  tls: {enabled: false}   # no TLS secret: the router terminates TLS (edge)
+  annotations:
+    route.openshift.io/termination: edge
+    route.openshift.io/insecureEdgeTerminationPolicy: Redirect
+    haproxy.router.openshift.io/timeout-tunnel: 1d
+ingressCollaborationApi:
+  enabled: true
+  host: docs-test.apps.lsnsno.startx.fr
+  className: ""
+  tls: {enabled: false}   # no TLS secret: the router terminates TLS (edge)
+  annotations:
+    route.openshift.io/termination: edge
+    route.openshift.io/insecureEdgeTerminationPolicy: Redirect
+ingressAdmin:
+  enabled: true
+  host: docs-test.apps.lsnsno.startx.fr
+  className: ""
+  tls: {enabled: false}   # no TLS secret: the router terminates TLS (edge)
+  annotations:
+    route.openshift.io/termination: edge
+    route.openshift.io/insecureEdgeTerminationPolicy: Redirect
+# Media: the nginx auth_request annotations are ignored by the router (D3). Enabled on purpose to record what
+# the converted Route does today; the fix is the in-chart media proxy (ADR-0013).
+ingressMedia:
+  enabled: true
+  host: docs-test.apps.lsnsno.startx.fr
+  className: ""
+  tls: {enabled: false}   # no TLS secret: the router terminates TLS (edge)
+  annotations:
+    route.openshift.io/termination: edge
+    route.openshift.io/insecureEdgeTerminationPolicy: Redirect
+serviceMedia:
+  host: minio
+  port: 9000
+posthog:
+  ingress: {enabled: false}
+  ingressAssets: {enabled: false}

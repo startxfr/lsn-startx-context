@@ -24,7 +24,8 @@ collaborative editing and attachments all work, and the same chart still install
 
 ## Tasks
 
-- [ ] Write a values-only overlay that works today: set the yhub and jwt-keys UIDs to `null`, use `className: ""` with the edge annotation, and set `timeout-tunnel`. Test it on SNO.
+- [x] Write a values-only overlay that works today: set the yhub and jwt-keys UIDs to `null`, use `className: ""` with the edge annotation, and set `timeout-tunnel`. Test it on SNO.
+      Done 2026-12-08, see [Overlay results](#overlay-results-2026-12-08); browser checks still to do.
 - [ ] `openshift: auto|true|false` helper that strips the UIDs and renders a Route per enabled ingress, with timeouts and the metrics `ip_whitelist`.
 - [ ] `mediaProxy` component ([ADR-0013](../adr/ADR-0013-media-auth-proxy.md)), based on `docker/files/etc/nginx/conf.d/default.conf`.
 - [ ] `oidc.preset: keycloak|proconnect|none`, merged under `backend.envVars`.
@@ -50,3 +51,28 @@ pointing out that ingress-nginx is retired. The decision is to be recorded here.
 ## Notes
 
 Docs ships 2–3 releases a month: rebase often (`lsn-sync`).
+
+## Overlay results (2026-12-08)
+
+Test bed: namespace `lsn-docs-test` on the SNO (OpenShift 4.22.24), files in
+[environments/openshift/docs-test/](../../environments/openshift/docs-test/README.md). Chart: `lsn-docs` `devel`
+(`src/helm/impress`, 6.1.1), images `v6.1.1`, release `docs`. Infrastructure by hand: CNPG, two Valkey (one durable for yhub),
+MinIO, Keycloak 26 in dev mode. No chart template changed.
+
+**Proven (read on the cluster):**
+- backend, Celery worker, frontend, y-provider and yhub all run under `restricted-v2` with the UID assigned by the SCC
+  (`runAsUser: null` on yhub and on the jwt-keys job is enough, findings D1 and D2). The migrate and init-db jobs, and the jwt-keys job
+  (Secret `docs-jwt-keys`, two keys), complete.
+- The Ingress-to-Route controller produces 11 Routes, edge TLS with redirect, from the chart's Ingresses, **only if** `className: ""`,
+  `tls.enabled: false` on every ingress (otherwise it reports `Invalid or missing TLS secret` and creates nothing) and the annotation
+  `route.openshift.io/termination: edge` (D4). The WebSocket Route keeps `haproxy.router.openshift.io/timeout-tunnel` (D5).
+- Through the Routes: `/` 200, `/api/v1.0/config/` 200, `/admin/login/` 200. The backend reaches the CNPG database, both Valkey and
+  Keycloak in-cluster.
+
+**Missing or not checked:**
+- **Media (D3):** the `docs-media` Ingress is not converted (`No valid target port for backend service "docs-media"`, the ExternalName
+  Service): `/media/` returns the router 404. An attachment cannot be downloaded until the in-chart media proxy exists (ADR-0013).
+- Not checked yet, a browser is needed: OIDC login, collaborative editing with two sessions through the WebSocket Route, attachment upload.
+- The nginx WebSocket annotations stay on the Route as dead metadata; the Route has no `ip_whitelist` (metrics Ingress not enabled).
+- Two things the chart forces on a values-only install: `tls.enabled: false` on five ingresses and `backend.createsuperuser.enabled: false`
+  (its default command needs variables nobody sets with OIDC only). Both are candidates for the `openshift` helper.

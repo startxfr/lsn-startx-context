@@ -1,0 +1,8 @@
+# Throwaway namespace for the Docs chart tests on the SNO (WP-0004). lasuite-prod belongs to lsn-operator: never use it here.
+# Delete the namespace when the tests are done (the volumes have reclaim policy Delete).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lsn-docs-test
+  labels:
+    lsn.startx.fr/purpose: chart-test

@@ -1,0 +1,28 @@
+# One CNPG cluster for the two databases of Docs: dinum (backend) and yhub (collaboration server).
+# CNPG creates the Secret pg-app (username, password, uri) itself: nothing to write by hand.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+  namespace: lsn-docs-test
+spec:
+  instances: 1
+  storage: {size: 2Gi}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  bootstrap:
+    initdb:
+      database: dinum
+      owner: dinum
+---
+# The yhub init-db job creates the tables; the database itself is declared here, owned by the same role.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: yhub
+  namespace: lsn-docs-test
+spec:
+  cluster: {name: pg}
+  name: yhub
+  owner: dinum

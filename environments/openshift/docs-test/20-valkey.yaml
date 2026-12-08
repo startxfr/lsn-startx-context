@@ -1,0 +1,63 @@
+# Two Valkey instances, as lsn-operator ADR-0005 deploys them: one durable for yhub (AOF, noeviction),
+# one for the backend cache and Celery. TEST ONLY: no password, reachable inside the namespace only.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: valkey-backend, namespace: lsn-docs-test}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: valkey-backend}}
+  template:
+    metadata: {labels: {app: valkey-backend}}
+    spec:
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: valkey
+          image: docker.io/valkey/valkey:8.1-alpine
+          args: [valkey-server, --save, "", --appendonly, "no", --maxmemory, 128mb, --maxmemory-policy, allkeys-lru]
+          ports: [{name: valkey, containerPort: 6379}]
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 192Mi}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: valkey-backend, namespace: lsn-docs-test}
+spec:
+  selector: {app: valkey-backend}
+  ports: [{name: valkey, port: 6379, targetPort: valkey}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: valkey-yhub, namespace: lsn-docs-test}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: valkey-yhub, namespace: lsn-docs-test}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: valkey-yhub}}
+  template:
+    metadata: {labels: {app: valkey-yhub}}
+    spec:
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: valkey
+          image: docker.io/valkey/valkey:8.1-alpine
+          args: [valkey-server, --dir, /data, --appendonly, "yes", --maxmemory-policy, noeviction]
+          ports: [{name: valkey, containerPort: 6379}]
+          volumeMounts: [{name: data, mountPath: /data}]
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 256Mi}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: valkey-yhub}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: valkey-yhub, namespace: lsn-docs-test}
+spec:
+  selector: {app: valkey-yhub}
+  ports: [{name: valkey, port: 6379, targetPort: valkey}]
