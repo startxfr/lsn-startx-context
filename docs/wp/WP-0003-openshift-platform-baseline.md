@@ -281,3 +281,17 @@ Plan: [environments/openshift/opensearch/](../../environments/openshift/opensear
 - The webhook certificate comes from cert-manager: the self-signed `Issuer` and the serving `Certificate` are Ready, and the `ValidatingWebhookConfiguration` exists.
   This also proves cert-manager on the SNO.
 
+### OpenSearch, step 3: smoke test stopped at the first pod (13:17 UTC)
+
+- Created in `lsn-opensearch-test`: the admin Secret (random password, never printed), the NetworkPolicy
+  [network-policy.yaml](../../environments/openshift/opensearch/network-policy.yaml), and the `OpenSearchCluster` (2.19.2, `setVMMaxMapCount: false`).
+  The operator ran its security-config job (image pulled from Docker Hub in 11 s, no rate limit) and created the StatefulSet.
+- **Failure:** the StatefulSet cannot create its pod. `restricted-v2` refuses the init container `init` (`docker.io/busybox:latest`, `runAsUser: 0`,
+  `chown -R 1000:1000 /usr/share/opensearch/data`) that the operator adds: "initContainers[0].runAsUser: Invalid value: 0". The main container has
+  no fixed UID, so the cluster draft itself is fine. The two volumes stay `Pending` (`WaitForFirstConsumer`) and the cluster phase is `RUNNING`, health unknown.
+- Cause, read in the operator source (3.0.14): the chown init container is added unless the operator process has the environment variable
+  `SKIP_INIT_CONTAINER=true` (`helpers.SkipInitContainer()`), for the data pods and for the bootstrap pod. It is an operator setting, not a field of the cluster.
+- Proposed fix, **not applied**: `manager.extraEnv: [{name: SKIP_INIT_CONTAINER, value: "true"}]` in the Helm values and a `helm upgrade`. On OpenShift
+  `restricted-v2` assigns the `fsGroup`, so the CSI volume is writable without the chown. No SCC is granted (neither `anyuid` nor `nonroot-v2`).
+  The step is stopped until lsn-main agrees.
+
