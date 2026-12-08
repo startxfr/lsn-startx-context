@@ -260,3 +260,13 @@ The MetalLB task stays open: it can only be done on a bare-metal or vSphere lab.
   `up{namespace="lsn-uwm-test"} = 1`. The application counter `http_requests_total` had no series yet: the example app only creates it on the first
   request, so only `up` proves the scrape. Namespace deleted afterwards.
 
+### OpenSearch, step 1: Tuned (13:14 UTC)
+
+Plan: [environments/openshift/opensearch/](../../environments/openshift/opensearch/README.md), reviewed by lsn-main (chart 3.0.14, security plugin on).
+
+- Node labelled `lsn.startx.fr/opensearch=""`, `Tuned` object `lsn-opensearch` applied.
+- `Profile` of the node switched within seconds from `openshift-control-plane` to `lsn-opensearch-control-plane`: `Applied=True`, `Degraded=False`
+  ("TuneD profile applied"). No MachineConfig, no reboot, no node drain: the node stayed `Ready` throughout.
+- Value read with one `oc debug node` pod (`chroot /host sysctl vm.max_map_count`): `vm.max_map_count = 262144`. The debug pod is gone afterwards.
+- The profile merge (`include=openshift-control-plane` plus the sysctl) works on this build.
+
