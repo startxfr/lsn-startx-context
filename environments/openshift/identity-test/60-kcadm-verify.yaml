@@ -1,0 +1,58 @@
+# WP-0007 step 4: what the realm import really created, and the bootstrap of the lsn-operator client of lsn-operator ADR-0007.
+# Secrets come from secretKeyRef (keycloak-initial-admin, lsn-kc-clients, lsn-operator-client) and are never printed.
+apiVersion: batch/v1
+kind: Job
+metadata: {name: kcadm-verify, namespace: lsn-kc-test}
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: kcadm
+          image: registry.redhat.io/rhbk/keycloak-rhel9@sha256:4051e55809f125806b5eed8fac034819530c673ae21bef113f544a5223f98c0f
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: REALM, value: lsn-docs-test-lab}
+            - {name: KC_USER, valueFrom: {secretKeyRef: {name: keycloak-initial-admin, key: username}}}
+            - {name: KC_PASS, valueFrom: {secretKeyRef: {name: keycloak-initial-admin, key: password}}}
+            - {name: SA_SECRET, valueFrom: {secretKeyRef: {name: lsn-kc-clients, key: messages-sa}}}
+            - {name: OP_SECRET, valueFrom: {secretKeyRef: {name: lsn-operator-client, key: clientSecret}}}
+          command: [/bin/bash, -c]
+          args:
+            - |
+              set -u
+              K="/opt/keycloak/bin/kcadm.sh"; S=http://keycloak-service:8080
+              flat() { tr -d '\n ' ; echo; }
+              $K config credentials --server $S --realm master --user "$KC_USER" --password "$KC_PASS" >/dev/null
+              echo "== realm"; $K get realms/$REALM --fields realm,enabled,accessTokenLifespan,ssoSessionMaxLifespan,attributes | flat
+              echo "== clients"; $K get clients -r $REALM --fields clientId,publicClient,serviceAccountsEnabled,redirectUris,defaultClientScopes -q 'clientId=docs' | flat
+              for c in drive messages serviceaccount-messages; do $K get clients -r $REALM --fields clientId,publicClient,serviceAccountsEnabled,standardFlowEnabled,redirectUris,defaultClientScopes -q "clientId=$c" | flat; done
+              echo "== siret mapper on docs"; id=$($K get clients -r $REALM -q clientId=docs --fields id --format csv --noquotes); $K get clients/$id/protocol-mappers/models -r $REALM --fields name,protocolMapper | flat
+              echo "== flows"; $K get authentication/flows -r $REALM --fields alias,builtIn | flat
+              echo "== lsn first broker login"; $K get "authentication/flows/lsn%20first%20broker%20login/executions" -r $REALM --fields displayName,requirement,level | flat
+              echo "== user profile attributes"; $K get users/profile -r $REALM --fields 'attributes(name)',unmanagedAttributePolicy | flat
+              echo "== users"; $K get users -r $REALM --fields username,email,emailVerified,firstName,lastName | flat
+              echo "== service account roles"; $K get-roles -r $REALM --uusername service-account-serviceaccount-messages --cclientid realm-management --fields name | flat
+              echo "== as serviceaccount-messages (client credentials, scope kc-admin-api)"
+              $K config credentials --server $S --realm $REALM --client serviceaccount-messages --secret "$SA_SECRET" --config /tmp/sa.config >/dev/null && echo "token ok"
+              echo "list users:"; $K get users -r $REALM --config /tmp/sa.config --fields username -q username=docs1 | flat
+              echo "list clients (not granted, expect 403):"; $K get clients -r $REALM --config /tmp/sa.config --fields clientId 2>&1 | head -2 | flat
+              echo "== lsn-operator client in master, realm creation"
+              id=$($K get clients -r master -q clientId=lsn-operator --fields id --format csv --noquotes)
+              if [ -z "$id" ]; then $K create clients -r master -s clientId=lsn-operator -s enabled=true -s publicClient=false -s serviceAccountsEnabled=true -s standardFlowEnabled=false -s directAccessGrantsEnabled=false -s "secret=$OP_SECRET" -s 'attributes."lasuite.startx.fr/managed"=true' 2>&1 | sed 's/Created new client with id.*/created/'; else $K update clients/$id -r master -s "secret=$OP_SECRET"; echo "updated"; fi
+              $K add-roles -r master --uusername service-account-lsn-operator --rolename create-realm && echo "role create-realm granted"
+              # since this Keycloak version the Admin REST API refuses (401) a token without the client scope kc-admin-api: a client created in master does not get it by itself
+              id=$($K get clients -r master -q clientId=lsn-operator --fields id --format csv --noquotes)
+              sid=$($K get client-scopes -r master --fields id,name --format csv --noquotes | grep ',kc-admin-api$' | cut -d, -f1)
+              $K update clients/$id/default-client-scopes/$sid -r master -n && echo "default client scope kc-admin-api added to lsn-operator"
+              $K config credentials --server $S --realm master --client lsn-operator --secret "$OP_SECRET" --config /tmp/op.config >/dev/null && echo "operator token ok"
+              $K delete realms/lsn-probe --config /tmp/op.config >/dev/null 2>&1
+              $K create realms --config /tmp/op.config -s realm=lsn-probe -s enabled=true 2>&1 | sed 's/Created new realm.*/realm created/'
+              echo "operator manages the realm it created (create a client in it):"
+              $K create clients --config /tmp/op.config -r lsn-probe -s clientId=probe-client -s enabled=true 2>&1 | sed 's/Created new client with id.*/client created/' | head -2
+              echo "operator on a realm it did not create (expect 403):"; $K get clients --config /tmp/op.config -r $REALM --fields clientId 2>&1 | head -2 | flat
+              $K delete realms/lsn-probe --config /tmp/op.config 2>&1 | head -1; echo "probe realm deleted"

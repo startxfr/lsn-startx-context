@@ -1,0 +1,14 @@
+# Second overlay (WP-0007): Docs logs in through the RHBK realm of lsn-kc-test (realm lsn-docs-test-lab, see ../identity-test/realm) instead of the
+# dev-mode Keycloak of this namespace. Applied after docs-overlay.yaml:
+#   helm upgrade --install docs oci://… -n lsn-docs-test -f docs-overlay.yaml -f docs-overlay-rhbk.yaml
+# The client id and secret are the keys clientId and clientSecret of the Secret docs-oidc (made by identity-test/realm/render.sh secrets, the same value
+# as the client of the realm): the shape the operator will give its per-app OIDC connection Secrets. Nothing else in the chart changes.
+oidc:
+  preset: keycloak
+  issuer: https://kc-test.apps.lsnsno.startx.fr/realms/lsn-docs-test-lab
+  internalIssuer: http://keycloak-service.lsn-kc-test.svc:8080/realms/lsn-docs-test-lab
+  clientId: ""
+  existingSecret: docs-oidc
+  secretKeys:
+    clientId: clientId
+    clientSecret: clientSecret

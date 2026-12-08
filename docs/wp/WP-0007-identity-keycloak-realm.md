@@ -38,7 +38,8 @@ integration platform).
 - [ ] Write the customer checklist for an external Keycloak in connection-only mode: the realm and client
       settings the customer creates (redirect URIs, scopes, mappers, ProConnect broker in public-sector
       mode), taken from the realm template. It feeds case 5 of the lsn-operator identity guide.
-- [ ] Write the realm template: one confidential client per app, redirect URIs, `serviceaccount-messages`.
+- [x] Write the realm template: one confidential client per app, redirect URIs, `serviceaccount-messages`.
+      Done 2026-12-08 as a `KeycloakRealmImport` and proven on the SNO, see the install log.
       Use the operator's naming (lsn-operator ADR-0007), so the template can be encoded as-is:
       realm `<namespace>-<name>` of the Suite (immutable once created), and the operator's
       admin client `lsn-operator` in the `master` realm.
@@ -103,3 +104,47 @@ What was done, and what it says about [lsn-operator ADR-0014](https://github.com
 
 Not tested: mode 3 (an external PostgreSQL, a plain connection), a real GitOps tool re-applying the whole `roles` list (only simulated by the
 `remove` patch), the Barman backup of mode 1, and several concurrent operator patches.
+
+### The realm template (2026-12-08)
+
+Files: [identity-test/realm/](../../environments/openshift/identity-test/README.md). A `KeycloakRealmImport` for the Suite `lab` of the namespace `lsn-docs-test`:
+realm **`lsn-docs-test-lab`** (`<namespace>-<name>`), imported with `spec.placeholders` from a Secret (no secret in the file), no user in the template (the lab adds
+`docs1` and `docs2`). It holds:
+- **Realm settings the operator declares:** `sslRequired: external`, no registration, no password reset, `loginWithEmailAllowed`, no duplicate email, access token
+  5 min, SSO session idle 8 h and max 12 h (ProConnect sessions last 12 h), the attribute `lasuite.startx.fr/managed`.
+- **User profile** with `siret` and `proconnect_roles` declared (Keycloak 26 drops attributes that the profile does not declare), `unmanagedAttributePolicy: ADMIN_EDIT`.
+- **One confidential client per app**, `docs`, `drive` and `messages`: standard flow only, redirect URI `https://<host>/api/v1.0/callback/` (Messages also
+  `/api/v1.0/logout-callback/`), post-logout URIs `https://<host>/*`, web origin, default scopes `web-origins acr profile roles basic email`, a `siret` user-attribute mapper
+  (claim `siret` in the ID token, the access token and userinfo), the attribute `lasuite.startx.fr/managed`. Secrets from the placeholders.
+- **`serviceaccount-messages`:** confidential, service accounts and Authorization on, standard flow off, default scopes including **`kc-admin-api`**, its service
+  account user with the `realm-management` roles `query-users`, `manage-users`, `view-users`, `view-realm` (Messages' own list, nothing more).
+- **The first-broker-login flow `lsn first broker login`**: Review Profile (only when something is missing, `update.profile.on.first.login: missing`), then "User creation
+  or linking": *Create User If Unique* (the "detect existing user", by email) or *Handle Existing Account* (confirm link, then verify by email or by re-authentication).
+  It is a copy of the built-in flow of this version (read with `kcadm` first), so that the operator owns it and an RHBK upgrade cannot change it under the realm.
+  The ProConnect broker, when there is one, points to it (step 5).
+
+**Proof on the SNO** (`60-kcadm-verify.yaml`, read back with `kcadm` after the import): the import is `Done`, without errors, and the realm has exactly what is above:
+four clients with the redirect URIs and scopes; the `siret` mapper on `docs`; the five flows; the six user profile attributes; the two lab users; the four service
+account roles; realm and client attributes (`lasuite.startx.fr/managed`, `post.logout.redirect.uris`). **As `serviceaccount-messages`** (client credentials): the token is issued,
+`get users` works, `get clients` is refused with 403 (least privilege). Imported with no Authorization settings, `authorizationServicesEnabled` is true.
+
+**Findings for lsn-operator ADR-0007 and WP-0004:**
+1. **The `lsn-operator` client of the `master` realm needs the client scope `kc-admin-api` as a default scope.** Created by `kcadm` with a service account and the `create-realm`
+   role only, it gets a token but **every Admin REST API call is refused with 401**, even creating a realm. With the scope added as a default client scope of the client,
+   it creates a realm, and creates a client in it. It is the same rule as Messages' doc gives for `serviceaccount-messages`, here on RHBK 26.6.9 (`kc-admin-api` exists in
+   the master realm). The operator's bootstrap must add it.
+2. **A realm created by the operator's client is manageable by it; a realm created by anything else is not.** The client created `lsn-probe` and a client inside it,
+   but got 403 on `lsn-docs-test-lab` (made by the import with the initial admin). The creator of a realm receives its administration, `create-realm` alone gives nothing on other realms.
+   So a realm created by hand or by `KeycloakRealmImport` cannot be adopted by the operator without an extra role assignment: the Suite realm must be created through the Admin API, as ADR-0007 says.
+3. `KeycloakRealmImport` cannot import the `master` realm: the `lsn-operator` client was created by a Job calling `kcadm` with the initial admin Secret mounted by `secretKeyRef`
+   (never read), as ADR-0007 describes the bootstrap.
+4. `KeycloakRealmImport` accepts custom authentication flows (`autheticatorFlow`, the historical spelling of the key, is the one read), the declarative user profile, a service account user with
+   client roles, and `spec.placeholders` from Secrets. A custom client scope in the import would replace the default scopes of the realm (not done here: the `siret` mapper is on the clients).
+5. The RHBK `Keycloak` resource is `v2beta1` (stored), `v2alpha1` still served with a warning.
+
+**Docs on this realm** (`docs-overlay-rhbk.yaml`, release `docs` at revision 10): `oidc.preset: keycloak`, `oidc.issuer` the public realm URL, `oidc.internalIssuer` the in-cluster
+Service of the RHBK `Keycloak`, and the client id and secret read from the Secret `docs-oidc` (keys `clientId` and `clientSecret`: the shape lsn-operator gives its per-app connection
+Secrets; the value is the one of the realm client, generated once and written to both Secrets from one variable). No `OIDC_*` variable in the overlay. `/api/v1.0/authenticate/`
+redirects to the realm's authorization endpoint and Keycloak answers 200. **The browser login is the user's:** https://docs-test.apps.lsnsno.startx.fr, users `docs1` and `docs2`,
+password in the key `lab-password` of the Secret `lsn-kc-clients` (`oc -n lsn-kc-test get secret lsn-kc-clients -o jsonpath='{.data.lab-password}' | base64 -d`).
+Not done: Drive and Messages are not deployed on the SNO, so their clients exist and the `serviceaccount-messages` token works, but no app logged in through them yet.
