@@ -25,7 +25,7 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
 - [ ] Provision or obtain a SNO 4.22 lab and a compact 3-node 4.22 lab. Record their access in the team vault, not here.
 - [ ] Install the operators from OperatorHub (Subscriptions as YAML) and pin their channels and versions.
       Record the tested RHBK version (the CSV) here: lsn-operator WP-0004 pins against it.
-      Tested RHBK CSV: _not tested yet_.
+      Pinned RHBK CSV (4.22.24 catalog): `rhbk-operator.v26.6.9-opr.2`; not installed yet, so not tested yet.
 - [ ] Find the S3 for SNO: a customer-like external S3 reachable from browsers, with its Route, TLS and CORS.
 - [ ] Set up a MetalLB `IPAddressPool` and an `L2Advertisement`. Test a TCP LoadBalancer Service on port 25 with `externalTrafficPolicy: Local`.
       MetalLB L2 cannot work on AWS: the SNO tests the AWS NLB instead; proposal and decision in
@@ -170,7 +170,16 @@ Subscriptions (cert-manager, CloudNativePG, RHBK; MetalLB and External Secrets o
     `Progressing=False`, no ClusterOperator unavailable or degraded, node Ready on Kubernetes v1.34.11.
   - Channel set to `stable-4.22` by the user; `oc adm upgrade` recommends 4.22.24. Right after hop 1,
     `Upgradeable=False` (reason `UpdateInProgress`) was still shown: to re-read before hop 2.
-  - Hop 2, 4.21.44 to 4.22.24: not started.
+  - Hop 2, 4.21.44 to 4.22.24: started 11:54 (by the user), completed 12:49 (55 min). Same pattern as hop 1: API
+    unreachable during the control plane restarts, a few `Failing=True` phases under two minutes, no admin
+    acknowledgement gate. At the end `Available=True`, `Progressing=False`, no ClusterOperator unavailable or
+    degraded, node Ready on Kubernetes v1.35.10. `Upgradeable=False` (`UpdateInProgress`) was still shown after
+    completion. Total from 4.20.42 to 4.22.24: about 1 h 45 min of upgrade time.
+  - First preflight on 4.22.24: 0 failure, 1 warning (cluster age). Pins read from the catalog: cert-manager
+    `cert-manager-operator.v1.21.0` (`stable-v1`), CloudNativePG `cloudnative-pg.v1.30.2` (certified-operators,
+    `stable-v1`), RHBK `rhbk-operator.v26.6.9-opr.2` (`stable-v26.6`, install modes OwnNamespace and SingleNamespace
+    only). MetalLB and External Secrets support AllNamespaces only. An OpenShift GitOps Subscription already
+    exists on the cluster (not ours).
 - **Decisions of 2026-12-08 (lsn-main):** CloudNativePG from `certified-operators`, channel `stable-v1`; RHBK on the
   default stable channel of the 4.22 catalog; cert-manager on the default channel `stable-v1`. Package names and
   install modes are re-read on 4.22 before `startingCSV` is filled.

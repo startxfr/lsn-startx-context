@@ -11,7 +11,8 @@
 # A namespace holds one OperatorGroup only: if another operator is installed in lasuite-prod, share it.
 #
 # Pin: installPlanApproval Manual + startingCSV (from the preflight, then recorded in WP-0003: lsn-operator
-# WP-0004 pins against the tested version). VERIFY: package name and channel (default channel of the catalog, stable-v26.6 on 2026-12-08).
+# WP-0004 pins against the tested version). Package, channel and CSV read on the 4.22.24 catalog on 2026-12-08;
+# the preflight confirms that AllNamespaces is NOT supported, so the OwnNamespace form below is the one to use.
 # No lasuite.startx.fr/* label here: lsn-operator adds lasuite.startx.fr/platform=<SuitePlatform name> itself, and a
 # different value would make the platform report NamespaceConflict. Do not set app.kubernetes.io/managed-by either.
 apiVersion: v1
@@ -34,12 +35,12 @@ metadata:
   name: rhbk-operator
   namespace: lasuite-prod
 spec:
-  channel: stable-v26.6                  # the default stable channel of the catalog (seen on 4.20); ADR-0011 pins no minor. VERIFY on 4.22
-  name: rhbk-operator                    # VERIFY package name
+  channel: stable-v26.6                  # the default stable channel of the 4.22.24 catalog; ADR-0011 pins no minor
+  name: rhbk-operator
   source: redhat-operators
   sourceNamespace: openshift-marketplace
   installPlanApproval: Manual
-  # startingCSV: rhbk-operator.v26.4.X     # TODO from preflight, then it is the pin
+  startingCSV: rhbk-operator.v26.6.9-opr.2   # the pin (stable-v26 gives the same CSV); modes OwnNamespace, SingleNamespace only
 # --- Alternative, only if the preflight shows AllNamespaces for the channel (replace the three objects above):
 # apiVersion: operators.coreos.com/v1alpha1
 # kind: Subscription

@@ -1,6 +1,7 @@
 # MetalLB Operator (RH). NOT for AWS (or any cloud VPC): L2 cannot work there, the port 25 Service uses the
 # cloud LoadBalancer (AWS NLB), see README. Only for the bare metal, vSphere or compact lab, if there is one.
-# DRAFT, NOT APPLIED. VERIFY: package name, channel, OperatorGroup.
+# DRAFT, NOT APPLIED. Read on the 4.22.24 catalog (2026-12-08): package metallb-operator, channel stable,
+# install mode AllNamespaces ONLY, so the OperatorGroup has no targetNamespaces.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -11,9 +12,7 @@ kind: OperatorGroup
 metadata:
   name: metallb-operator
   namespace: metallb-system
-spec:
-  targetNamespaces:
-    - metallb-system
+spec: {}
 ---
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
@@ -21,9 +20,9 @@ metadata:
   name: metallb-operator
   namespace: metallb-system
 spec:
-  channel: stable                        # VERIFY
-  name: metallb-operator                 # VERIFY package name
+  channel: stable
+  name: metallb-operator
   source: redhat-operators
   sourceNamespace: openshift-marketplace
   installPlanApproval: Manual
-  # startingCSV: metallb-operator.v4.22.X-...   # TODO from preflight, then it is the pin
+  startingCSV: metallb-operator.v4.22.0-202611232143   # the pin

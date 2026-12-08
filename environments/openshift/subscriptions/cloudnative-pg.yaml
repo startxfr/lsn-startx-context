@@ -4,7 +4,7 @@
 # namespace (lsn-operator ADR-0005, ADR-0007, ADR-0010), so one cluster-wide operator serves them all.
 # Pin: installPlanApproval Manual + startingCSV (from scripts/preflight.sh, "packages of ADR-0010").
 # Channel stable-v1, never the release candidates of the candidate channel. Seen on the 4.20 catalog: stable-v1 = v1.30.2.
-# VERIFY on the 4.22 catalog: package name, channel, source.
+# Package, channel and CSV read on the 4.22.24 catalog (2026-12-08). All four install modes are supported.
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
 metadata:
@@ -12,8 +12,8 @@ metadata:
   namespace: openshift-operators
 spec:
   channel: stable-v1
-  name: cloudnative-pg                   # VERIFY package name
+  name: cloudnative-pg
   source: certified-operators           # decided 2026-12-08; OKD has no certified catalog: it uses community-operators
   sourceNamespace: openshift-marketplace
   installPlanApproval: Manual
-  # startingCSV: cloudnative-pg.v1.X.Y     # TODO from preflight, then it is the pin
+  startingCSV: cloudnative-pg.v1.30.2    # the pin
