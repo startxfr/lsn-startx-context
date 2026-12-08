@@ -43,6 +43,9 @@ cluster_up() {
     fi
     "${run[@]}" kind create cluster --name "$CLUSTER" --image "$(v .cluster.nodeImage)" --config "$cfg" --wait 180s
   fi
+  # A container gets 2048 pids from podman by default, and the node hosts every pod. An ingress-nginx reload (one
+  # worker per CPU, each with a thread pool) then fails with pthread_create EAGAIN and the controller stays unready.
+  "$CTR" update --pids-limit -1 "$node" >/dev/null 2>&1 || warn "could not lift the pids limit of $node"
   kubectl config use-context "$CONTEXT" >/dev/null
 }
 
