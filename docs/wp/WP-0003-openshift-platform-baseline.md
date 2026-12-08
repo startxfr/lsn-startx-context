@@ -33,9 +33,12 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
 - [x] Find the S3 for SNO: a customer-like external S3 reachable from browsers, with its Route, TLS and CORS.
       Amazon S3, one bucket per app (docs, drive, messages) with CORS where browsers upload: TLS is native and no Route is needed.
       Package in [environments/openshift/s3/](../../environments/openshift/s3/README.md); the Secret `lasuite-s3` exists in `lasuite-prod`
-      (see the install log). lsn-assist has no AWS access and did not check the buckets or the CORS: the first proof is an upload from
-      a browser in Drive and Messages ([WP-0005](WP-0005-drive-chart-openshift.md), [WP-0006](WP-0006-messages-helm-chart.md)), and
-      `AWS_S3_UPLOAD_ACL=default` for Drive is still to confirm there.
+      (see the install log). The user created the buckets and the IAM user `lsnsno-s3` on 2026-12-08 in AWS `eu-north-1`, with the `aws` CLI
+      loop of the package, and pasted the output to lsn-main, who checked it: buckets `startx-lsnsno-docs`, `startx-lsnsno-drive` and
+      `startx-lsnsno-messages`, CORS on drive and messages only; lsn-main never saw the key. lsn-assist has no AWS access and did not check
+      them itself. The first end-to-end proof is an upload from a browser in Drive and Messages
+      ([WP-0005](WP-0005-drive-chart-openshift.md), [WP-0006](WP-0006-messages-helm-chart.md)), and `AWS_S3_UPLOAD_ACL=default` for Drive
+      is still to confirm there.
 - [ ] Set up a MetalLB `IPAddressPool` and an `L2Advertisement` **on the compact cluster**. Test a TCP LoadBalancer Service on port 25 with `externalTrafficPolicy: Local`.
       MetalLB L2 cannot work on AWS, so it moves to the compact cluster (bare metal or vSphere), as [WP-0010](WP-0010-release-roadmap.md) says.
       On the SNO the AWS NLB replaced it: inbound TCP proven on port 8025, port 25 itself not proven from this workstation (outbound 25 is blocked);
