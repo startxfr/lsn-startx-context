@@ -44,13 +44,19 @@ fi
 ((rootless)) && info "podman is rootless" || info "container runtime runs as root, or is docker"
 
 if ((rootless)); then
-  ctrl="$(cat "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers" 2>/dev/null || true)"
-  missing=()
-  for c in cpu cpuset io memory pids; do [[ " $ctrl " == *" $c "* ]] || missing+=("$c"); done
-  if ((${#missing[@]} == 0)); then pass "cgroup v2 controllers delegated to the user"
+  # controllers delegated to the user manager, and those available in the cgroup of this very shell
+  # (a shell started from a desktop application, app.slice, often only has memory and pids)
+  has() { local c; for c in cpu cpuset io memory pids; do [[ " $1 " == *" $c "* ]] || printf '%s ' "$c"; done; }
+  ctrl_user="$(cat "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers" 2>/dev/null || true)"
+  ctrl_here="$(cat "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/cgroup.controllers" 2>/dev/null || true)"
+  miss_user="$(has "$ctrl_user")"; miss_here="$(has "$ctrl_here")"
+  if [[ -z "$miss_user" && -z "$miss_here" ]]; then pass "cgroup v2 controllers available to this shell"
+  elif [[ -z "$miss_user" ]]; then
+    warning "this shell lacks the cgroup controllers [${miss_here% }] that the user manager delegates (have: ${ctrl_here:-none})" \
+      "cluster.sh creates the cluster in a delegated systemd scope; or run from a terminal outside the desktop application"
   else
-    fail "rootless kind needs the cgroup controllers [${missing[*]}] delegated (have: ${ctrl:-none})" \
-      "as root: mkdir -p /etc/systemd/system/user@.service.d && printf '[Service]\nDelegate=cpu cpuset io memory pids\n' > /etc/systemd/system/user@.service.d/delegate.conf && systemctl daemon-reload, then log out and in"
+    fail "rootless kind needs the cgroup controllers [${miss_user% }] delegated (have: ${ctrl_user:-none})" \
+      "as root: mkdir -p /etc/systemd/system/user@.service.d && printf '[Service]\nDelegate=cpu cpuset io memory pids\n' > /etc/systemd/system/user@.service.d/delegate.conf && systemctl daemon-reload, then log out and in (or reboot: a lingering session keeps the old user manager)"
   fi
 fi
 
@@ -66,7 +72,8 @@ if ! ((bare)); then
   for p in 80 443; do
     if ss -ltn "( sport = :$p )" 2>/dev/null | grep -q LISTEN; then
       owner="$("$CTR" ps --format '{{.Names}}' --filter "publish=$p" 2>/dev/null | head -1 || true)"
-      if [[ "$owner" == "${CLUSTER}-control-plane" ]]; then pass "port $p is used by this environment"
+      if [[ -z "$owner" ]] && "$CTR" ps --format '{{.Names}}' 2>/dev/null | grep -qx "${CLUSTER}-control-plane"; then owner="${CLUSTER}-control-plane"; fi
+      if [[ "$owner" == "${CLUSTER}-control-plane" ]]; then pass "port $p is used by this environment (cluster $CLUSTER)"
       else fail "host port $p is already in use${owner:+ by container $owner}" "stop what listens on port $p (ss -ltnp 'sport = :$p')"; fi
     fi
   done
