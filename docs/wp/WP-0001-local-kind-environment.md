@@ -1,6 +1,6 @@
 # WP-0001: Local kind environment: infrastructure + Docs
 
-- Status: in progress (first `make up` passed on 2026-12-08 with rootless podman; browser checks remain)
+- Status: done (2026-12-08: `make up` end to end with rootless podman, browser check by the user, `make down` verified)
 - Owner: lsn-assist (Claude session, coordinated by lsn-main)
 - Created: 2026-12-07 · Updated: 2026-12-08
 - Related: [ADR-0006](../adr/ADR-0006-local-kind-test-environment.md),
@@ -25,8 +25,8 @@ command and pinned versions.
 
 - [x] Check prerequisites on a workstation: docker or podman, kind, kubectl, helm, mkcert
       (`make doctor`, also cgroups, ports, inotify).
-- [ ] Reproduce the upstream guide by hand with `lsn-docs/bin/start-kind.sh` and
-      note every deviation. Compared with the script, not run: it would clash with the running
+- [x] Reproduce the upstream guide by hand with `lsn-docs/bin/start-kind.sh` and
+      note every deviation. Compared with the script, not run (accepted by the user on 2026-12-08): it would clash with the running
       cluster (registry `kind-registry`, host ports 80/443); see the Notes.
 - [x] Choose the tooling in `environments/kind/` (Makefile + helmfile proposed) and
       pin the versions of kind node image, ingress-nginx, dev-backend and docs charts.

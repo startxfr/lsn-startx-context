@@ -6,7 +6,7 @@ upstream pull request records the decision and the PR link (rule R6).
 
 | WP | Title | Status | Owner |
 |---|---|---|---|
-| [WP-0001](WP-0001-local-kind-environment.md) | Local kind environment: infrastructure + Docs | ready | lsn-assist |
+| [WP-0001](WP-0001-local-kind-environment.md) | Local kind environment: infrastructure + Docs | done | lsn-assist |
 | [WP-0002](WP-0002-lsn-operator-bootstrap.md) | Bootstrap `lsn-operator` | done | Christophe Larue |
 | [WP-0003](WP-0003-openshift-platform-baseline.md) | OpenShift platform baseline (wave 0) | ready | lsn-assist |
 | [WP-0004](WP-0004-docs-chart-openshift.md) | Docs chart on OpenShift (wave 1) | draft | Christophe Larue |
