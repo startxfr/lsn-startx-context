@@ -145,6 +145,15 @@ re='keycloak|rhbk|cert-manager|cloudnative|cnpg|opensearch|valkey|redis|metallb|
 jq -r --arg re "$re" '.items[] | select(.metadata.name|test($re)) | "  \(.metadata.name)  [\(.status.catalogSource)]  default=\(.status.defaultChannel // "?")\n" + ([.status.channels[]? | "        channel \(.name): \(.currentCSV)"] | join("\n"))' <<<"$pm" | head -80
 [[ "$(jq '[.items[] | select(.metadata.name|test($re))] | length' --arg re "$re" <<<"$pm" 2>/dev/null)" == 0 ]] && warn "none of the expected packages is in the catalogs (disconnected? still syncing?)"
 
+sec "install modes of the packages (which OperatorGroup each channel allows)"
+jq -r --arg re "$re" '.items[] | select(.metadata.name|test($re)) | .metadata.name as $n | .status.channels[]? | "  \($n) channel \(.name): \([.currentCSVDesc.installModes[]? | select(.supported==true) | .type] | join(",") | if .=="" then "(not reported)" else . end)"' <<<"$pm" | head -60
+# RHBK: AllNamespaces in openshift-operators is preferred; otherwise one Subscription per platform namespace (OwnNamespace)
+rhbk_ch="$(sed -n 's/^ *channel: *\([^ #]*\).*/\1/p' "$(dirname "${BASH_SOURCE[0]}")/../subscriptions/rhbk.yaml" 2>/dev/null | head -1)"
+modes="$(jq -r --arg ch "${rhbk_ch:-}" '.items[]? | select(.metadata.name=="rhbk-operator") | (.status.channels[]? | select(.name==$ch or ($ch=="" and .name==.name))) | [.currentCSVDesc.installModes[]? | select(.supported==true) | .type] | join(",")' <<<"$pm" | head -1)"
+if [[ -z "$modes" ]]; then info "rhbk-operator${rhbk_ch:+ channel $rhbk_ch}: install modes not found (package or channel missing)"
+elif [[ ",$modes," == *,AllNamespaces,* ]]; then ok "rhbk-operator channel ${rhbk_ch:-?} supports AllNamespaces: install it once in openshift-operators (preferred); modes: $modes"
+else info "rhbk-operator channel ${rhbk_ch:-?} does not support AllNamespaces (modes: $modes): one Subscription per platform namespace, OwnNamespace (lasuite-prod on the SNO)"; fi
+
 # 5. router and ingress
 sec "router and ingress domain"
 ing="$(j ingresses.config.openshift.io cluster)"

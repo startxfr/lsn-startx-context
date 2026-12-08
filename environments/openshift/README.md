@@ -50,7 +50,7 @@ Exit status: 0 when there is no FAIL (warnings allowed).
 |---|---|---|---|---|
 | `cert-manager.yaml` | cert-manager Operator for Red Hat OpenShift | redhat-operators | `stable-v1` | OwnNamespace, `cert-manager-operator` |
 | `cloudnative-pg.yaml` | CloudNativePG | community-operators | `stable-v1` | AllNamespaces, `openshift-operators` |
-| `rhbk.yaml` | Red Hat build of Keycloak | redhat-operators | `stable-v26.4` | OwnNamespace, `rhbk-operator` |
+| `rhbk.yaml` | Red Hat build of Keycloak | redhat-operators | `stable-v26.4` | OwnNamespace in the platform namespace (`lasuite-prod` on the SNO), unless the preflight shows AllNamespaces |
 | `optional/metallb.yaml` | MetalLB | redhat-operators | `stable` | OwnNamespace; **not for AWS** |
 | `optional/external-secrets.yaml` | External Secrets Operator | redhat-operators | to verify | optional, wave 0 does not need it |
 
@@ -77,7 +77,13 @@ Exit status: 0 when there is no FAIL (warnings allowed).
    (2027-02-15). MetalLB L2 needs a bare-metal or vSphere lab; AWS cannot provide one. Recorded in WP-0003.
 3. **The default router** on an IPI install on AWS publishes through a Classic ELB unless the IngressController
    asks for an NLB: the preflight shows `awsLB`. No change, to be aware of.
-4. **RHBK namespace**: `rhbk-operator` stays a placeholder until the lsn-operator design (its WP-0004,
-   identity) fixes where the operator and the Keycloak CR live.
+4. **RHBK placement** (answer of lsn-operator, its ADR-0005, ADR-0007, ADR-0010): the Keycloak CR lives in the
+   SuitePlatform namespace and there may be several platforms (dev, prod). Preferred: one Subscription in
+   `openshift-operators` if the package supports AllNamespaces; otherwise one Subscription per platform
+   namespace with an OwnNamespace OperatorGroup, `lasuite-prod` for the SNO baseline. The preflight prints the
+   install modes of the pinned channel (RHBK is expected to offer OwnNamespace and SingleNamespace only).
+   CloudNativePG stays in `openshift-operators`: lsn-operator creates one CNPG Cluster per Suite namespace and a
+   Keycloak database Cluster per platform namespace. lsn-operator never installs these operators (it reports
+   `ProviderMissing` when their CRDs are absent), so this baseline does.
 5. **Subscriptions**: `installPlanApproval: Manual`; `startingCSV` is filled from the preflight output and
    `lsn-main` reviews the filled files before anything is applied.

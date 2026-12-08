@@ -1,5 +1,7 @@
 # CloudNativePG (community operator, ADR-0010). DRAFT, NOT APPLIED: reviewed by lsn-main first.
 # Global operator: installed in openshift-operators, which already has an AllNamespaces OperatorGroup.
+# lsn-operator creates one CNPG Cluster per Suite namespace, plus a Keycloak database Cluster in each platform
+# namespace (lsn-operator ADR-0005, ADR-0007, ADR-0010), so one cluster-wide operator serves them all.
 # Pin: installPlanApproval Manual + startingCSV (from scripts/preflight.sh, "packages of ADR-0010").
 # VERIFY against the catalog: package name and channel. The docs we read are for CloudNativePG 1.29.
 apiVersion: operators.coreos.com/v1alpha1

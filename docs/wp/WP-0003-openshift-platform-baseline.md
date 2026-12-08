@@ -24,6 +24,8 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
 
 - [ ] Provision or obtain a SNO 4.22 lab and a compact 3-node 4.22 lab. Record their access in the team vault, not here.
 - [ ] Install the operators from OperatorHub (Subscriptions as YAML) and pin their channels and versions.
+      Record the tested RHBK version (the CSV) here: lsn-operator WP-0004 pins against it.
+      Tested RHBK CSV: _not tested yet_.
 - [ ] Find the S3 for SNO: a customer-like external S3 reachable from browsers, with its Route, TLS and CORS.
 - [ ] Set up a MetalLB `IPAddressPool` and an `L2Advertisement`. Test a TCP LoadBalancer Service on port 25 with `externalTrafficPolicy: Local`.
       MetalLB L2 cannot work on AWS: the SNO tests the AWS NLB instead; proposal and decision in
