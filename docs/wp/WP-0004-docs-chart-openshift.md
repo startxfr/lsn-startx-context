@@ -264,3 +264,37 @@ on the SNO still give 200 with a session, 403 without, 403 for an unknown key. T
 
 If option 1 is chosen it also belongs in the upstream split (PR 6, or its own PR): it is generic to any cluster where the public host is
 not reachable or trusted from the pods.
+
+### D10 resolved by option 1 (user decision 2026-12-08)
+
+Built in `lsn-docs` (commit `f1f6696a`, local): the media proxy nginx gets a second server block and port, the **internal door** to the
+backend. Final value names:
+
+| Value | Default | Meaning |
+|---|---|---|
+| `mediaProxy.internal.enabled` | `null` | on when `true`, or when unset and `openshift` is on; off otherwise. Independent of `ingressMedia` and of `mediaProxy.enabled` |
+| `mediaProxy.internal.port` | `8081` | port of the door, on the Service (port name `internal`) and the pod. The public part keeps port `8080`, named `http` |
+| `mediaProxy.internal.host` | `""` | `Host` sent to the backend, the public host; defaults to `ingress.host` (else the first of `ingress.hosts`), and the render stops if none |
+
+- **Gating.** The proxy Deployment, ConfigMap and Service are rendered when **/media/ goes through it** (`ingressMedia.enabled` and
+  `mediaProxy.enabled` true or `null` with `openshift`) **or the door is on**. The nginx configuration is built from the two independent
+  conditions: port 8080 always has the probe and has `/media/` only when media is on (so `mediaProxy.s3.bucket` is required only then); port
+  8081 exists only when the door is on. The names `mediaProxy.*` are kept (no rename), so what is published in `6.1.1-startx.3` still means
+  the same; only `mediaProxy.internal.*` is new.
+- **What it does.** `proxy_pass` to the backend Service, `Host` = the public host, `X-Forwarded-Proto: https`, the original headers and cookies
+  pass through. The door is on the Service only: no Route and no Ingress targets it (a test checks that the Routes only use the `http`
+  port). **Anyone in the cluster who can reach the Service reaches the backend as if through the router**: the same exposure as the backend
+  Service itself, there is no NetworkPolicy in the chart.
+- **Defaults.** With the door on, `COLLABORATION_BACKEND_BASE_URL` of yhub (server and worker) and of y-provider is
+  `http://<fullname>-media-proxy:<internal port>` (for release `docs`: `http://docs-media-proxy:8081`). An explicit value in that
+  component's `envVars` wins. Nothing changes for the operator but this default: it should not set the variable itself.
+- **Not touched:** the public URL stays in `COLLABORATION_SERVER_ORIGIN`; `ALLOWED_HOSTS` needs no change; no CA is trusted.
+
+**Checks:** `tests/openshift.sh` has 50 checks, all ok (12 new: proxy without `ingressMedia`, the Service port, no `/media/` block when media is
+off, the Host, the defaults and the explicit override, no Route to the door, opt-in with `openshift: false`, opt-out with `true`, both server
+blocks together). `openshift: false` renders byte-identical to the baseline. On kind (`helmfile diff` of the `docs` release against the local
+chart): only the `helm.sh/chart` label differs (`docs-6.1.1-startx.3` against `docs-6.1.1`), no other line. On the SNO: release upgraded
+(revision 8), the test bed workaround `docs-internal` deleted and its file removed, yhub and y-provider now at
+`http://docs-media-proxy:8081`: the WebSocket upgrade answers **101 Switching Protocols**, yhub's calls to the backend are 200 in the nginx log,
+`/`, `/api/v1.0/config/`, `/admin/login/` answer 200, and the media checks still give 200 with a session, 403 without, 403 for an unknown key.
+The browser editing check is the user's.
