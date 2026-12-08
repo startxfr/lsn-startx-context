@@ -34,7 +34,7 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
 - [ ] Set up a MetalLB `IPAddressPool` and an `L2Advertisement`. Test a TCP LoadBalancer Service on port 25 with `externalTrafficPolicy: Local`.
       MetalLB L2 cannot work on AWS: the SNO tests the AWS NLB instead; proposal and decision in
       [environments/openshift/README.md](../../environments/openshift/README.md#3-open-decisions-for-lsn-main).
-- [ ] Run OpenSearch with `setVMMaxMapCount: false` plus a Tuned profile.
+- [x] Run OpenSearch with `setVMMaxMapCount: false` plus a Tuned profile (done 2026-12-08, see the install log; SCC per [ADR-0020](../adr/ADR-0020-opensearch-dedicated-scc.md)).
 - [x] Enable user workload monitoring and check that a ServiceMonitor is scraped (done 2026-12-08, see the install log).
 - [ ] List the community equivalents on OKD 4.22 and test at least Keycloak and cert-manager there.
 - [ ] Verify the open router points:
@@ -315,4 +315,24 @@ Plan: [environments/openshift/opensearch/](../../environments/openshift/opensear
 
 - The Secret `lasuite-s3` exists in `lasuite-prod`, created by the user on 2026-12-08, as reported and checked by lsn-main: both keys, `AWS_ACCESS_KEY_ID`
   and `AWS_SECRET_ACCESS_KEY`, are present, with 20 and 40 characters. The values were not read (lsn-assist never reads Secrets).
+
+### OpenSearch, step 3 passed with the dedicated SCC (13:28 to 13:31 UTC)
+
+Decision: [ADR-0020](../adr/ADR-0020-opensearch-dedicated-scc.md), dedicated SCC pinned to UID 1000. Files in
+[environments/openshift/opensearch/](../../environments/openshift/opensearch/README.md): `scc.yaml` (the cluster-scoped SCC `lsn-opensearch`),
+`rbac-per-namespace.yaml` (ServiceAccount `opensearch`, Role with `use` on that SCC only, RoleBinding to that ServiceAccount only, namespace as a placeholder),
+`opensearch-cluster.yaml` (`general.serviceAccount: opensearch`, pod security context 1000), `smoke-client.yaml`, `network-policy.yaml`.
+
+- The SCC was applied with users and groups empty. `oc auth can-i use scc/lsn-opensearch` is `yes` for the ServiceAccount `opensearch` and `no` for `default`.
+- The `OpenSearchCluster` of the previous attempt was deleted and created again (the operator does not update an existing StatefulSet). The data pod and the bootstrap
+  pod were **admitted under `openshift.io/scc=lsn-opensearch`**, UID 1000, fsGroup 1000, ServiceAccount `opensearch`, not privileged: not `restricted-v2`, nothing broader.
+- The cluster reached **green** within about two minutes (OpenSearch 2.19.2, 1 node, 5 active shards).
+- From a client pod in the same namespace, over TLS with the operator's CA and the admin credentials read from the Secret into environment variables (never printed):
+  a request without credentials gets `401`; an index was created, a document stored, found by a search (1 hit), and the index deleted. `vm.max_map_count` is 262144 (step 1).
+- NetworkPolicy: a pod in another namespace times out (`curl` exit 28) on the OpenSearch service; the cluster is reachable only from its own namespace and the operator namespace.
+- Note for the clients (Messages): the Secret `opensearch-ca` holds the CA **private key** (`ca.key`) next to `ca.crt`. A client must mount `ca.crt` only
+  (`smoke-client.yaml` does, with `items`).
+- Cleanup: the namespace `lsn-opensearch-test` was deleted (volumes released). **Kept**: the SCC, the Tuned object and the node label, the operator in `opensearch-operator`.
+- The ServiceAccount, Role and RoleBinding of `rbac-per-namespace.yaml` were **not** applied to `lasuite-prod` yet: the action was refused by the permission check of this
+  session. It needs the user's explicit go (a namespace now adopted by lsn-operator's `SuitePlatform`).
 

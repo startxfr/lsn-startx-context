@@ -21,7 +21,7 @@ spec:
     httpPort: 9200
     setVMMaxMapCount: false         # no privileged init container: the Tuned profile sets the sysctl
     # ADR-0020: the official image only runs as UID 1000. The dedicated SCC lsn-opensearch (scc.yaml) is bound to this ServiceAccount
-    # only (scc-binding.yaml); restricted-v2 cannot run the image.
+    # only (rbac-per-namespace.yaml); restricted-v2 cannot run the image.
     serviceAccount: opensearch
     podSecurityContext:
       runAsUser: 1000

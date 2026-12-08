@@ -1,7 +1,8 @@
 # OpenSearch on the SNO: plan (WP-0003)
 
-**PLAN ONLY. Nothing here has been applied to a cluster.** lsn-main reviews it before anything runs. Files in this directory are drafts:
-`tuned.yaml`, `operator-values.yaml`, `opensearch-cluster.yaml`.
+**Status (2026-12-08): the plan was run on the SNO and the smoke test passed** (see the install log of WP-0003). Applied and kept: `tuned.yaml`,
+`operator-values.yaml` (with `SKIP_INIT_CONTAINER`), `scc.yaml` (ADR-0020). Per cluster namespace: `rbac-per-namespace.yaml`. Smoke test only: `opensearch-cluster.yaml`,
+`network-policy.yaml`, `smoke-client.yaml`.
 
 OpenSearch is used by Messages (search) and later by find. There is **no OLM package** for it (the catalogs of the SNO only list unrelated
 `ack-opensearchserverless-controller` and Keycloak/Redis packages), so the opensearch-k8s-operator is installed with **Helm**, outside OLM, as
