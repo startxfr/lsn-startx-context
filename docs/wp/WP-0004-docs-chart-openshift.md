@@ -337,7 +337,7 @@ Not an auth-subrequest retry problem and not a backend readiness probe problem.
 pod runs it is Ready (no probe), so it becomes an **endpoint of the Service**, and the connections sent to it are refused (nothing listens
 on 8000). Measured on kind, polling the endpoints of `docs-backend` during a `helmfile sync` that re-ran the jobs: the endpoints
 were the backend pod alone, then the backend pod plus `docs-backend-migrate-…` and `docs-backend-createsuperuser-…` (two thirds of the
-connections lost) for as long as the jobs ran (the 15 of 19 samples that listed a job pod). The same labels also match the
+connections lost) for as long as the jobs ran (15 of the 44 one-second samples listed the two job pods next to the backend pod, the 29 others the backend pod alone). The same labels also match the
 PodDisruptionBudgets and the PodMonitors (job pods scraped as targets). The same chart is concerned upstream on every `helm upgrade`:
 visitors get 502 during the migration. The jwt-keys Job has its own component (`jwt-keys`) and is not concerned.
 
