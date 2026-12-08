@@ -46,9 +46,17 @@ releases:
 
   - name: docs
     namespace: {{ .Values.docs.namespace }}
-    chart: {{ .Values.docs.chartPath | default "docs/docs" }}
-{{- if not .Values.docs.chartPath }}
-    version: {{ .Values.docs.chart }}
+{{- $docs := .Values.docs }}
+{{- $startx := and (not $docs.chartPath) (eq ($docs.chartSource | default "upstream") "startx") }}
+{{- if and $startx (not $docs.startx.version) }}
+{{- fail "docs.chartSource is startx but docs.startx.version is empty: fill in versions.yaml from the STARTX chart to Quay run" }}
+{{- end }}
+    # chartPath (a directory) beats chartSource (startx: OCI on quay.io/startx_lsn, upstream: the released chart)
+    chart: {{ if $docs.chartPath }}{{ $docs.chartPath }}{{ else if $startx }}{{ $docs.startx.chart }}{{ else }}docs/docs{{ end }}
+{{- if $startx }}
+    version: {{ $docs.startx.version }}
+{{- else if not $docs.chartPath }}
+    version: {{ $docs.chart }}
 {{- end }}
     needs:
       - {{ .Values.devBackend.namespace }}/keycloak

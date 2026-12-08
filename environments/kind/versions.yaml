@@ -29,10 +29,15 @@ devBackend:                 # https://github.com/suitenumerique/helm-dev-backend
   namespace: dev-backend
 
 docs:
-  chart: 6.1.1              # https://suitenumerique.github.io/docs/
+  chartSource: upstream     # startx | upstream. startx: the chart of lsn-docs devel, published as OCI on quay.io/startx_lsn (ADR-0015,
+                            # WP-0004), with the media proxy on; upstream: the released chart below. TO FLIP to startx once `startx` below is filled in.
+  chart: 6.1.1              # upstream released chart, https://suitenumerique.github.io/docs/ (chartSource: upstream)
+  startx:
+    chart: oci://quay.io/startx_lsn/charts/docs
+    version: ""             # <upstream version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run. FILL IN after the publish
+    digest: ""              # sha256:... of that version, from the same summary
   imageTag: v6.1.1          # lasuite/impress-{backend,frontend,y-provider,yhub}
-  chartPath: ""          # empty: the released chart above. A path to a chart directory (lsn-docs/src/helm/impress): that chart,
-                          # with the media proxy of the STARTX chart (WP-0004). Set with `make up DOCS_CHART=<absolute path>`.
+  chartPath: ""             # a path to a chart directory (lsn-docs/src/helm/impress) beats both: `make up DOCS_CHART=<absolute path>`, for chart development
   namespace: docs
 
 certifi:
