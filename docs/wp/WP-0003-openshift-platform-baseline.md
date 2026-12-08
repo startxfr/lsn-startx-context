@@ -32,7 +32,7 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
       MetalLB L2 cannot work on AWS: the SNO tests the AWS NLB instead; proposal and decision in
       [environments/openshift/README.md](../../environments/openshift/README.md#3-open-decisions-for-lsn-main).
 - [ ] Run OpenSearch with `setVMMaxMapCount: false` plus a Tuned profile.
-- [ ] Enable user workload monitoring and check that a ServiceMonitor is scraped.
+- [x] Enable user workload monitoring and check that a ServiceMonitor is scraped (done 2026-12-08, see the install log).
 - [ ] List the community equivalents on OKD 4.22 and test at least Keycloak and cert-manager there.
 - [ ] Verify the open router points:
   - ExternalName backends;
@@ -244,4 +244,16 @@ inbound SMTP service needs. A real SMTP connection on port 25 from the Internet 
 allows outbound 25 (or from a pod, with a temporary wider range, if lsn-main allows it). Other limits: EC2 blocks *outbound*
 port 25 by default (the relay on 587, e.g. SES, is a separate test), and the NLB takes about 3 minutes to become reachable.
 The MetalLB task stays open: it can only be done on a bare-metal or vSphere lab.
+
+### User workload monitoring, 13:02 to 13:10 UTC
+
+- `openshift-monitoring/cluster-monitoring-config` did not exist: created (`oc create`, so nothing could be overwritten) with the single key
+  `enableUserWorkload: true`. If it exists elsewhere, the key must be merged into its `config.yaml`, never replaced.
+- Within about 3 minutes the `openshift-user-workload-monitoring` pods were Ready: `prometheus-operator` 2/2, `prometheus-user-workload-0` 6/6,
+  `thanos-ruler-user-workload-0` 4/4. The `monitoring` ClusterOperator stayed Available, not Progressing, not Degraded.
+- Scrape proof with [tests/uwm-scrape.yaml](../../environments/openshift/tests/uwm-scrape.yaml): namespace `lsn-uwm-test`, the Prometheus example
+  app, a Service and a `ServiceMonitor`. About a minute after the pod was Ready, the target `example-app` was `health=up` with no error in the
+  user-workload Prometheus, and the Thanos querier (through its Route, verified with the router CA, token read from a temporary file) returned
+  `up{namespace="lsn-uwm-test"} = 1`. The application counter `http_requests_total` had no series yet: the example app only creates it on the first
+  request, so only `up` proves the scrape. Namespace deleted afterwards.
 

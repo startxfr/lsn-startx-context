@@ -1,0 +1,47 @@
+# Throwaway proof that user workload monitoring scrapes a ServiceMonitor (WP-0003). Delete the namespace afterwards.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lsn-uwm-test
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: example-app
+  namespace: lsn-uwm-test
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: example-app}}
+  template:
+    metadata:
+      labels: {app: example-app}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: example-app
+          image: quay.io/brancz/prometheus-example-app:v0.3.0
+          ports: [{name: web, containerPort: 8080}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: example-app
+  namespace: lsn-uwm-test
+  labels: {app: example-app}
+spec:
+  selector: {app: example-app}
+  ports: [{name: web, port: 8080, targetPort: web}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: example-app
+  namespace: lsn-uwm-test
+spec:
+  selector: {matchLabels: {app: example-app}}
+  endpoints: [{port: web, interval: 15s}]
