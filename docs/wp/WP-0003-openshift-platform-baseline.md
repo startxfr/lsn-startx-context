@@ -23,10 +23,13 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
 ## Tasks
 
 - [ ] Provision or obtain a SNO 4.22 lab and a compact 3-node 4.22 lab. Record their access in the team vault, not here.
-- [ ] Install the operators from OperatorHub (Subscriptions as YAML) and pin their channels and versions.
+      SNO done 2026-12-08 (the compact lab is undecided: see the open question below).
+- [x] Install the operators from OperatorHub (Subscriptions as YAML) and pin their channels and versions.
       Record the tested RHBK version (the CSV) here: lsn-operator WP-0004 pins against it.
       Tested RHBK CSV: `rhbk-operator.v26.6.9-opr.2` (channel `stable-v26.6`, 4.22.24 catalog), installed and `Succeeded`
       on the SNO on 2026-12-08 (see the install log). Only the operator is tested, no `Keycloak` CR yet.
+      Done on the SNO on 2026-12-08: cert-manager, CloudNativePG and RHBK, from OperatorHub, pinned. OpenSearch is installed with Helm
+      (opensearch-k8s-operator) and Valkey by the suite operator, both outside OLM: each is tracked by its own task, not by this one.
 - [ ] Find the S3 for SNO: a customer-like external S3 reachable from browsers, with its Route, TLS and CORS.
 - [ ] Set up a MetalLB `IPAddressPool` and an `L2Advertisement`. Test a TCP LoadBalancer Service on port 25 with `externalTrafficPolicy: Local`.
       MetalLB L2 cannot work on AWS: the SNO tests the AWS NLB instead; proposal and decision in
