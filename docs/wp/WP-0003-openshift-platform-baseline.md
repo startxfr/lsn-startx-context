@@ -1,6 +1,6 @@
 # WP-0003: OpenShift platform baseline (wave 0)
 
-- Status: in progress (assets drafted, nothing applied to a cluster)
+- Status: in progress (SNO baseline applied and verified 2026-12-08; compact cluster, OKD, MetalLB and router points open)
 - Owner: lsn-assist (Claude session, coordinated by lsn-main)
 - Created: 2026-12-07 · Updated: 2026-12-08
 - Related: [ADR-0009](../adr/ADR-0009-openshift-target-platforms.md), [ADR-0010](../adr/ADR-0010-infrastructure-providers.md),
@@ -22,18 +22,24 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
 
 ## Tasks
 
-- [ ] Provision or obtain a SNO 4.22 lab and a compact 3-node 4.22 lab. Their access is kept by the user outside any repository, in local files (mode 600, in a directory such as `~/.config/lsn/secrets/` with mode 700); no shared vault yet: to decide when more people join; never in this repository, never in a chat.
-      SNO done 2026-12-08 (the compact lab is undecided: see the open question below).
+- [x] Provision a SNO 4.22 lab. Done 2026-12-08 (AWS, OpenShift 4.22.24). Access to the labs is kept by the user outside any repository, in local files (mode 600, in a directory such as `~/.config/lsn/secrets/` with mode 700); no shared vault yet: to decide when more people join; never in this repository, never in a chat.
+- [ ] Provision or obtain a compact 3-node 4.22 lab (location undecided, see the open question below; ready by 2027-02-15, the gate of `v1.0.0-rc.1` in [WP-0010](WP-0010-release-roadmap.md)).
 - [x] Install the operators from OperatorHub (Subscriptions as YAML) and pin their channels and versions.
       Record the tested RHBK version (the CSV) here: lsn-operator WP-0004 pins against it.
       Tested RHBK CSV: `rhbk-operator.v26.6.9-opr.2` (channel `stable-v26.6`, 4.22.24 catalog), installed and `Succeeded`
       on the SNO on 2026-12-08 (see the install log). Only the operator is tested, no `Keycloak` CR yet.
       Done on the SNO on 2026-12-08: cert-manager, CloudNativePG and RHBK, from OperatorHub, pinned. OpenSearch is installed with Helm
       (opensearch-k8s-operator) and Valkey by the suite operator, both outside OLM: each is tracked by its own task, not by this one.
-- [ ] Find the S3 for SNO: a customer-like external S3 reachable from browsers, with its Route, TLS and CORS.
-- [ ] Set up a MetalLB `IPAddressPool` and an `L2Advertisement`. Test a TCP LoadBalancer Service on port 25 with `externalTrafficPolicy: Local`.
-      MetalLB L2 cannot work on AWS: the SNO tests the AWS NLB instead; proposal and decision in
-      [environments/openshift/README.md](../../environments/openshift/README.md#3-open-decisions-for-lsn-main).
+- [x] Find the S3 for SNO: a customer-like external S3 reachable from browsers, with its Route, TLS and CORS.
+      Amazon S3, one bucket per app (docs, drive, messages) with CORS where browsers upload: TLS is native and no Route is needed.
+      Package in [environments/openshift/s3/](../../environments/openshift/s3/README.md); the Secret `lasuite-s3` exists in `lasuite-prod`
+      (see the install log). lsn-assist has no AWS access and did not check the buckets or the CORS: the first proof is an upload from
+      a browser in Drive and Messages ([WP-0005](WP-0005-drive-chart-openshift.md), [WP-0006](WP-0006-messages-helm-chart.md)), and
+      `AWS_S3_UPLOAD_ACL=default` for Drive is still to confirm there.
+- [ ] Set up a MetalLB `IPAddressPool` and an `L2Advertisement` **on the compact cluster**. Test a TCP LoadBalancer Service on port 25 with `externalTrafficPolicy: Local`.
+      MetalLB L2 cannot work on AWS, so it moves to the compact cluster (bare metal or vSphere), as [WP-0010](WP-0010-release-roadmap.md) says.
+      On the SNO the AWS NLB replaced it: inbound TCP proven on port 8025, port 25 itself not proven from this workstation (outbound 25 is blocked);
+      proposal and decision in [environments/openshift/README.md](../../environments/openshift/README.md#3-open-decisions-for-lsn-main).
 - [x] Run OpenSearch with `setVMMaxMapCount: false` plus a Tuned profile (done 2026-12-08, see the install log; SCC per [ADR-0020](../adr/ADR-0020-opensearch-dedicated-scc.md)).
 - [x] Enable user workload monitoring and check that a ServiceMonitor is scraped (done 2026-12-08, see the install log).
 - [ ] List the community equivalents on OKD 4.22 and test at least Keycloak and cert-manager there.
