@@ -1,0 +1,48 @@
+# DRAFT, NOT APPLIED. Minimal single-node OpenSearch for the smoke test of the building block (WP-0003), in a throwaway namespace.
+# The permanent OpenSearch of a platform is created later by lsn-operator, not from this file.
+# Sizing from WP-0003: 1 CPU, 2 GiB (1 GiB heap), 20 GiB volume.
+#
+# Fixed UID: the operator may set runAsUser/fsGroup itself. The restricted-v2 SCC refuses UID 1000, so securityContext and
+# podSecurityContext are left unset here. If the pods are refused, the fallback is the nonroot-v2 SCC on the cluster's ServiceAccount.
+# NOT VERIFIED until the first run.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lsn-opensearch-test
+---
+apiVersion: opensearch.org/v1
+kind: OpenSearchCluster
+metadata:
+  name: opensearch
+  namespace: lsn-opensearch-test
+spec:
+  general:
+    serviceName: opensearch
+    version: 2.19.2                 # the version of the Messages compose stack
+    httpPort: 9200
+    setVMMaxMapCount: false         # no privileged init container: the Tuned profile sets the sysctl
+    drainDataNodes: false
+  dashboards:
+    enable: false
+  nodePools:
+    - component: nodes
+      replicas: 1
+      roles: ["cluster_manager", "data", "ingest"]
+      diskSize: "20Gi"
+      jvm: "-Xms1g -Xmx1g"
+      resources:
+        requests: {cpu: "1", memory: 2Gi}
+        limits: {memory: 2Gi}
+      persistence:
+        pvc:
+          storageClass: gp3-csi
+          accessModes: ["ReadWriteOnce"]
+  security:
+    tls:
+      transport: {generate: true}
+      http: {generate: true}
+    # Messages reads OPENSEARCH_URL (credentials in the URL) and OPENSEARCH_CA_CERTS. Decision for lsn-main: TLS with an admin
+    # Secret (adminCredentialsSecret, created by hand, never committed) as above, or the security plugin disabled as in the Messages
+    # compose stack (only reachable inside the cluster). This draft does the first; the admin Secret is a prerequisite.
+    config:
+      adminCredentialsSecret: {name: opensearch-admin}

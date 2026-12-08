@@ -1,0 +1,42 @@
+# DRAFT, NOT APPLIED. Tuned profile for OpenSearch on OpenShift: vm.max_map_count=262144 (WP-0003).
+# Applied by the Node Tuning Operator (a built-in operator, already running): the tuned daemon sets the sysctl at runtime.
+# No MachineConfig, no kernel argument, NO REBOOT, no pod restart of the node.
+#
+# It applies only to nodes that carry the label lsn.startx.fr/opensearch (the node that runs OpenSearch is labelled before the cluster
+# is created, so the first start already sees the right value). Each node keeps the profile it has today and adds the sysctl:
+#   - control-plane nodes (SNO, compact): openshift-control-plane (what the SNO node runs today, checked with `oc get profile`)
+#   - other nodes: openshift-node
+# Rollback: remove the node label (the node goes back to its default profile) or delete this Tuned object.
+apiVersion: tuned.openshift.io/v1
+kind: Tuned
+metadata:
+  name: lsn-opensearch
+  namespace: openshift-cluster-node-tuning-operator
+spec:
+  profile:
+    - name: lsn-opensearch-control-plane
+      data: |
+        [main]
+        summary=OpenSearch on a control-plane node
+        include=openshift-control-plane
+        [sysctl]
+        vm.max_map_count=262144
+    - name: lsn-opensearch-node
+      data: |
+        [main]
+        summary=OpenSearch on a worker node
+        include=openshift-node
+        [sysctl]
+        vm.max_map_count=262144
+  recommend:
+    # nested match = AND: the opensearch label AND the control-plane role
+    - profile: lsn-opensearch-control-plane
+      priority: 15
+      match:
+        - label: lsn.startx.fr/opensearch
+          match:
+            - label: node-role.kubernetes.io/control-plane
+    - profile: lsn-opensearch-node
+      priority: 16
+      match:
+        - label: lsn.startx.fr/opensearch

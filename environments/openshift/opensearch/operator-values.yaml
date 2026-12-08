@@ -1,0 +1,20 @@
+# DRAFT, NOT APPLIED. Values for the Helm chart opensearch-operator (opensearch-k8s-operator), see README.md.
+#   helm repo:  opensearch-k8s-operator  https://opensearch-project.github.io/opensearch-k8s-operator/
+#   chart:      opensearch-operator, version pinned in README.md (proposal 3.0.14, appVersion 3.0.0)
+#   namespace:  opensearch-operator   (watches every namespace: lsn-operator creates the OpenSearch cluster of each platform)
+installCRDs: true
+legacyAPI:
+  enabled: false            # only the opensearch.org/v1 API; opensearch.opster.io is deprecated
+manager:
+  image:
+    pullPolicy: IfNotPresent
+  loglevel: info
+  resources:
+    requests: {cpu: 200m, memory: 350Mi}
+    limits: {memory: 500Mi}
+webhook:
+  enabled: true
+  certManager:
+    enabled: true           # cert-manager is installed on the SNO (WP-0003)
+securityContext:
+  runAsNonRoot: true        # no fixed UID: the restricted-v2 SCC assigns one
