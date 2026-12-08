@@ -140,8 +140,9 @@ security context without UID), 7 Routes exist (five for the app, two for the med
 authorization endpoint (Keycloak answers 200). The `createsuperuser` Job is not rendered (no superuser credentials with `openshift`, here they were given and it ran), no Job pod is a Service endpoint.
 
 **Findings.**
-1. **gunicorn writes to `/.gunicorn` under an arbitrary UID** ("Control server error: Permission denied: '/.gunicorn'", `HOME` is `/` and not writable): a warning only, the server serves and the probes pass. To fix in the
-   chart or the image (`HOME=/tmp`), not blocking.
+1. **gunicorn writes to `/.gunicorn` under an arbitrary UID** ("Control server error: Permission denied: '/.gunicorn'", `HOME` is `/` and not writable): a warning only, the server serves and the probes pass.
+   **Fixed in the chart** (`lsn-drive`, "give gunicorn a writable HOME under OpenShift"): with `openshift` the backend gets `HOME=/tmp` unless `backend.envVars` sets `HOME`; checked on the SNO (new pod,
+   `HOME=/tmp`, no more warning). The Celery workers and beat are not concerned. Open for the upstream image: a `HOME` that works for any UID (`/tmp` in the Dockerfile).
 2. **The `drive-media-proxy` image is the one pinned for Docs** (`nginxinc/nginx-unprivileged:1.29.8-alpine@sha256:0c79d56a…`).
 3. The first `helm upgrade` had waited 10 minutes for the Secret: the pods that read `lasuite-s3` through `secretKeyRef` stay in `CreateContainerConfigError` and recover by themselves once it exists.
 Not done: the user's browser upload and download, kind, the first publication of the chart (waiting for the user's go).

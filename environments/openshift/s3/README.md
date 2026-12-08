@@ -130,13 +130,15 @@ The shape is decided by lsn-operator (ADR-0005, `ExternalComponent`) and the key
 - The platform declares `components: [{kind: objectStorage, managed: false, external: {endpoint, settings, credentialsSecretRef}}]`.
   Non-secret values go in `settings`, **never in the Secret**; the Secret holds credentials only.
   - `endpoint`: `https://s3.eu-north-1.amazonaws.com`
-  - `settings`: `region: eu-north-1`, `bucket.docs`, `bucket.drive`, `bucket.messages` (the three buckets), optional `addressingStyle`
-    (`virtual`, the AWS default) and `signatureVersion` (`s3v4`, the default).
+  - `settings`: `region: eu-north-1`, `bucket.docs`, `bucket.drive`, `bucket.messages` (the three buckets) and optional `signatureVersion` (`s3v4`, the default).
+    **No `addressingStyle`**: none of the apps has such a setting. With an explicit regional endpoint, Docs and Drive sign **path-style**
+    (`https://s3.eu-north-1.amazonaws.com/<bucket>/<key>`, checked with Drive on the real bucket on 2026-12-09, see
+    [WP-0005](../../../docs/wp/WP-0005-drive-chart-openshift.md#s3-on-the-real-aws-bucket-2026-12-09)), which AWS serves; the media proxy of the charts is path-style only, and `virtual` must not be implied.
 - **The Secret** (name free, suggested `lasuite-s3`; in the platform namespace, `lasuite-prod` on the SNO, for a SuitePlatform default, or in the Suite namespace for a Suite override): keys `AWS_ACCESS_KEY_ID` and
   `AWS_SECRET_ACCESS_KEY`, the same as an `ObjectBucketClaim` Secret, so managed (ODF) and external S3 converge on one layout.
 - lsn-operator reads it and writes **its own per-app Secrets** with the app setting names (`AWS_S3_ENDPOINT_URL`, `AWS_S3_REGION_NAME`,
   `AWS_STORAGE_BUCKET_NAME`, ...) for the charts. So the app variable names are **not** the contract and nobody creates app Secrets by hand.
-- The upload ACL (`AWS_S3_UPLOAD_ACL=default` for Drive) is an app setting, carried by the Drive values (operator WP-0005).
+- The upload ACL (`AWS_S3_UPLOAD_ACL`) is an app setting. **The Drive default `private` works on these buckets** (ACLs disabled): the presigned PUT with `X-amz-acl: private` returns 200 (2026-12-09), so `default` is not needed.
 
 Creating the Secret is a later step, once the buckets exist and the operator version that reads it (v0.4) is there; the existing bucket, if any, can be one of the three. A way that keeps the key out of shell history and
 out of the process list (the key is read from the local secret file into the two variables, here shown with prompts):
