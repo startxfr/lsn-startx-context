@@ -69,7 +69,9 @@ adds two users, `docs1` and `docs2`, in each realm (not part of the template).
    provider arrives (v0.6) it must name `lsn first broker login` as its first-login flow; whether to bind it at realm level too is a decision for the reconciler.
 4. **Defaults the template does not mention** (section 1, "default") are present and must not count as drift.
 5. **Hosts are explicit.** The template writes `https://<host>` for each client; in the live realms the hosts are the `lasuite-dev` ones. The operator derives them from the Suite domain and the app names
-   (ADR-0021 naming), and names the realm `<namespace>-<name>` instead of the app name, so the OIDC issuer URL changes at the gate (the hand-installed Drive and Messages overlays must follow).
+   (ADR-0021 naming). It names the realm `<namespace>-<name>` by default, but the dev Suites already set `spec.identity.realm` (`docs`, `drive`, `messages`), which is
+   immutable, so the realm names and the OIDC issuer URLs stay the same at the gate; the overlays only change their Secret names and the in-cluster issuer
+   ([v0.5-gate.md](../../../environments/openshift/lasuite-dev/v0.5-gate.md)).
 6. **Ownership tag.** The tag `lasuite.startx.fr/managed` is on the realm and on the four clients; the built-in clients and the lab users do not carry it, which is the boundary the reconciler must respect.
 
 ## 6. How this was read
