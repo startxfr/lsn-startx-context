@@ -7,11 +7,12 @@ description: Commit on devel (the single working branch, ADR-0019) and push it t
 
 Rule R4 and ADR-0019: changes are committed directly on `devel`, the single working
 branch. Pushes go to the `startxfr` fork only (rule R1); `devel` is never force-pushed,
-and the script refuses `main`. Stage only your own files: several sessions may share a
-checkout.
+and the script refuses `main`. Commit only your own files: several sessions may share a
+checkout, and another session's staged changes sit in the same index. Name your paths after
+`--`: the script stages and commits only them, and leaves the rest of the index untouched.
 
 ```bash
-lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(helm) allow extra env vars on yhub"  # commit on devel
+lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(helm) allow extra env vars on yhub" -- helm/docs  # commit on devel
 lsn-startx-context/scripts/lsn-push.sh docs                                                    # push devel once reviewed
 ```
 
@@ -25,8 +26,8 @@ person, never by Claude (rule R5): the guard hook blocks `gh pr create`.
 lsn-startx-context/scripts/lsn-push.sh docs -m "✨(helm) allow extra env vars on yhub"
 # stage everything, commit with a body, push
 lsn-startx-context/scripts/lsn-push.sh docs -a -m "🐛(backend) fix share link expiry" -b "Explain why..."
-# commit only (on devel, or on a local feature branch until lsn-merge)
-lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(helm) allow extra env vars on yhub"
+# commit only (on devel, or on a local feature branch until lsn-merge), only the named paths
+lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(helm) allow extra env vars on yhub" -- helm/docs/values.yaml
 # only push (e.g. after a rebase by lsn-sync)
 lsn-startx-context/scripts/lsn-push.sh docs
 ```

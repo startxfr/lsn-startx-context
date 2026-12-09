@@ -43,7 +43,7 @@ flowchart LR
 
 | I want to… | Command |
 |---|---|
-| Commit a change on devel | `git add <files>`, then `scripts/lsn-push.sh startx-context --local -m "docs(adr): add ADR-0020"` |
+| Commit a change on devel | `scripts/lsn-push.sh startx-context --local -m "docs(adr): add ADR-0020" -- docs/adr/ADR-0020-x.md docs/adr/README.md` (only these paths; a shared checkout may hold what other sessions staged) |
 | Push devel once reviewed | `scripts/lsn-push.sh startx-context` |
 | Publish reviewed work on main | `scripts/lsn-promote.sh startx-context` |
 
@@ -87,7 +87,7 @@ script. Run `make help` for the list, for example
 | Where do we stand? | `lsn-startx-context/scripts/lsn-status.sh` | `lsn-status` |
 | ADR and WP progress, changes since the last report | `lsn-startx-context/scripts/lsn-progress.sh` (`--html` writes the report, `--save` records the baseline), or `make progress` | `lsn-progress` |
 | Get upstream updates | `lsn-startx-context/scripts/lsn-sync.sh` | `lsn-sync` |
-| Commit on devel | `git -C lsn-docs add <files>`, then `lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(scope) title"` | `lsn-push` |
+| Commit on devel | `lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(scope) title" -- <paths>` (commits only these paths) | `lsn-push` |
 | Push devel | `lsn-startx-context/scripts/lsn-push.sh docs` | `lsn-push` |
 | Optional experiment branch | `lsn-branch.sh docs feat/my-try`, later `lsn-merge.sh docs feat/my-try` | `lsn-branch`, `lsn-merge` |
 | Prepare an upstream PR | `lsn-startx-context/scripts/lsn-promote.sh docs` | `lsn-promote` |
