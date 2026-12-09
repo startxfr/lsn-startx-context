@@ -144,5 +144,10 @@ and the repository variables `QUAY_USERNAME`, `QUAY_NAMESPACE` and the secret `Q
   and `/api/v1.0/authenticate/` redirects to the lab realm with the client `messages`.
   Two findings fixed on the way: the backend has **no `/__lbheartbeat__/`** (404): `/__heartbeat__/` checks the database, so it is readiness and startup only and the liveness probe is a TCP one;
   and the OpenSearch CA volume must only be mounted when the search is on.
+- **Inbound mail through the NLB (2026-12-09, port 8025, search and S3 off):** pymta runs under `restricted-v2` (read-only root filesystem, no capability), the cert-manager `Certificate` (a self-signed `Issuer` of the test namespace, `20-issuer.yaml`)
+  is mounted as two files and STARTTLS is advertised. From the workstation, through the AWS NLB (source range limited to its address as a /32, never committed): the greeting carries the MX name, STARTTLS works (TLS 1.3), a message to an existing
+  mailbox is accepted and **appears as a message and a thread in the database** (not spam, no filter yet), a message to an unknown address is refused with `550 5.1.1 No such recipient`, and pymta logs the **real client address**
+  (`externalTrafficPolicy: Local`, no PROXY protocol). pymta calls the backend Service over plain HTTP and warns that the JWT crosses the cluster network in clear (the token is signed and short-lived; a NetworkPolicy is the answer, not done yet).
+  Port 25 itself stays unproven from the user's network (outbound 25 is filtered), as in WP-0003.
 - **Waiting for the user:** the SCC grant for the OpenSearch ServiceAccount and the S3 Secret in `lsn-messages-test` (README of the test bed), then OpenSearch, S3, pymta and a real login.
 - **Backend suite on the fork (WP-0009):** 4592 passed, 14 failed on the first run with 2 xdist workers: 5 were my own tests asserting the plain index name under xdist (fixed in `6894a54d`), 9 fail identically on the untouched commit `b8602af0` in this local podman stack (admin pages need the collected static manifest, two end-to-end outbound tests need a mail catcher).

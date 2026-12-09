@@ -51,7 +51,7 @@ OpenSearch cluster per Suite), so wave 1 is not blocked.
 - [x] Check that `search_index_create`, the reindex tasks and the queries all use it: every use (`index.py`, `tasks.py`, `search.py`) goes through `get_message_index()`.
 - [x] Add a unit test with a custom prefix (`core/tests/search/test_index_name.py`, 9 tests) and an end-to-end test on a real OpenSearch (two prefixes, the second sees nothing), then run the search suite:
       **205 passed** (podman stack: PostgreSQL 16, Redis 5, OpenSearch 2.19.2, RustFS, the `runtime-dev` image built from the fork, `DJANGO_CONFIGURATION=Test`).
-      Not run: the rest of the backend suite (only `core/tests/search`).
+      Whole backend suite (2 xdist workers): 4592 passed, 6 skipped. The 9 failures left (5 admin export, 2 admin site configuration, 2 outbound end-to-end) are **known failures of the local stack, not caused by this change**: they fail the same way on the untouched upstream commit `b8602af0` (the admin pages need the collected static manifest, the outbound tests need a mail catcher), and none touches search.
 - [x] Document the variable (`docs/env.md`, `docs/search-indexation.md`, `CHANGELOG.md`).
 - [x] Commit on `devel`: `7d49b314` (local, not pushed).
 - [ ] Expose it in the chart (WP-0006) and prove two instances on the real OpenSearch of the SNO.
