@@ -35,7 +35,7 @@ Decisions and records:
 - [ ] Amend [ADR-0021](../adr/ADR-0021-dev-environment-naming.md):
   - `lasuite-dev-allinone` (`Suite` `allinone` on platform `dev`; hosts `docs-aio`, `drive-aio`, `messages-aio` under `.apps.lsnsno.startx.fr`);
   - `lasuite-demo` (platform `demo`), the demo use case.
-- [ ] Add SSO and global logout to the `v0.6` row of [WP-0010](WP-0010-release-roadmap.md).
+- [x] Add SSO and global logout to the `v0.6` row of [WP-0010](WP-0010-release-roadmap.md).
 
 lsn-operator (recorded in its WP-0004 when `v0.6` starts; code reviewed by lsn-main):
 

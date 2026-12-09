@@ -73,11 +73,12 @@ is the ceiling.
       Done 2026-12-09, see [keycloak-realm-reference.md](../analysis/openshift-readiness/keycloak-realm-reference.md):
       the authenticator configurations came out empty from the import, so the operator sets them through the
       Admin API and reads them back.
-- [ ] The operator does what the template did: lsn-operator
+- [x] The operator does what the template did: lsn-operator
       [WP-0004](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0004-identity.md) T6 to T10
-      (managed Keycloak, bootstrap, realms, clients, Docs rollout) are pushed on lsn-operator `devel` (2026-12-09),
-      not released yet. Gate runbook: [v0.5-gate.md](../../environments/openshift/lasuite-dev/v0.5-gate.md).
-      The user chose option A on 2026-12-09: the managed Keycloak replaces the hand-made one at the gate.
+      (managed Keycloak, bootstrap, realms, clients, Docs rollout).
+      Done 2026-12-09, released in lsn-operator `v0.5.0` (see [WP-0010](WP-0010-release-roadmap.md)).
+      Gate: [v0.5-gate.md](../../environments/openshift/lasuite-dev/v0.5-gate.md). The user chose option A: the managed
+      Keycloak replaced the hand-made one at the gate.
 
 Moved to `v0.6` (user decision, 2026-12-09):
 
@@ -86,16 +87,22 @@ Moved to `v0.6` (user decision, 2026-12-09):
 
 ## Done criteria
 
+**Status (2026-12-09):** the `v0.5` criteria below are met and released in lsn-operator `v0.5.0`; the ProConnect criterion (`v0.6`) is still open. The status of 2026-12-08, kept for the record:
+
 **Status (2026-12-08):** the realm template and its Docs login are ready for the user's browser test; the brokered ProConnect login is **not** proven (no integration credentials, the user chose "later"; it does not block `v0.5`, see Open points);
 Drive and Messages are not deployed on the SNO. Details in the install log below.
 
 `v0.5` (private mode):
 
-- On SNO, one local Keycloak user logs in to Docs, Drive and Messages, and an admin-created
-  mailbox appears as a Keycloak user.
-- A local Keycloak user logs in to an app deployed by the operator, through the client that the
-  operator generated.
-- A client deleted in the Keycloak console comes back with a new secret, which reaches the app.
+- [x] On SNO, one local Keycloak user logs in to Docs, Drive and Messages, and an admin-created
+  mailbox appears as a Keycloak user. Proven 2026-12-09: `docs1` signed in on the three apps on the
+  realms of the operator; the mailbox part was proven in the T1 lab test
+  ([findings](../analysis/openshift-readiness/keycloak-v0.5-lab-findings.md)).
+- [x] A local Keycloak user logs in to an app deployed by the operator, through the client that the
+  operator generated. Proven at the `v0.5` gate (Docs).
+- [x] A client deleted in the Keycloak console comes back with a new secret, which reaches the app.
+  Proven at the gate: the new secret reached Docs, which rolled; Drive and Messages are rolled by hand
+  until `v0.7`.
 
 `v0.6` (moved on 2026-12-09):
 

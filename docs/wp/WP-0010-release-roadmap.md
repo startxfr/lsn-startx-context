@@ -37,8 +37,8 @@ Operator releases, 2026–2027. Rules and gates: [ADR-0017](../adr/ADR-0017-rele
 | `v0.2` | Fri 2026-12-18 | | Controllers and conditions, e2e on kind; automated release (tag, build, changelog) of the linux/amd64 image (other architectures on demand), the OLM bundle and the FBC catalog image (channel `candidate-v0`) on `quay.io/startx_lsn`; operator WP-0001 done | | CI, kind |
 | `v0.3` | Wed 2026-12-23 | | Chart engine (operator WP-0002): suite release (OCI, calendar version), render, server-side apply, inventory and prune, `pre`/main/`post` Job phases, drift correction; Docs on kind with hand-written Secrets, chart pulled by digest from `quay.io/startx_lsn/charts/docs` (delivered 2026-12-08); identity API: Keycloak database modes and external Keycloak levels, identity user guide (operator ADR-0014, added 2026-12-08; controller in `v0.5`) | Docs chart from `lsn-docs` `devel` on kind (WP-0004) | CI, kind |
 | `v0.4` | Wed 2026-12-30 | **Released 2026-12-09** | Infrastructure components: CNPG, Valkey, external S3 (ObjectBucketClaim postponed, user decision of 2026-12-09, operator ADR-0015) (operator WP-0003). Done, see the notes. | SNO lab up, baseline on SNO (WP-0003); dev environment of [ADR-0021](../adr/ADR-0021-dev-environment-naming.md) | CI, kind, **SNO** (from the STARTX catalog, upgrade from the previous minor) |
-| `v0.5` | Fri 2027-01-08 | | Identity: Keycloak, realms, clients (operator WP-0004). ProConnect moved to `v0.6` (user decision, 2026-12-09): `v0.5` ships in private mode (local accounts). The hand-made realms of `lasuite-dev` are recreated by the operator at the `v0.5` gate. Target: as early as possible, 2027-01-08 is the ceiling | Realm template (WP-0007); Docs on SNO | CI, kind, SNO |
-| `v0.6` | Fri 2027-01-15 | **W0 done**, operator MVP | ProConnect brokering, moved from `v0.5` (user decision, 2026-12-09); OpenSearch shared per platform (operator WP-0003 done); prerequisite checks as `SuitePlatform` conditions (LoadBalancer available, cert-manager or router certificate) | W0 platform complete on SNO: AWS NLB for inbound TCP (MetalLB L2 cannot work on AWS, it is tested on the compact cluster, gate 2027-02-15), user workload monitoring (WP-0003); Drive chart (WP-0005) | CI, kind, SNO |
+| `v0.5` | Fri 2027-01-08 | **Released 2026-12-09** | Identity: Keycloak, realms, clients (operator WP-0004). Done, see the notes. ProConnect moved to `v0.6` (user decision, 2026-12-09): `v0.5` ships in private mode (local accounts). The hand-made realms of `lasuite-dev` are recreated by the operator at the `v0.5` gate. The S3 backup of the Keycloak database moved to `v0.5.1` (user decision). Target was as early as possible, 2027-01-08 was the ceiling | Realm template (WP-0007); Docs on SNO | CI, kind, SNO |
+| `v0.6` | Fri 2027-01-15 | **W0 done**, operator MVP | ProConnect brokering, moved from `v0.5` (user decision, 2026-12-09); single sign-on and global logout across the apps of a `Suite` ([WP-0013](WP-0013-single-sign-on-and-global-logout.md), [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md)); OpenSearch shared per platform (operator WP-0003 done); prerequisite checks as `SuitePlatform` conditions (LoadBalancer available, cert-manager or router certificate) | W0 platform complete on SNO: AWS NLB for inbound TCP (MetalLB L2 cannot work on AWS, it is tested on the compact cluster, gate 2027-02-15), user workload monitoring (WP-0003); Drive chart (WP-0005) | CI, kind, SNO |
 | `v0.7` | Fri 2027-01-29 | | Wave 1 app resources, `Suite` composition, cross-app wiring (operator WP-0005) | Messages chart and search index (WP-0006, WP-0009) | CI, kind, SNO |
 | `v0.8` | Fri 2027-02-12 | | file-scanner; Messages inbound through the platform LoadBalancer; NetworkPolicies for `Suite` namespaces (operator WP-0005); release upgrade gate (`upgradeFrom`, minimum operator version, downgrade refusal); pre-upgrade CNPG backup and ordered app upgrades (operator WP-0007) | MVP integration (WP-0008); compact cluster and OKD ready by 2027-02-15 (WP-0012) | CI, kind, SNO |
 | `v1.0.0-rc.1` | Fri 2027-02-26 | | API `v1beta1` (same schema as `v1alpha1`, no webhook), channel `stable`, bundle validation and scorecard in CI, community pull request content ready (operator WP-0006) | Baseline on the compact cluster and OKD (WP-0012) | CI, kind, SNO, compact, OKD |
@@ -178,13 +178,27 @@ and the pull requests are opened by hand (rule R5).
       about 60 s); an e2e test that uninstalls and reinstalls CloudNativePG under a `Suite`.
     - SNO: OLM upgrade `v0.4.0` → `v0.4.1` (InstallPlan `install-gbkjd`). `SuitePlatform` `dev`, the three
       `Suite`s and Docs stayed `Available`.
-  - `v0.5`, progress on 2026-12-09 (not a release): tasks T5 to T10 of lsn-operator
-    [WP-0004](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0004-identity.md) are done on
-    lsn-operator `devel`: the gocloak client (lsn-operator ADR-0016, accepted), the managed Keycloak with its
-    CloudNativePG database, the bootstrap, the realms, the clients and the Docs rollout. Left: T11 (the other
-    identity modes), T12 (the kind e2e, in progress), the S3 backup (waiting for the user's bucket), then
-    `v0.5.0-rc.1` and the SNO gate, run by the
-    [v0.5 gate runbook](../../environments/openshift/lasuite-dev/v0.5-gate.md).
+  - `v0.5.0-rc.1`: tagged 2026-12-09 (pre-release) on lsn-operator `f266378`, release run 48343109896.
+    SNO lab upgraded `v0.4.1` → `v0.5.0-rc.1` through OLM (InstallPlan `install-7nsq5`); the gate of
+    [v0.5-gate.md](../../environments/openshift/lasuite-dev/v0.5-gate.md) ran on it.
+  - `v0.5.0`: released 2026-12-09, 30 days ahead of plan (due 2027-01-08). Signed tag `v0.5.0` on
+    lsn-operator `543a934`; release run 48372226688.
+    [GitHub release](https://github.com/startxfr/lsn-operator/releases/tag/v0.5.0) (not a pre-release) with
+    `install.yaml`, `catalog.yaml` and three SBOMs. Images on `quay.io/startx_lsn`, signed with cosign
+    (keyless): `lsn-operator@sha256:d6eb9a35…` (an OCI index), `lsn-operator-bundle@sha256:63e8219d…`,
+    `lsn-operator-catalog@sha256:fa82a9cc…`.
+    - Content (lsn-operator [WP-0004](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0004-identity.md),
+      ADR-0014, ADR-0016): a managed Keycloak, through RHBK or the community operator, with its database in
+      three modes (managed CloudNativePG, existing CloudNativePG, external PostgreSQL with a connection test and
+      truststores), or an external Keycloak (connection only, or managed realms); one realm and the OIDC clients
+      per `Suite`; Docs rolls when its client Secret changes (keyed hashes).
+    - Not in it: the S3 backup of the Keycloak database, which comes in `v0.5.1` (user decision).
+    - SNO gate (steps 1 to 9 passed, then OLM upgrade `v0.5.0-rc.1` → `v0.5.0`, InstallPlan `install-gt7qd`):
+      `SuitePlatform` `dev` switched to a managed RHBK 26.6.9 Keycloak on a managed CloudNativePG database
+      (`verify-full`); the three `Suite`s have the realms `docs`, `drive` and `messages` with operator
+      clients; a client deleted in the console came back with a new secret and Docs rolled; a setting changed by
+      hand was set back; `ProviderMissing` checked without the RHBK Subscription. The user signed in as `docs1` on
+      the three apps (Messages needed a lab mailbox, created by lsn-assist).
   - The lab names of the `v0.2` and `v0.3` entries (`SuitePlatform` `prod`, `lasuite-prod`) are those of the
     time. [ADR-0021](../adr/ADR-0021-dev-environment-naming.md) replaces them with `lasuite-dev`.
 - Waves are milestones, not OLM channels (see [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md)).
