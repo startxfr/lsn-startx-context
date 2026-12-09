@@ -35,21 +35,39 @@ OCP 4.22 SNO and on kind. Users can log in, receive mail on port 25 and send mai
 
 ## Tasks
 
-- [ ] Use the `suiteterritoriale/ansible` `messages` role and `compose.yaml` as the functional specification. Study the MijnBureau design without copying it (EUPL).
-- [ ] Write the core chart: frontend (Caddy XDG settings in `/tmp`), backend (HPA, probes), `worker-beat` with `Recreate`, and workers with `--disable-scheduler`.
-- [ ] pymta:
+Reconciled with the Notes on 2026-12-09: a ticked task is shown in the Progress section below.
+
+- [x] Use the `suiteterritoriale/ansible` `messages` role and `compose.yaml` as the functional specification. Study the MijnBureau design without copying it (EUPL).
+      Done in the audit (2026-12-09); the MijnBureau study is not recorded.
+- [x] Write the core chart: frontend (Caddy XDG settings in `/tmp`), backend (HPA, probes), `worker-beat` with `Recreate`, and workers with `--disable-scheduler`.
+      The backend liveness probe is a TCP one: the backend has no `/__lbheartbeat__/`.
+- [x] pymta:
   - LoadBalancer Service with `externalTrafficPolicy: Local` and the MetalLB pool annotation.
   - Metrics Service, kept off the LoadBalancer.
   - PDB and anti-affinity.
   - Certificate, plus a rollout when the certificate is renewed.
-- [ ] Jobs: `migrate`, `search_index_create`, bucket and CORS creation, and an optional superuser.
-- [ ] `mpa` subchart: rspamd, Valkey and unbound, wired through `SPAM_CONFIG`.
-- [ ] Expose the OpenSearch index setting of [WP-0009](WP-0009-messages-configurable-search-index.md)
+
+  Proven through an AWS NLB on port 8025 (the pool annotation goes in `pymta.service.annotations`). Anti-affinity is
+  available through `pymta.affinity`, with no default.
+- [x] Jobs: `migrate`, `search_index_create`, bucket and CORS creation, and an optional superuser.
+      No bucket or CORS Job: the bucket and its CORS are prepared outside the chart (N5).
+- [x] `mpa` subchart: rspamd, Valkey and unbound, wired through `SPAM_CONFIG`.
+      Written as templates of the chart (`mpa.enabled`), not as a subchart; proven on the SNO.
+- [x] Expose the OpenSearch index setting of [WP-0009](WP-0009-messages-configurable-search-index.md)
       as a value, defaulting to today's index name.
-- [ ] `openshift` flag, Routes and `oidc.preset`, following the common contract.
-- [ ] Workaround for the hard-coded `SECURE_SSL_REDIRECT`: in-cluster callers go through the frontend Service.
+      `opensearch.indexPrefix`, proven with two prefixes on the SNO.
+- [x] `openshift` flag, Routes and `oidc.preset`, following the common contract.
+- [x] Workaround for the hard-coded `SECURE_SSL_REDIRECT`: in-cluster callers go through the frontend Service.
+      Not needed (N1): the backend exempts the MTA routes from the redirect, and pymta calls the backend Service directly.
 - [ ] CI: lint and template both profiles.
+      Only `tests/openshift.sh` exists, run by hand.
 - [ ] End-to-end test on kind and on SNO.
+      SNO: the four done criteria are shown. kind: login, inbound mail, search and imports are shown; outbound mail and
+      rspamd are not (rspamd is off on kind).
+- [ ] NetworkPolicies (lsn-operator, v0.8).
+- [ ] `identity_sync` settings against Keycloak (they go through `envVars`, untested).
+- [ ] Inbound mail on the real port 25 from outside (proven on port 8025 only).
+- [ ] Upstream issue and pull request ([WP-0011](WP-0011-upstream-contributions.md), after `v1.0.0`).
 
 ## Done criteria
 
