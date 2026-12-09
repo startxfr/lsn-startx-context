@@ -3,7 +3,7 @@
 This guide installs La Suite territoriale Messages on OpenShift 4.22 under the default `restricted-v2` SCC.
 It uses the STARTX Helm chart `oci://quay.io/startx_lsn/charts/messages`. Every step was run on the STARTX
 single-node lab (SNO) on 2026-12-09. The test log is in [WP-0006](../wp/WP-0006-messages-helm-chart.md), and
-the test bed files are in [environments/openshift/messages-test](../../environments/openshift/messages-test/).
+the test bed files are in [environments/openshift/lasuite-dev/messages](../../environments/openshift/lasuite-dev/messages/).
 
 The guide is written for a platform engineer who knows `oc` and Helm. Names such as `messages.example.com` are
 placeholders: replace them with your own.
@@ -33,7 +33,8 @@ provide them first, then give their connection details to the chart through valu
 | An authenticated SMTP relay | For outbound mail: `host:port` (587 with STARTTLS), a user name and a password. Direct delivery is not supported by the chart. |
 | A Keycloak realm | Red Hat build of Keycloak or Keycloak, with a confidential client for Messages (step 5). |
 
-Use one namespace for the release and its data services. This guide calls it `messages`:
+Use one namespace for the release and its data services. This guide calls it `messages`; on the lab it is
+`lasuite-dev-messages` ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)).
 
 ```bash
 oc new-project messages
@@ -88,7 +89,7 @@ Helm (it has no OLM package). The OpenSearch plan is in
    ```
 
 4. **Cluster.** Create an `OpenSearchCluster` with TLS and an admin Secret, as in
-   [10-opensearch.yaml](../../environments/openshift/messages-test/10-opensearch.yaml). It sets
+   [10-opensearch.yaml](../../environments/openshift/lasuite-dev/messages/10-opensearch.yaml). It sets
    `serviceAccount: opensearch`, the pod security context to 1000, and `setVMMaxMapCount: false`. Add a
    NetworkPolicy that limits access to the namespace and the operator. One node with a 1 GiB heap uses
    about 2 GiB of memory.
@@ -97,8 +98,9 @@ The chart needs two Secrets for OpenSearch:
 
 - `opensearch.existingSecret`: the URL with the credentials, `https://admin:<password>@opensearch.messages.svc:9200`,
   under the key `url`.
-- `opensearch.caSecret`: the CA Secret written by the operator. The chart mounts **only** its `ca.crt`. The
-  same Secret also holds the CA private key, which must never reach the application pods.
+- `opensearch.caSecret`: the CA Secret written by the operator, `<cluster name>-ca` (`opensearch-ca` for a
+  cluster named `opensearch`). The chart mounts **only** its `ca.crt`. The same Secret also holds the CA
+  private key, `ca.key`, which must never reach the application pods.
 
 ```yaml
 opensearch:
@@ -201,21 +203,23 @@ through `envVars` instead, pymta does not get it (see [Traps](#traps)).
 pymta offers STARTTLS with a certificate from cert-manager. It reads the certificate at start, and the chart
 rolls the pods when the certificate is renewed. Point `pymta.tls.issuerRef` at an `Issuer` or
 `ClusterIssuer` that can sign the MX name. A real MX needs a certificate from a public CA. The lab used a
-self-signed `Issuer` ([20-issuer.yaml](../../environments/openshift/messages-test/20-issuer.yaml)), which is
+self-signed `Issuer` ([20-issuer.yaml](../../environments/openshift/lasuite-dev/messages/20-issuer.yaml)), which is
 for tests only.
 
 ## 8. Install the chart
 
 Pin the chart and the images **by digest**. The frontend and the backend must come from the same commit.
 
-| Artifact | Reference |
+| Artifact | Where |
 |---|---|
-| Chart | `oci://quay.io/startx_lsn/charts/messages`, `0.1.0-startx.2`, `sha256:62642a2cc1e992d223050aab081fff4150189f6a004f812846908f0a3fefc26a` |
-| Backend | `quay.io/startx_lsn/messages-backend:0.10.0-startx.1`. It adds the OpenSearch index prefix and the multipart upload fix (see [Traps](#traps)). |
-| Frontend and pymta | the upstream `ghcr.io/suitenumerique/messages-frontend` and `messages-mta-in-py` images, by digest |
+| Chart | `oci://quay.io/startx_lsn/charts/messages`, published as `<appVersion>-startx.<n>` |
+| Backend | `quay.io/startx_lsn/messages-backend`, which adds the OpenSearch index prefix and the multipart upload fix (see [Traps](#traps)) |
+| Frontend and pymta | the upstream `ghcr.io/suitenumerique/messages-frontend` and `messages-mta-in-py` images |
 
-The digests proven together are in
-[messages-overlay.yaml](../../environments/openshift/messages-test/messages-overlay.yaml).
+This guide does not copy versions or digests, because they change with every release. The current chart
+version is in the chart README (`lsn-messages/src/helm/messages/README.md`), and the image digests proven
+together on the lab are in
+[messages-overlay.yaml](../../environments/openshift/lasuite-dev/messages/messages-overlay.yaml).
 
 A minimal values file, with the blocks of the previous steps:
 
@@ -228,7 +232,7 @@ config:
   technicalDomain: mail.example.com   # the MX and SPF records live under it
 
 backend:
-  image: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.1, digest: "sha256:..."}
+  image: {repository: quay.io/startx_lsn/messages-backend, tag: <version>, digest: "sha256:..."}
 frontend:
   image: {repository: ghcr.io/suitenumerique/messages-frontend, tag: main, digest: "sha256:..."}
 
@@ -254,8 +258,7 @@ pymta:
 Install:
 
 ```bash
-helm upgrade --install messages \
-  oci://quay.io/startx_lsn/charts/messages@sha256:62642a2cc1e992d223050aab081fff4150189f6a004f812846908f0a3fefc26a \
+helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:<chart digest> \
   -n messages -f my-values.yaml
 ```
 
@@ -331,10 +334,11 @@ Messages lists the records it expects for each mail domain: MX, SPF, DMARC, and 
 After you publish the records, check them from a backend pod:
 
 ```bash
-oc exec -n messages deploy/messages-messages-backend -- python manage.py dns_check --domain example.com
+oc exec -n messages deploy/messages-backend -- python manage.py dns_check --domain example.com
 ```
 
-The name of the Deployment depends on the release name: check it with `oc get deploy -n messages`.
+The Deployment is named `<fullname>-backend`. The fullname is the release name if it contains `messages`,
+and `<release>-messages` otherwise: with the release `messages`, the Deployment is `messages-backend`.
 
 **Check:** send a mail to an external mailbox you own. Its headers show `dkim=pass` for your domain. On the
 lab, the receiver reported `dkim=pass` and `dmarc=pass`. The relay also signed with the same domain, so check
@@ -345,7 +349,12 @@ that the `s=stmessages` signature is in the message.
 Set `mpa.enabled: true` to run stock `rspamd/rspamd` with its own Valkey (bayes and history) and its own unbound
 resolver. All three run under `restricted-v2`, with an arbitrary user ID, a read-only root filesystem and no
 capability. The chart writes `SPAM_CONFIG` for the backend. Pin the three images by digest, as in the
-overlay. The chart includes no antivirus.
+overlay. unbound has no version tag, only `latest`, so pinning by digest matters even more there. The chart
+includes no antivirus.
+
+> **The Valkey of the spam filter has no password.** It relies on a NetworkPolicy to keep other pods out,
+> and the chart does not write that NetworkPolicy yet (planned with lsn-operator v0.8). Until then, keep the
+> namespace to Messages, or add a NetworkPolicy of your own.
 
 - rspamd's configuration is a ConfigMap mounted in `/etc/rspamd/local.d`. Add or replace files with
   `mpa.config`.
@@ -367,7 +376,7 @@ These came up while running the chart on the lab:
 | The backend liveness probe fails on `/__lbheartbeat__/` (404). | The backend has no such endpoint. `/__heartbeat__/` checks the database, so the chart uses it for readiness and startup, and a TCP probe for liveness. A database outage does not restart the pods. Keep these probes. |
 | `helm upgrade` fails on a Job with "field is immutable". | A Job's pod template cannot change. Delete the previous Jobs of the release before the upgrade, or let Argo CD or the operator replace them. |
 | unbound crashes when it tries to bind port 53. | Binding a port below 1024 needs a capability that `restricted-v2` does not give. unbound listens on 5353 and its Service answers on 53. A TCP probe on a port name declared for both UDP and TCP is not resolved either, so the chart probes the port number. |
-| Large imports fail with a 404 on the first part, while small imports work. | AWS multipart upload IDs contain dots, and the upstream route pattern refuses them. The fix is in the STARTX backend image `0.10.0-startx.1`. |
+| Large imports fail with a 404 on the first part, while small imports work. | AWS multipart upload IDs contain dots, and the upstream route pattern refuses them. The fix is in the STARTX backend image (from `0.10.0-startx.1`). |
 | `indexPrefix` has no effect. | The upstream images do not have the `OPENSEARCH_INDEX_PREFIX` setting. Use the STARTX backend image. |
 | The `search-index` Job fails with a TLS error. | `opensearch.caSecret` is missing, or points to a Secret without `ca.crt`. |
 | The first login fails after the Keycloak redirect. | `OIDC_CREATE_USER` is false: keep `oidc.createUser: true`. Also check the redirect URIs of step 5. |
@@ -376,7 +385,8 @@ These came up while running the chart on the lab:
 ## Not covered yet
 
 - NetworkPolicies for the Messages components. pymta sends its signed, short-lived token to the backend in
-  clear inside the cluster, and a NetworkPolicy is the planned answer.
+  clear inside the cluster, and the Valkey of the spam filter has no password: NetworkPolicies are the
+  planned answer (lsn-operator v0.8).
 - The Keycloak `identity_sync` settings. They go through `envVars` and have not been tested.
 - An antivirus for the spam filter.
 - Inbound mail on port 25 from the Internet: it was proven on port 8025 only.
