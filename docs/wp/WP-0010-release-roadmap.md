@@ -35,13 +35,13 @@ Operator releases, 2026–2027. Rules and gates: [ADR-0017](../adr/ADR-0017-rele
 |---|---|---|---|---|---|
 | `v0.1` | Fri 2026-12-11 | | Scaffold and API types, no reconciliation: `operator-sdk init`; the six `v1alpha1` kinds (`SuitePlatform`, `Suite`, `Docs`, `Drive`, `Messages`, `FileScanner`) and their shared structs, with CEL validation; empty `SuitePlatform` and `Suite` controllers; Makefile, CI, kind e2e (operator WP-0001). Git tag only, no image published | WP-0001 (kind) starts; WP-0003 starts, SNO lab ordered | CI, kind |
 | `v0.2` | Fri 2026-12-18 | | Controllers and conditions, e2e on kind; automated release (tag, build, changelog) of the linux/amd64 image (other architectures on demand), the OLM bundle and the FBC catalog image (channel `candidate-v0`) on `quay.io/startx_lsn`; operator WP-0001 done | | CI, kind |
-| `v0.3` | Wed 2026-12-23 | | Chart engine (operator WP-0002): suite release (OCI, calendar version), render, server-side apply, inventory and prune, `pre`/main/`post` Job phases, drift correction; Docs on kind with hand-written Secrets, chart from a local OCI registry in kind; identity API: Keycloak database modes and external Keycloak levels, identity user guide (operator ADR-0014, added 2026-12-08; controller in `v0.5`) | Docs chart from `lsn-docs` `devel` on kind (WP-0004) | CI, kind |
+| `v0.3` | Wed 2026-12-23 | | Chart engine (operator WP-0002): suite release (OCI, calendar version), render, server-side apply, inventory and prune, `pre`/main/`post` Job phases, drift correction; Docs on kind with hand-written Secrets, chart pulled by digest from `quay.io/startx_lsn/charts/docs` (delivered 2026-12-08); identity API: Keycloak database modes and external Keycloak levels, identity user guide (operator ADR-0014, added 2026-12-08; controller in `v0.5`) | Docs chart from `lsn-docs` `devel` on kind (WP-0004) | CI, kind |
 | `v0.4` | Wed 2026-12-30 | | Infrastructure components: CNPG, Valkey, S3 (operator WP-0003) | SNO lab up, baseline on SNO (WP-0003) | CI, kind, **SNO** (from the STARTX catalog, upgrade from the previous minor) |
 | `v0.5` | Fri 2027-01-08 | | Identity: Keycloak, realms, clients (operator WP-0004) | Realm template (WP-0007); Docs on SNO | CI, kind, SNO |
 | `v0.6` | Fri 2027-01-15 | **W0 done**, operator MVP | OpenSearch shared per platform (operator WP-0003 done); prerequisite checks as `SuitePlatform` conditions (LoadBalancer available, cert-manager or router certificate) | W0 platform complete on SNO: AWS NLB for inbound TCP (MetalLB L2 cannot work on AWS, it is tested on the compact cluster, gate 2027-02-15), user workload monitoring (WP-0003); Drive chart (WP-0005) | CI, kind, SNO |
 | `v0.7` | Fri 2027-01-29 | | Wave 1 app resources, `Suite` composition, cross-app wiring (operator WP-0005) | Messages chart and search index (WP-0006, WP-0009) | CI, kind, SNO |
-| `v0.8` | Fri 2027-02-12 | | file-scanner; Messages inbound through the platform LoadBalancer; NetworkPolicies for `Suite` namespaces (operator WP-0005); release upgrade gate (`upgradeFrom`, minimum operator version, downgrade refusal); pre-upgrade CNPG backup and ordered app upgrades | MVP integration (WP-0008); compact cluster and OKD ready by 2027-02-15 | CI, kind, SNO |
-| `v1.0.0-rc.1` | Fri 2027-02-26 | | API `v1beta1` (same schema as `v1alpha1`, no webhook), channel `stable`, bundle validation and scorecard in CI, community pull request content ready (operator WP-0006) | | CI, kind, SNO, compact, OKD |
+| `v0.8` | Fri 2027-02-12 | | file-scanner; Messages inbound through the platform LoadBalancer; NetworkPolicies for `Suite` namespaces (operator WP-0005); release upgrade gate (`upgradeFrom`, minimum operator version, downgrade refusal); pre-upgrade CNPG backup and ordered app upgrades | MVP integration (WP-0008); compact cluster and OKD ready by 2027-02-15 (WP-0012) | CI, kind, SNO |
+| `v1.0.0-rc.1` | Fri 2027-02-26 | | API `v1beta1` (same schema as `v1alpha1`, no webhook), channel `stable`, bundle validation and scorecard in CI, community pull request content ready (operator WP-0006) | Baseline on the compact cluster and OKD (WP-0012) | CI, kind, SNO, compact, OKD |
 | `v1.0.0` | Fri 2027-03-05 | **W1 done** | Published in the STARTX catalog (`quay.io/startx_lsn/lsn-operator-catalog`, channel `stable-v1`), capability level II | | all |
 | `v1.1` | Fri 2027-04-02 | W2 starts | People and Keycloak claims; scheduled CNPG backups and restore into a new `Suite` (level III starts) | | all |
 | `v1.2` | Fri 2027-05-07 | | menshen and find on OpenShift; Keycloak day-2 changes and scaling (level III done) | | all |
@@ -97,7 +97,7 @@ Who drives each one. Owners of the WPs are set in the WPs, not here.
 | Workstream | WPs | Driven by |
 |---|---|---|
 | Coordination, final say | all | lsn-main |
-| Kind bench, OpenShift baseline | WP-0001, WP-0003 | lsn-assist |
+| Kind bench, OpenShift baseline | WP-0001, WP-0003, WP-0012 | lsn-assist |
 | Operator, CI/CD, publication | operator WP-0001 to WP-0006 | lsn-operator |
 | Charts and identity in the forks | WP-0004 to WP-0009 | Christophe Larue (assigned 2026-12-07) |
 
