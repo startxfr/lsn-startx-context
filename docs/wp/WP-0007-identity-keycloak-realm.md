@@ -1,6 +1,6 @@
 # WP-0007: Keycloak realm and ProConnect brokering
 
-- Status: in progress (started 2026-12-08, needed by `v0.5`, 2027-01-08, WP-0010)
+- Status: in progress (started 2026-12-08, needed by `v0.5`, 2027-01-08, WP-0010; the ProConnect part moved to `v0.6` on 2026-12-09)
 - Owner: Christophe Larue; work done by lsn-assist (Claude session, coordinated by lsn-main)
 - Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md),
@@ -15,6 +15,11 @@
 A tenant realm template on the **standard RHBK image** lets Docs, Drive and Messages log in through
 Keycloak. It works in private mode (local accounts) and in public-sector mode (ProConnect brokered,
 integration platform).
+
+**Plan of 2026-12-09 (user decision):** `v0.5` ships in private mode, with local accounts. ProConnect
+brokering moves to `v0.6`, with its done criterion and the DataPass procedure. At the `v0.5` gate the
+operator recreates the hand-made realms of `lasuite-dev`. The target date is as early as possible; 2027-01-08
+is the ceiling.
 
 ## Scope
 
@@ -48,7 +53,7 @@ integration platform).
       realm `<namespace>-<name>` of the Suite (immutable once created), and the operator's
       admin client `lsn-operator` in the `master` realm.
       Done 2026-12-08: [keycloak-connection-only-checklist.md](../analysis/openshift-readiness/keycloak-connection-only-checklist.md).
-- [ ] Configure the ProConnect integration platform as a generic OIDC identity provider. Check that it handles:
+- [ ] Configure the ProConnect integration platform as a generic OIDC identity provider (`v0.6`, moved 2026-12-09). Check that it handles:
   - [x] userinfo returned as a signed JWT (Keycloak side, fake upstream; to repeat with the real platform);
   - [ ] `nonce`, and a `state` of at least 32 characters (`state` is 238 characters, **`nonce` is 22**: below the minimum, see the ProConnect section);
   - [x] no extra authorize parameter (`Y000400`) (the request carries only the six standard parameters; to repeat with the real platform);
@@ -57,8 +62,14 @@ integration platform).
 - [x] First-login flow: import `usual_name` into `lastName`, and the `siret` and role attributes.
       Keep "detect existing user" on, since `sub` is pairwise and links depend on the client.
       Done on a fake upstream 2026-12-08 (`lastName` and `siret` filled, an existing account detected); the role attribute (`proconnect:roles`) is not defined yet. To repeat with the real ProConnect.
-- [ ] Check every app with `oidc.preset: keycloak` in both modes.
+- [ ] T1 (lsn-assist): check every app with `oidc.preset: keycloak`. For `v0.5` in private mode; the
+      public-sector mode follows with ProConnect in `v0.6`.
       For Messages: run `identity_sync` with `FEATURE_MAILDOMAIN_MANAGE_TOTP` off.
+- [ ] T2 (lsn-assist): a reference dump of the hand-made realms `docs`, `drive` and `messages` of
+      `lasuite-dev`, to compare with what the operator creates at the `v0.5` gate.
+
+Moved to `v0.6` (user decision, 2026-12-09):
+
 - [ ] Write the DataPass procedure: one ProConnect client per tenant realm, filed on behalf of
       the administration, with STARTX as the technical contact.
 
@@ -67,8 +78,16 @@ integration platform).
 **Status (2026-12-08):** the realm template and its Docs login are ready for the user's browser test; the brokered ProConnect login is **not** proven (no integration credentials, the user chose "later"; it does not block `v0.5`, see Open points);
 Drive and Messages are not deployed on the SNO. Details in the install log below.
 
+`v0.5` (private mode):
+
 - On SNO, one local Keycloak user logs in to Docs, Drive and Messages, and an admin-created
   mailbox appears as a Keycloak user.
+- A local Keycloak user logs in to an app deployed by the operator, through the client that the
+  operator generated.
+- A client deleted in the Keycloak console comes back with a new secret, which reaches the app.
+
+`v0.6` (moved on 2026-12-09):
+
 - A ProConnect integration test account logs in to the three apps through the broker.
 
 ## Open points
@@ -80,9 +99,9 @@ Drive and Messages are not deployed on the SNO. Details in the install log below
   **Open, waiting for a client from the ProConnect integration platform, no date.**
 - **The real ProConnect test** (a test account logging in through the broker, the checks marked "to repeat with the real platform" above): **open, waiting for a client
   from the integration platform, no date.** The user chose "later" on 2026-12-08: there are no integration credentials for now.
-- **The DataPass procedure** (task above): stays open.
-- **Not blocking `v0.5`** (2027-01-08): private mode (local accounts) is enough for Docs on the SNO, and the realm template, its clients and the broker configuration tested
-  on a fake upstream are ready. The done criterion "a ProConnect integration test account logs in to the three apps" stays unmet until then.
+- **The DataPass procedure** (task above): stays open, now for `v0.6`.
+- **Not blocking `v0.5`** (2027-01-08): since 2026-12-09, `v0.5` ships in private mode (local accounts) and the ProConnect work belongs to `v0.6`. The realm template, its clients and the broker
+  configuration tested on a fake upstream are ready. The done criterion "a ProConnect integration test account logs in to the three apps" is a `v0.6` criterion.
 
 ## Upstream contribution
 
