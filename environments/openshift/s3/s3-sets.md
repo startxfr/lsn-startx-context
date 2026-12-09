@@ -1,0 +1,91 @@
+# S3 buckets for the all-in-one Suite (`aio`) and the demo (`demo`)
+
+WP-0013 (L1 and L2) needs two more sets of three buckets, each with its IAM access and the Secret `lasuite-s3` in the namespace that uses it. Decided by the user on 2026-12-09.
+Nothing here is run by Claude, and Claude never handles a key ([README](README.md)). Two ways, same result: the script `create-s3-set.sh`, or the AWS and OpenShift consoles (below).
+
+| | `aio` (the all-in-one `Suite`, L1) | `demo` (the `make demo-deploy` platform, L2) |
+|---|---|---|
+| Buckets | `startx-lsnsno-aio-docs`, `-drive`, `-messages` | `startx-lsnsno-demo-docs`, `-drive`, `-messages` |
+| Settings | as the dev buckets: private, ACLs disabled, SSE-S3, HTTPS and TLS 1.2 only, abandoned multipart uploads aborted after 1 day | the same |
+| CORS (`PUT`, `ETag` exposed) | drive and messages only, for `https://drive-aio.apps.lsnsno.startx.fr` and `https://messages-aio.apps.lsnsno.startx.fr` | the same for `drive-demo` and `messages-demo` |
+| IAM user | the existing `lsnsno-s3` | a new `lsnsno-s3-demo` |
+| IAM policy | one **managed** policy `startx-lsnsno-aio-access` for the three buckets, attached to the user | one managed policy `startx-lsnsno-demo-access`, attached to its user |
+| Secret `lasuite-s3` | in `lasuite-dev-allinone`, copied from `lasuite-dev-docs` (same user, same key) | in `lasuite-demo`, with a new key of `lsnsno-s3-demo` |
+| Lifetime | kept with the lab | created once; `make demo-destroy` empties the buckets and never deletes them |
+
+Why a managed policy, not three more inline ones: IAM inline policies of a user share a 2048-character limit (white space not counted). The three dev policies take about 1300 characters, a grouped policy
+for three more buckets about 620, so the total (about 1900, before the policy names) would sit right at the limit and leave nothing for a fourth set. A managed policy has its own 6144-character limit, does
+not count toward the 2048, and one user can carry ten of them. `demo` has its own user, because its key has another life (destroyed and recreated with the demo).
+
+## Option A: the script
+
+From the root of the `lsn-startx-context` checkout, with an AWS CLI profile that may create buckets and IAM users and policies, and `oc` logged in to the SNO:
+
+```bash
+cd environments/openshift/s3
+export AWS_PROFILE=<your profile>
+./create-s3-set.sh aio  --dry-run     # prints what it would do, runs nothing
+./create-s3-set.sh aio                # buckets, CORS, managed policy attached to lsnsno-s3, Secret copied
+./create-s3-set.sh demo               # buckets, CORS, user lsnsno-s3-demo, managed policy, new key into the Secret
+./create-s3-set.sh aio --check        # read-only report (also for demo)
+```
+
+- The key goes from `aws` into `oc` through a pipe: not printed, not in a file, not in a process list. The script sets `KUBECONFIG=~/.kube/lsnsno.kubeconfig` itself.
+- If the namespace of the Secret does not exist yet (`lasuite-dev-allinone` or `lasuite-demo` come with the Suite or the platform), it tells you and stops after the buckets: run it again with `--secret-only` later.
+- It can be run again: buckets and the policy are updated, an existing Secret is left alone. `--rotate` (demo) replaces the key; `--new-key` (aio) creates a new key of `lsnsno-s3` instead of copying the Secret; `--no-secret` skips the Secret.
+- Other names or domain: `PREFIX=... IAMUSER=... DOMAIN=... NAMESPACE=... ./create-s3-set.sh demo`.
+
+## Option B: the consoles
+
+Per bucket, follow steps 1 to 3 of [backup-bucket.md](backup-bucket.md) with the names above (create the bucket as private with ACLs disabled and SSE-S3, paste the bucket policy of
+[bucket-policy.json](bucket-policy.json), add the lifecycle rule that aborts incomplete multipart uploads after 1 day), and **do not** add an expiry rule. Then, for the **drive and messages buckets only**, add CORS
+(S3, the bucket, *Permissions*, *Cross-origin resource sharing*, *Edit*), with the origin of the set:
+
+```json
+[{"ID":"browser-uploads","AllowedOrigins":["https://drive-aio.apps.lsnsno.startx.fr"],"AllowedMethods":["PUT"],"AllowedHeaders":["*"],"ExposeHeaders":["ETag"],"MaxAgeSeconds":3000}]
+```
+
+(`messages-aio` for the messages bucket; `drive-demo` and `messages-demo` for the demo.) The docs bucket has no CORS: Docs uploads through its backend.
+
+**The IAM policy** (IAM, *Policies*, *Create policy*, *JSON*): name `startx-lsnsno-aio-access` (or `-demo-`), with the three bucket names of the set:
+
+```json
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"ListTheBuckets","Effect":"Allow",
+  "Action":["s3:ListBucket","s3:GetBucketLocation","s3:ListBucketMultipartUploads","s3:GetBucketCORS"],
+  "Resource":["arn:aws:s3:::PREFIX-docs","arn:aws:s3:::PREFIX-drive","arn:aws:s3:::PREFIX-messages"]},
+ {"Sid":"ObjectsOfTheBuckets","Effect":"Allow",
+  "Action":["s3:GetObject","s3:PutObject","s3:DeleteObject","s3:AbortMultipartUpload","s3:ListMultipartUploadParts"],
+  "Resource":["arn:aws:s3:::PREFIX-docs/*","arn:aws:s3:::PREFIX-drive/*","arn:aws:s3:::PREFIX-messages/*"]}]}
+```
+
+(`PREFIX` is `startx-lsnsno-aio` or `startx-lsnsno-demo`.) Then:
+
+- **aio:** IAM, *Users*, `lsnsno-s3`, *Add permissions*, *Attach policies directly*, tick `startx-lsnsno-aio-access`. Nothing else changes for the user, its key is unchanged.
+- **demo:** IAM, *Users*, *Create user* `lsnsno-s3-demo` (no console access), attach `startx-lsnsno-demo-access`, then *Security credentials*, *Create access key*, use case **Application running outside AWS**. Do not download the `.csv`.
+
+**The Secret `lasuite-s3`** (keys `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`), with `KUBECONFIG=~/.kube/lsnsno.kubeconfig`:
+
+- **aio**, copy the existing one (no key is typed or shown):
+
+  ```bash
+  oc -n lasuite-dev-docs get secret lasuite-s3 -o json \
+    | python3 -c 'import json,sys; s=json.load(sys.stdin); print(json.dumps({"apiVersion":"v1","kind":"Secret","metadata":{"name":"lasuite-s3","namespace":"lasuite-dev-allinone"},"type":s.get("type","Opaque"),"data":s["data"]}))' \
+    | oc apply -f -
+  ```
+
+- **demo**, with the new key on screen, in the OpenShift console (project `lasuite-demo`, *Workloads*, *Secrets*, *Create*, *Key/value secret*, name `lasuite-s3`), or with prompts:
+
+  ```bash
+  read -rsp 'AWS_ACCESS_KEY_ID: ' AK; echo; read -rsp 'AWS_SECRET_ACCESS_KEY: ' SK; echo
+  oc -n lasuite-demo create secret generic lasuite-s3 --from-env-file=<(printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n' "$AK" "$SK")
+  unset AK SK
+  ```
+
+## Checks and afterwards
+
+- `./create-s3-set.sh aio --check` (or `demo`): for each bucket *public access block* four times `True`, *encryption* `AES256`, *ownership* `BucketOwnerEnforced`, the CORS origin on drive and messages, the attached policy, the user's
+  key (id, status, date), and the names of the Secret's keys (never the values).
+- Tell `lsn-main` when a Secret exists. For `aio`, lsn-assist then runs L1; for `demo`, `make demo-deploy` (L2) reads the Secret.
+- **Another cluster** (the demo guide, L3): the same buckets, CORS, policy, user and Secret anywhere with an S3 endpoint; only the names, the region (`REGION`) and the origins (`DOMAIN`) change.
+- **Clean-up** of a set: empty each bucket (S3 console, *Empty*), delete it, delete the managed policy after detaching it, delete the user and its key (demo), and the Secret. `make demo-destroy` never does it for you.

@@ -18,6 +18,8 @@ Files (drafts, for review by lsn-main before they go to the user):
 **Backup bucket (v0.5 plan, spike T4):** a fourth, separate bucket with its own IAM user and the Secret `lasuite-backup-s3`, for the database backups. Script
 [create-backup-bucket.sh](create-backup-bucket.sh), console guide and what it creates in [backup-bucket.md](backup-bucket.md), policy [backup-iam-policy.json](backup-iam-policy.json).
 
+**All-in-one and demo buckets (WP-0013):** two more sets of three buckets, each with its IAM access and its Secret `lasuite-s3`: script [create-s3-set.sh](create-s3-set.sh), what it creates and the console guide in [s3-sets.md](s3-sets.md).
+
 `__BUCKET__` is replaced by the bucket name at run time. The apps domain in `cors.json` (`apps.lsnsno.startx.fr`) is the one of this lab.
 
 ## One bucket per app, one IAM user

@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Create a named SET of three S3 buckets (docs, drive, messages) with their IAM access and the Secret `lasuite-s3` of the namespace that uses them.
+# Sets: `aio` (the all-in-one Suite of the dev platform) and `demo` (the demo platform). Same bucket settings as the dev buckets of README.md.
+#
+# FOR THE PERSON WITH AWS ACCESS, run on your own workstation. Claude never runs it and never sees a key: an access key goes from `aws` into `oc`
+# through a pipe (never printed, never written to a file, never in a process list). Console version: s3-sets.md.
+#
+# Usage:
+#   AWS_PROFILE=<profile that may create buckets and IAM policies> ./create-s3-set.sh aio|demo [options]
+#     --check        read only: buckets, settings, policy, user, Secret; changes nothing
+#     --dry-run      print the commands that would run, run none
+#     --secret-only  do not touch AWS buckets or IAM: only (re)create the Secret in the namespace (use it once the namespace exists)
+#     --no-secret    buckets and IAM only
+#     --rotate       demo only: replace the access key of the demo user (new key stored first, old keys deleted after)
+# What each set is (change with the variables below):
+#   aio   buckets startx-lsnsno-aio-{docs,drive,messages}; IAM user `lsnsno-s3` (the existing one of the dev buckets, it must exist) with ONE managed
+#         policy startx-lsnsno-aio-access (the three inline policies of the dev buckets leave no room for three more under the 2048-character limit);
+#         CORS (PUT) for https://drive-aio.<DOMAIN> and https://messages-aio.<DOMAIN>; Secret `lasuite-s3` in `lasuite-dev-allinone`, COPIED
+#         from the one of `lasuite-dev-docs` (the same user, so the same key); with --new-key a new key of the user is created instead.
+#   demo  buckets startx-lsnsno-demo-{docs,drive,messages}; its own IAM user `lsnsno-s3-demo` (created) with the managed policy
+#         startx-lsnsno-demo-access; CORS for https://drive-demo.<DOMAIN> and https://messages-demo.<DOMAIN>; Secret `lasuite-s3` in `lasuite-demo`
+#         with a NEW key of that user.
+# Environment (defaults in brackets): REGION [eu-north-1]  DOMAIN [apps.lsnsno.startx.fr]  KUBECONFIG [~/.kube/lsnsno.kubeconfig, never ~/.kube/config]
+#   PREFIX, IAMUSER, NAMESPACE, COPY_FROM (namespace to copy the aio Secret from, [lasuite-dev-docs]) can be overridden.
+set -euo pipefail
+
+SET=${1:-}; [ $# -gt 0 ] && shift || true
+CHECK=0 DRY=0 SECRETONLY=0 NOSECRET=0 ROTATE=0 NEWKEY=0
+for a in "$@"; do
+  case $a in
+    --check) CHECK=1 ;; --dry-run) DRY=1 ;; --secret-only) SECRETONLY=1 ;; --no-secret) NOSECRET=1 ;; --rotate) ROTATE=1 ;; --new-key) NEWKEY=1 ;;
+    -h|--help) sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "unknown option: $a (see --help)" >&2; exit 2 ;;
+  esac
+done
+case $SET in
+  aio)  PREFIX=${PREFIX:-startx-lsnsno-aio};  IAMUSER=${IAMUSER:-lsnsno-s3};      CREATEUSER=0; NAMESPACE=${NAMESPACE:-lasuite-dev-allinone}; HOSTSUFFIX=aio ;;
+  demo) PREFIX=${PREFIX:-startx-lsnsno-demo}; IAMUSER=${IAMUSER:-lsnsno-s3-demo}; CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-demo};         HOSTSUFFIX=demo ;;
+  *) echo "usage: $0 aio|demo [--check|--dry-run|--secret-only|--no-secret|--rotate|--new-key]" >&2; exit 2 ;;
+esac
+REGION=${REGION:-eu-north-1}; DOMAIN=${DOMAIN:-apps.lsnsno.startx.fr}; COPY_FROM=${COPY_FROM:-lasuite-dev-docs}
+POLICY="startx-lsnsno-$SET-access"; SECRET=lasuite-s3
+APPS=(docs drive messages)
+export AWS_REGION=$REGION AWS_DEFAULT_REGION=$REGION
+export KUBECONFIG=${KUBECONFIG:-$HOME/.kube/lsnsno.kubeconfig}
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+say() { printf '\033[1m== %s\033[0m\n' "$*"; }
+ok()  { printf '   ok: %s\n' "$*"; }
+run() { if [ "$DRY" = 1 ]; then printf '   [dry-run] %s\n' "$*"; else "$@"; fi; }
+runq() { if [ "$DRY" = 1 ]; then printf '   [dry-run] %s\n' "$*"; else "$@" >/dev/null; fi; }
+need() { command -v "$1" >/dev/null || { echo "missing command: $1" >&2; exit 1; }; }
+bucket() { echo "$PREFIX-$1"; }
+fill() { sed "s/__BUCKET__/$1/g" "$HERE/$2" | tr -d '\n'; }
+cors_for() { # the exact browser origins of the set, PUT only, ETag exposed (the multipart uploads of Messages read it)
+  printf '{"CORSRules":[{"ID":"browser-uploads-from-the-%s-apps","AllowedOrigins":["https://%s-%s.%s"],"AllowedMethods":["PUT"],"AllowedHeaders":["*"],"ExposeHeaders":["ETag"],"MaxAgeSeconds":3000}]}' "$SET" "$1" "$HOSTSUFFIX" "$DOMAIN"
+}
+policy_doc() { # one policy for the three buckets of the set
+  local l="" o=""
+  for a in "${APPS[@]}"; do l="$l${l:+,}\"arn:aws:s3:::$(bucket $a)\""; o="$o${o:+,}\"arn:aws:s3:::$(bucket $a)/*\""; done
+  printf '{"Version":"2012-10-17","Statement":[{"Sid":"ListTheBuckets","Effect":"Allow","Action":["s3:ListBucket","s3:GetBucketLocation","s3:ListBucketMultipartUploads","s3:GetBucketCORS"],"Resource":[%s]},{"Sid":"ObjectsOfTheBuckets","Effect":"Allow","Action":["s3:GetObject","s3:PutObject","s3:DeleteObject","s3:AbortMultipartUpload","s3:ListMultipartUploadParts"],"Resource":[%s]}]}' "$l" "$o"
+}
+secret_exists() { oc -n "$NAMESPACE" get secret "$SECRET" >/dev/null 2>&1; }
+bucket_exists() { aws s3api head-bucket --bucket "$1" >/dev/null 2>&1; }
+user_exists()   { aws iam get-user --user-name "$IAMUSER" >/dev/null 2>&1; }
+
+need aws; [ "$CHECK" = 1 ] || [ "$NOSECRET" = 1 ] || need oc
+for f in bucket-policy.json encryption.json lifecycle.json iam-policy.json; do [ -f "$HERE/$f" ] || { echo "missing $HERE/$f: run from a checkout of lsn-startx-context" >&2; exit 1; }; done
+
+say "Set '$SET': buckets $(for a in "${APPS[@]}"; do printf '%s ' "$(bucket $a)"; done)"
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+aws sts get-caller-identity --query '[Account,Arn]' --output text
+echo "   IAM user : $IAMUSER   managed policy: $POLICY   Secret: $NAMESPACE/$SECRET   cluster: $KUBECONFIG"
+
+if [ "$CHECK" = 1 ]; then
+  say "Check (read only)"
+  for a in "${APPS[@]}"; do b=$(bucket $a)
+    if bucket_exists "$b"; then ok "$b exists"; else echo "   MISSING: $b"; continue; fi
+    printf '   %s: public access block %s, encryption %s, ownership %s' "$b" \
+      "$(aws s3api get-public-access-block --bucket "$b" --query 'PublicAccessBlockConfiguration.[BlockPublicAcls,IgnorePublicAcls,BlockPublicPolicy,RestrictPublicBuckets]' --output text 2>&1 | tr '\t' ',')" \
+      "$(aws s3api get-bucket-encryption --bucket "$b" --query 'ServerSideEncryptionConfiguration.Rules[0].ApplyServerSideEncryptionByDefault.SSEAlgorithm' --output text 2>&1)" \
+      "$(aws s3api get-bucket-ownership-controls --bucket "$b" --query 'OwnershipControls.Rules[0].ObjectOwnership' --output text 2>&1)"
+    if [ "$a" = docs ]; then echo ", no CORS expected"; else printf ', CORS origins %s\n' "$(aws s3api get-bucket-cors --bucket "$b" --query 'CORSRules[].AllowedOrigins[]' --output text 2>&1)"; fi
+  done
+  if user_exists; then ok "IAM user $IAMUSER exists"; aws iam list-attached-user-policies --user-name "$IAMUSER" --query 'AttachedPolicies[].PolicyName' --output text | sed 's/^/   attached policies: /'
+    aws iam list-access-keys --user-name "$IAMUSER" --query 'AccessKeyMetadata[].[AccessKeyId,Status,CreateDate]' --output text | sed 's/^/   access key (id, status, date): /'
+  else echo "   MISSING: IAM user $IAMUSER"; fi
+  if command -v oc >/dev/null && secret_exists; then ok "Secret exists; keys:"; oc -n "$NAMESPACE" get secret "$SECRET" -o go-template='{{range $k,$v := .data}}   - {{$k}}{{"\n"}}{{end}}'; else echo "   Secret $NAMESPACE/$SECRET not found (or oc not available)"; fi
+  exit 0
+fi
+
+if [ "$SECRETONLY" = 0 ]; then
+  say "1. Buckets: private, ACLs disabled, encrypted, TLS 1.2 only, abandoned multipart uploads aborted; CORS on drive and messages"
+  for a in "${APPS[@]}"; do b=$(bucket $a)
+    if bucket_exists "$b"; then ok "$b already exists, settings applied again"
+    else runq aws s3api create-bucket --bucket "$b" --region "$REGION" --create-bucket-configuration "LocationConstraint=$REGION"; fi
+    run aws s3api put-public-access-block --bucket "$b" --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+    run aws s3api put-bucket-ownership-controls --bucket "$b" --ownership-controls 'Rules=[{ObjectOwnership=BucketOwnerEnforced}]'
+    run aws s3api put-bucket-policy --bucket "$b" --policy "$(fill "$b" bucket-policy.json)"
+    run aws s3api put-bucket-encryption --bucket "$b" --server-side-encryption-configuration "file://$HERE/encryption.json"
+    runq aws s3api put-bucket-lifecycle-configuration --bucket "$b" --lifecycle-configuration "file://$HERE/lifecycle.json"
+    if [ "$a" != docs ]; then run aws s3api put-bucket-cors --bucket "$b" --cors-configuration "$(cors_for "$a")"; fi
+  done
+
+  say "2. IAM: one managed policy for the three buckets, attached to $IAMUSER"
+  if user_exists; then ok "user $IAMUSER exists"
+  elif [ "$CREATEUSER" = 1 ]; then runq aws iam create-user --user-name "$IAMUSER"
+  elif [ "$DRY" = 1 ]; then echo "   [dry-run] the IAM user $IAMUSER must exist (it holds the dev buckets)"
+  else echo "   the IAM user $IAMUSER must exist (it holds the dev buckets): stop" >&2; exit 1; fi
+  ARN="arn:aws:iam::$ACCOUNT:policy/$POLICY"
+  if aws iam get-policy --policy-arn "$ARN" >/dev/null 2>&1; then
+    ok "policy $POLICY exists: new default version"
+    if [ "$DRY" = 0 ]; then
+      n=$(aws iam list-policy-versions --policy-arn "$ARN" --query 'length(Versions)' --output text)
+      if [ "$n" -ge 5 ]; then aws iam delete-policy-version --policy-arn "$ARN" --version-id "$(aws iam list-policy-versions --policy-arn "$ARN" --query 'sort_by(Versions[?!IsDefaultVersion],&CreateDate)[0].VersionId' --output text)"; fi
+    fi
+    runq aws iam create-policy-version --policy-arn "$ARN" --policy-document "$(policy_doc)" --set-as-default
+  else
+    runq aws iam create-policy --policy-name "$POLICY" --policy-document "$(policy_doc)"
+  fi
+  run aws iam attach-user-policy --user-name "$IAMUSER" --policy-arn "$ARN"
+fi
+
+if [ "$NOSECRET" = 1 ]; then say "3. Secret skipped (--no-secret)"; exit 0; fi
+say "3. Secret $SECRET in $NAMESPACE (the key is piped, never printed)"
+if [ "$DRY" = 1 ]; then echo "   [dry-run] $( [ "$SET" = aio ] && [ "$NEWKEY" = 0 ] && echo "copy the Secret of $COPY_FROM" || echo "aws iam create-access-key | oc create secret" ) into $NAMESPACE"; exit 0; fi
+if ! oc get namespace "$NAMESPACE" >/dev/null 2>&1; then echo "   the namespace $NAMESPACE does not exist yet: create it (or let the platform create it), then run again with --secret-only"; exit 0; fi
+if secret_exists && [ "$ROTATE" = 0 ]; then ok "Secret $NAMESPACE/$SECRET already exists: left alone (--rotate for the demo user)"; exit 0; fi
+if [ "$SET" = aio ] && [ "$NEWKEY" = 0 ]; then
+  oc -n "$COPY_FROM" get secret "$SECRET" -o json | python3 -c '
+import json,sys
+s=json.load(sys.stdin)
+print(json.dumps({"apiVersion":"v1","kind":"Secret","metadata":{"name":"'"$SECRET"'","namespace":"'"$NAMESPACE"'"},"type":s.get("type","Opaque"),"data":s["data"]}))' | oc apply -f - >/dev/null
+  ok "Secret copied from $COPY_FROM (same user, same key)"
+else
+  OLD=$(aws iam list-access-keys --user-name "$IAMUSER" --query 'AccessKeyMetadata[].AccessKeyId' --output text)
+  if [ "$(wc -w <<<"$OLD")" -ge 2 ]; then
+    [ "$ROTATE" = 1 ] || { echo "   $IAMUSER already has two access keys (the AWS limit): run again with --rotate" >&2; exit 1; }
+    OLDEST=$(aws iam list-access-keys --user-name "$IAMUSER" --query 'sort_by(AccessKeyMetadata,&CreateDate)[0].AccessKeyId' --output text)
+    aws iam delete-access-key --user-name "$IAMUSER" --access-key-id "$OLDEST"; OLD=${OLD//$OLDEST/}
+  fi
+  aws iam create-access-key --user-name "$IAMUSER" --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text \
+    | { read -r AK SK
+        if secret_exists; then oc -n "$NAMESPACE" delete secret "$SECRET" >/dev/null; fi
+        oc -n "$NAMESPACE" create secret generic "$SECRET" --from-env-file=<(printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n' "$AK" "$SK") >/dev/null
+        unset AK SK; }
+  for k in $OLD; do aws iam delete-access-key --user-name "$IAMUSER" --access-key-id "$k"; ok "old access key $k deleted"; done
+  ok "Secret created with a new key of $IAMUSER"
+fi
+oc -n "$NAMESPACE" label secret "$SECRET" lasuite.startx.fr/purpose=object-storage --overwrite >/dev/null
+say "Done"; echo "   Tell lsn-main that $NAMESPACE/$SECRET exists. Next: ./create-s3-set.sh $SET --check"
