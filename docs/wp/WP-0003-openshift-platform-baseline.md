@@ -7,6 +7,10 @@
   [WP-0012](WP-0012-openshift-baseline-compact-okd.md) (compact cluster and OKD, split from this WP),
   [WP-0004](WP-0004-docs-chart-openshift.md) (router findings), [WP-0010](WP-0010-release-roadmap.md),
   [platform building blocks](../analysis/openshift-readiness/platform-building-blocks.md)
+- Lab naming: on 2026-12-09 the SNO lab moved to `lasuite-dev` and `lasuite-dev-<app>` ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md), current state in
+  [environments/openshift/lasuite-dev/](../../environments/openshift/lasuite-dev/README.md)). The install log below keeps the namespaces of its date: `lasuite-prod` stays
+  until lsn-operator deletes the `SuitePlatform` `prod`, and the smoke-test namespaces (`lsn-nlb-test`, `lsn-uwm-test`, `lsn-opensearch-test`) were
+  throwaway.
 
 ## Objective
 
@@ -35,8 +39,8 @@ tested on an OCP 4.22 SNO cluster. The compact 3-node cluster and OKD are in
       (opensearch-k8s-operator) and Valkey by the suite operator, both outside OLM: each is tracked by its own task, not by this one.
 - [x] Find the S3 for SNO: a customer-like external S3 reachable from browsers, with its Route, TLS and CORS.
       Amazon S3, one bucket per app (docs, drive, messages) with CORS where browsers upload: TLS is native and no Route is needed.
-      Package in [environments/openshift/s3/](../../environments/openshift/s3/README.md); the Secret `lasuite-s3` exists in `lasuite-prod`
-      (see the install log). The user created the buckets and the IAM user `lsnsno-s3` on 2026-12-08 in AWS `eu-north-1`, with the `aws` CLI
+      Package in [environments/openshift/s3/](../../environments/openshift/s3/README.md); the Secret `lasuite-s3` was created in `lasuite-prod`
+      (see the install log), and since 2026-12-09 is copied into the three `lasuite-dev-<app>` namespaces ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)). The user created the buckets and the IAM user `lsnsno-s3` on 2026-12-08 in AWS `eu-north-1`, with the `aws` CLI
       loop of the package, and pasted the output to lsn-main, who checked it: buckets `startx-lsnsno-docs`, `startx-lsnsno-drive` and
       `startx-lsnsno-messages`, CORS on drive and messages only; lsn-main never saw the key. lsn-assist has no AWS access and did not check
       them itself. The first end-to-end proof is an upload from a browser in Drive and Messages

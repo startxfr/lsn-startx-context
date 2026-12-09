@@ -2,9 +2,11 @@
 
 - Status: done (2026-12-08; needed on SNO by `v0.5`, 2027-01-08, WP-0010). The upstream contributions are tracked in [WP-0011](WP-0011-upstream-contributions.md)
 - Owner: Christophe Larue; work done by lsn-assist (Claude session, coordinated by lsn-main)
-- Created: 2026-12-07 · Updated: 2026-12-08
+- Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0013](../adr/ADR-0013-media-auth-proxy.md),
   [docs.md](../analysis/openshift-readiness/docs.md), fork `lsn-docs` (chart `src/helm/impress`)
+- Lab naming: on 2026-12-09 the SNO lab moved to `lasuite-dev*` ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)). The `lsn-docs-test` test bed below is retired
+  and kept as a record; Docs now runs in `lasuite-dev-docs`, deployed by lsn-operator ([lasuite-dev/docs/](../../environments/openshift/lasuite-dev/docs/README.md)).
 
 ## Objective
 
@@ -68,7 +70,7 @@ Docs ships 2–3 releases a month: sync often (`lsn-sync` merges upstream into `
 ## Overlay results (2026-12-08)
 
 Test bed: namespace `lsn-docs-test` on the SNO (OpenShift 4.22.24), files in
-[environments/openshift/docs-test/](../../environments/openshift/docs-test/README.md). Chart: `lsn-docs` `devel`
+[environments/openshift/lasuite-dev/retired-test-beds/docs-test/](../../environments/openshift/lasuite-dev/retired-test-beds/docs-test/README.md). Chart: `lsn-docs` `devel`
 (`src/helm/impress`, 6.1.1), images `v6.1.1`, release `docs`. Infrastructure by hand: CNPG, two Valkey (one durable for yhub),
 MinIO, Keycloak 26 in dev mode. No chart template changed.
 
@@ -179,7 +181,7 @@ the UID helper, the Routes, the superuser guard and the redirects) and *tests an
 119 characters, the limit is 80. So the PRs are **re-authored from `upstream/main`**, not cherry-picked as they are.
 
 **STARTX only, never proposed:** `dfdee570` and `e1948092` (workflow `startx-chart-oci.yml`, publication on `quay.io/startx_lsn`),
-the kind environment (`DOCS_CHART`, `docs.chartSource`, the pids limit), the `environments/openshift/docs-test` test bed, and the
+the kind environment (`DOCS_CHART`, `docs.chartSource`, the pids limit), the `environments/openshift/lasuite-dev/retired-test-beds/docs-test` test bed, and the
 branch `devel` itself.
 
 **PR candidates, in the proposed order** (each independent of the next ones; one commit each unless said otherwise; type `helm`, 74

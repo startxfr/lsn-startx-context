@@ -6,6 +6,8 @@
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
   [messages.md](../analysis/openshift-readiness/messages.md), fork `lsn-messages`, upstream issue
   [#630](https://github.com/suiteterritoriale/messages/issues/630)
+- Lab naming: on 2026-12-09 the SNO lab moved to `lasuite-dev*` ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)). The `lsn-messages-test` test bed of the notes below is retired
+  and kept as a record; Messages now goes to `lasuite-dev-messages`, on the Secrets of its `Suite` ([lasuite-dev/messages/](../../environments/openshift/lasuite-dev/messages/README.md)).
 
 ## Objective
 
@@ -136,7 +138,7 @@ and the repository variables `QUAY_USERNAME`, `QUAY_NAMESPACE` and the secret `Q
 
 ### Test bed and order
 
-1. Namespace `lsn-messages-test` on the SNO (`environments/openshift/messages-test/`): CNPG `pg`, one Valkey with AOF, the bucket `startx-lsnsno-messages`, and the OpenSearch of the platform or a smoke cluster (to settle with lsn-main, see the questions), Keycloak realm from WP-0007.
+1. Namespace `lsn-messages-test` on the SNO (`environments/openshift/lasuite-dev/retired-test-beds/messages-test/`): CNPG `pg`, one Valkey with AOF, the bucket `startx-lsnsno-messages`, and the OpenSearch of the platform or a smoke cluster (to settle with lsn-main, see the questions), Keycloak realm from WP-0007.
 2. Chart, step by step like Drive: `openshift` flag and Routes, the core (frontend, backend, beat, workers), jobs, `oidc.preset`, `s3`, placement, then pymta with the LoadBalancer and the certificate, then the `mpa` subchart.
 3. Proof: login, an inbound mail through the NLB on port 8025 (the pattern of the WP-0003 test, port 25 from outside cannot be shown from the user's network), search through OpenSearch with a prefix (WP-0009), an import with a browser upload to the real bucket (the user), a mail out through a relay.
 4. Publication as `oci://quay.io/startx_lsn/charts/messages` once the Quay repository exists, then the kind pin (the kind stack gets Messages in a later step).
@@ -157,7 +159,7 @@ and the repository variables `QUAY_USERNAME`, `QUAY_NAMESPACE` and the secret `Q
 - **Decision:** the `mpa` is written as templates of the chart (`mpa.enabled`), not as a subchart of its own: nothing to package, and the chart stays one OCI artifact.
 - **Workflows** in `lsn-messages` (`a9231a49`): `startx-chart-oci.yml` (the chart) and `startx-images-quay.yml` (the backend image, `quay.io/startx_lsn/messages-backend:<appVersion>-startx.<run>`, amd64, `runtime-prod`). They need the Quay repositories
   `messages-backend` and `charts/messages` to exist before the first push of `devel`.
-- **SNO test bed** `lsn-messages-test` (`environments/openshift/messages-test/`): CNPG, Valkey, the Secrets, the Keycloak client secret reset. First install with the search and S3 off and pymta off, upstream `main` images by digest:
+- **SNO test bed** `lsn-messages-test` (`environments/openshift/lasuite-dev/retired-test-beds/messages-test/`): CNPG, Valkey, the Secrets, the Keycloak client secret reset. First install with the search and S3 off and pymta off, upstream `main` images by digest:
   all pods **Running under `restricted-v2`** with an assigned UID (`1000800000`, group `root`), gunicorn works with `HOME=/tmp`, the migrate Job runs, `/`, `/api/v1.0/config/` and `/admin/login/` answer 200 through the Route,
   and `/api/v1.0/authenticate/` redirects to the lab realm with the client `messages`.
   Two findings fixed on the way: the backend has **no `/__lbheartbeat__/`** (404): `/__heartbeat__/` checks the database, so it is readiness and startup only and the liveness probe is a TCP one;

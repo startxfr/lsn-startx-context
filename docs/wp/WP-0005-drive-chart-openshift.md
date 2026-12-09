@@ -2,9 +2,11 @@
 
 - Status: done (2026-12-09; needed by `v0.6`, 2027-01-15, WP-0010). What is left is listed under "What is left" at the end; the upstream contribution is tracked in [WP-0011](WP-0011-upstream-contributions.md)
 - Owner: Christophe Larue; work done by lsn-assist (Claude session, coordinated by lsn-main)
-- Created: 2026-12-07 · Updated: 2026-12-08
+- Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0013](../adr/ADR-0013-media-auth-proxy.md),
   [drive.md](../analysis/openshift-readiness/drive.md), [WP-0004](WP-0004-docs-chart-openshift.md), fork `lsn-drive`
+- Lab naming: on 2026-12-09 the SNO lab moved to `lasuite-dev*` ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)). The `lsn-drive-test` test bed of the notes below is retired
+  and kept as a record; Drive now goes to `lasuite-dev-drive`, on the Secrets of its `Suite` ([lasuite-dev/drive/](../../environments/openshift/lasuite-dev/drive/README.md)).
 
 ## Objective
 

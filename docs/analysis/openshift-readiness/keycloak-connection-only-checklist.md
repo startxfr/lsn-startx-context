@@ -4,7 +4,7 @@ For [lsn-operator ADR-0014](https://github.com/startxfr/lsn-operator/blob/main/d
 (`external.realmManagement: None`) and case 5 of the lsn-operator identity guide. You run Keycloak and keep its administration; the operator never calls its
 Admin API. **You create the realm and the clients below; the operator only connects the apps** with the client Secrets you give it.
 The source of truth is the realm template validated on the standard Red Hat build of Keycloak 26.6
-([WP-0007](../../wp/WP-0007-identity-keycloak-realm.md), `environments/openshift/identity-test/realm/realm-template.yaml.tpl`): if a value below differs, the template wins.
+([WP-0007](../../wp/WP-0007-identity-keycloak-realm.md), `environments/openshift/lasuite-dev/keycloak/realm/realm-template.yaml.tpl`): if a value below differs, the template wins.
 Written 2026-12-08, tested on RHBK 26.6.9; a ProConnect broker is **not tested against the real ProConnect** (see the end).
 
 Replace `<realm>` by the realm of the Suite, `<docs-host>`, `<drive-host>` and `<messages-host>` by the hostnames of its apps (the `domain` of the Suite and the names the operator gives the apps).

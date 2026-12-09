@@ -2,10 +2,12 @@
 
 - Status: done (2026-12-08: `make up` end to end with rootless podman, browser check by the user, `make down` verified)
 - Owner: lsn-assist (Claude session, coordinated by lsn-main)
-- Created: 2026-12-07 · Updated: 2026-12-08
+- Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0006](../adr/ADR-0006-local-kind-test-environment.md),
   [repository map](../analysis/la-suite-numerique-map.md#installing-the-suite-on-kubernetes),
   upstream guide [docs/documentation/installation/kubernetes.md](https://github.com/suitenumerique/docs/blob/main/documentation/installation/kubernetes.md)
+- Lab naming: since 2026-12-09 the kind namespaces follow [ADR-0021](../adr/ADR-0021-dev-environment-naming.md): `dev-backend` is `lasuite-dev`, and `docs`, `drive` and
+  `messages` are `lasuite-dev-<app>`; the `nip.io` URLs are unchanged. The notes below keep the names of their date.
 
 ## Objective
 

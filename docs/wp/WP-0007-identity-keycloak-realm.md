@@ -2,9 +2,13 @@
 
 - Status: in progress (started 2026-12-08, needed by `v0.5`, 2027-01-08, WP-0010)
 - Owner: Christophe Larue; work done by lsn-assist (Claude session, coordinated by lsn-main)
-- Created: 2026-12-07 · Updated: 2026-12-08
+- Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md),
   [identity federation analysis](../analysis/openshift-readiness/identity-federation.md)
+- Lab naming: on 2026-12-09 the SNO lab moved to `lasuite-dev*` ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)). The test beds below (`lsn-kc-test`, `lsn-kc-pg`, the realm
+  `lsn-docs-test-lab`) are retired and kept as a record in `retired-test-beds/identity-test/`. The live Keycloak is in `lasuite-dev`
+  (`https://auth-dev.apps.lsnsno.startx.fr`, its own CNPG cluster `keycloak-db`), with one realm per app (`docs`, `drive`, `messages`) made from the
+  same realm template ([lasuite-dev/keycloak/](../../environments/openshift/lasuite-dev/keycloak/README.md)). The database mode 2 test of `lsn-kc-pg` has no successor.
 
 ## Objective
 
@@ -89,7 +93,7 @@ standard mappers, which would need its own decision.
 
 ### RHBK in its own namespace and the two database modes (2026-12-08)
 
-Files: [environments/openshift/identity-test/](../../environments/openshift/identity-test/README.md). Namespaces `lsn-kc-test` and `lsn-kc-pg`,
+Files: [environments/openshift/lasuite-dev/retired-test-beds/identity-test/](../../environments/openshift/lasuite-dev/retired-test-beds/identity-test/README.md). Namespaces `lsn-kc-test` and `lsn-kc-pg`,
 not `lasuite-prod` (the SuitePlatform owns it and creates its own Keycloak there in `v0.5`). All Secrets random, through pipes, never read.
 
 **1. RHBK, one Subscription per platform namespace.** One `OperatorGroup` (`OwnNamespace`) and one Subscription (`stable-v26.6`, `startingCSV`
@@ -125,7 +129,7 @@ Not tested: mode 3 (an external PostgreSQL, a plain connection), a real GitOps t
 
 ### The realm template (2026-12-08)
 
-Files: [identity-test/realm/](../../environments/openshift/identity-test/README.md). A `KeycloakRealmImport` for the Suite `lab` of the namespace `lsn-docs-test`:
+Files: [identity-test/realm/](../../environments/openshift/lasuite-dev/retired-test-beds/identity-test/README.md). A `KeycloakRealmImport` for the Suite `lab` of the namespace `lsn-docs-test`:
 realm **`lsn-docs-test-lab`** (`<namespace>-<name>`), imported with `spec.placeholders` from a Secret (no secret in the file), no user in the template (the lab adds
 `docs1` and `docs2`). It holds:
 - **Realm settings the operator declares:** `sslRequired: external`, no registration, no password reset, `loginWithEmailAllowed`, no duplicate email, access token
@@ -169,7 +173,7 @@ Not done: Drive and Messages are not deployed on the SNO, so their clients exist
 
 ### ProConnect: what Keycloak's generic OIDC provider does (2026-12-08, fake upstream)
 
-Files: [identity-test/proconnect/](../../environments/openshift/identity-test/proconnect/README.md). **Nothing here was tested against the real ProConnect**: it needs integration credentials
+Files: [identity-test/proconnect/](../../environments/openshift/lasuite-dev/retired-test-beds/identity-test/proconnect/README.md). **Nothing here was tested against the real ProConnect**: it needs integration credentials
 (DataPass, about 5 working days) that only the user can obtain, and none was given. What was checked is **Keycloak's side**, with a second realm of the same Keycloak as a fake upstream
 that returns the userinfo as a signed JWT (RS256) with `given_name`, `usual_name` and `siret`. A fake cannot prove what ProConnect itself accepts.
 
