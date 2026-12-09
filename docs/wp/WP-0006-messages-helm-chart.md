@@ -51,6 +51,7 @@ Reconciled with the Notes on 2026-12-09: a ticked task is shown in the Progress 
 
   Proven through an AWS NLB on port 8025 (the pool annotation goes in `pymta.service.annotations`). Anti-affinity is
   available through `pymta.affinity`, with no default.
+  The rollout on renewal is partial: see "pymta certificate rollout" in the Progress section (lsn-operator owns it in `v0.8`).
 - [x] Jobs: `migrate`, `search_index_create`, bucket and CORS creation, and an optional superuser.
       No bucket or CORS Job: the bucket and its CORS are prepared outside the chart (N5).
 - [x] `mpa` subchart: rspamd, Valkey and unbound, wired through `SPAM_CONFIG`.
@@ -153,7 +154,7 @@ and the repository variables `QUAY_USERNAME`, `QUAY_NAMESPACE` and the secret `Q
 
 - **Chart** `src/helm/messages` in `lsn-messages` `devel` (local commits `2f59d87b`, `b9237e70`): frontend, backend, `worker-beat` (one replica, `Recreate`), three worker pools with the scheduler disabled (`default`, `imports`, `reindex`),
   the `migrate` and `search-index` Jobs, an optional superuser Job (off), pymta with a `LoadBalancer` Service (`externalTrafficPolicy: Local`), a metrics Service of its own, a cert-manager `Certificate` (cert and key as two files)
-  and a rollout annotation, an optional stock rspamd, Route under `openshift` (an Ingress elsewhere), `oidc.preset`, placement keys on every component, `existingSecret` for every secret, `OPENSEARCH_INDEX_PREFIX`,
+  and a rollout annotation (holding only the Secret name until `394b3a9a`, see "pymta certificate rollout" below), an optional stock rspamd, Route under `openshift` (an Ingress elsewhere), `oidc.preset`, placement keys on every component, `existingSecret` for every secret, `OPENSEARCH_INDEX_PREFIX`,
   `HOME=/tmp` and Caddy trusted proxies under `openshift`. `tests/openshift.sh`: 53 checks with `helm template` only, `helm lint` clean, a server-side dry run of every object on kind.
   Not done yet: NetworkPolicies, a CronJob list, the `identity_sync` settings (they go through `envVars`), a Valkey subchart (the connection is a URL).
 - **Decision:** the `mpa` is written as templates of the chart (`mpa.enabled`), not as a subchart of its own: nothing to package, and the chart stays one OCI artifact.
@@ -203,6 +204,9 @@ and the repository variables `QUAY_USERNAME`, `QUAY_NAMESPACE` and the secret `Q
   Not done: the DNS lists reached through unbound were not checked one by one, the bayes state was not exercised, no antivirus.
 - **Spam filter images and Valkey (2026-12-09, night):** the chart pins rspamd `4.3.2`, Valkey `8.1.12-alpine` and unbound by digest (`lsn-messages` `f56c07e5`, published as chart `0.1.0-startx.4`); unbound publishes no version tag, only `latest`, so the digest is the only pin.
   The Valkey of the spam filter has **no password**: it relies on the NetworkPolicies of lsn-operator `v0.8` to keep other pods out.
+- **pymta certificate rollout (2026-12-09, `lsn-messages` `394b3a9a`, chart `0.1.0-startx.5`):** pymta reads its certificate once, at start. The pod annotation `messages.startx.fr/tls-secret` held the Secret name, which never changes, so nothing rolled the pods after a renewal.
+  It now holds a hash of `tls.crt` when the Secret can be read at render time (`helm upgrade`), so the next upgrade after a renewal rolls the pods. A renewal alone still does not: use a reloader, or restart the Deployment.
+  When the chart is rendered offline (lsn-operator, GitOps), the annotation stays the Secret name, so lsn-operator must own that rollout in `v0.8`.
 - **What is left in WP-0006 (2026-12-09):** the tasks list is still unticked in the file and must be reconciled by lsn-main; the open items are NetworkPolicies (lsn-operator, v0.8), CI lint of both profiles on the fork (only `tests/openshift.sh` exists, run by hand), the `identity_sync` settings (through `envVars`, untested against Keycloak), the upstream issue and pull request (WP-0011, after `v1.0.0`),
   inbound on real port 25 (unproven from the user's network), and rspamd on kind (off there). The done criteria: login (the user, SNO), inbound through the NLB (port 8025), outbound with DKIM (relay), rspamd scoring: all four shown.
 - **Backend suite on the fork (WP-0009):** 4592 passed, 14 failed on the first run with 2 xdist workers: 5 were my own tests asserting the plain index name under xdist (fixed in `6894a54d`), 9 fail identically on the untouched commit `b8602af0` in this local podman stack (admin pages need the collected static manifest, two end-to-end outbound tests need a mail catcher).

@@ -338,7 +338,8 @@ Decision: [ADR-0020](../adr/ADR-0020-opensearch-dedicated-scc.md), dedicated SCC
 `rbac-per-namespace.yaml` (ServiceAccount `opensearch`, Role with `use` on that SCC only, RoleBinding to that ServiceAccount only, namespace as a placeholder),
 `opensearch-cluster.yaml` (`general.serviceAccount: opensearch`, pod security context 1000), `smoke-client.yaml`, `network-policy.yaml`.
 
-- The SCC was applied with users and groups empty. `oc auth can-i use scc/lsn-opensearch` is `yes` for the ServiceAccount `opensearch` and `no` for `default`.
+- The SCC was applied with users and groups empty. `oc auth can-i use securitycontextconstraints/lsn-opensearch -n <ns> --as=system:serviceaccount:<ns>:opensearch` is `yes` for the ServiceAccount `opensearch` and `no` for `default`.
+  (Corrected 2026-12-09: the short form `oc auth can-i use scc/lsn-opensearch` always answers `no`; use the full resource name with `-n` and `--as`.)
 - The `OpenSearchCluster` of the previous attempt was deleted and created again (the operator does not update an existing StatefulSet). The data pod and the bootstrap
   pod were **admitted under `openshift.io/scc=lsn-opensearch`**, UID 1000, fsGroup 1000, ServiceAccount `opensearch`, not privileged: not `restricted-v2`, nothing broader.
 - The cluster reached **green** within about two minutes (OpenSearch 2.19.2, 1 node, 5 active shards).
