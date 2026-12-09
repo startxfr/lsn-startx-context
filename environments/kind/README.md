@@ -59,7 +59,8 @@ It keeps, on purpose or by limit:
 
 - `.tls/`, the mkcert certificate (git-ignored): delete the folder to get a new one;
 - the mkcert root CA in your trust stores, the Helm repositories of your user configuration, and the images
-  that podman already pulled (`kindest/node`, `registry`), which make the next start faster;
+  that podman still holds, which make the next start faster (an image that was pruned is pulled again,
+  `kindest/node` is about 1 GB);
 - everything that is not this environment: the cluster `lsn-operator-e2e` (the operator's e2e tests create
   and delete it themselves), the containers of other stacks, and the kubeconfigs of other clusters.
 
