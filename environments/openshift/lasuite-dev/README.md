@@ -30,6 +30,20 @@ old lab namespaces are deleted: the SNO holds `lasuite-operator`, `lasuite-dev` 
 Still open: DNS for inbound mail from the Internet (step 5, only if the lab domain must receive real mail), NetworkPolicies (lsn-operator v0.8), and two points found on the morning of 2026-12-09, see
 [messages/README.md](messages/README.md#pitfalls-found-on-the-dev-platform): the OpenSearch operator never creates its bootstrap pod when the ServiceAccount is missing at the first reconcile, and the Celery beat dies silently when it starts before the `migrate` Job.
 
+## Known behaviour: API outages during certificate rotation
+
+On a single-node cluster, every new revision of the `kube-apiserver` static pod stops the API for 40 s to a few minutes, so the controllers lose their leader lease and restart
+(`kube-controller-manager`, CloudNativePG, cert-manager, OpenShift GitOps, the OpenSearch operator, lsn-operator). It is expected, not a fault. They recover by themselves.
+On 2026-12-09, about 24 h after install, the first-day rotation of the install-time certificates rolled out revisions 14 to 18:
+- revision 14: 03:58 UTC;
+- revisions 15 and 16: 05:05 and 05:07 UTC;
+- revision 17: 08:29 UTC;
+- revision 18: 09:52 UTC.
+
+The cause was found by lsn-assist, read-only. etcd, the io1 volume and memory are healthy: no leader change, fsync p99 about 11 ms, no OOM.
+The next rotations are expected around early January 2027: avoid long proof or e2e runs across them, or retry on `connection refused`.
+The user decided on 2026-12-09 to leave the leader-election timings of lsn-operator at their defaults.
+
 ## Morning checklist for the person with AWS and cluster-admin access (steps 1 to 4 done on 2026-12-09, kept as the record of what was needed)
 
 1. **AWS, once** (the profile that created the buckets): give `lsnsno-s3` the right to read the CORS of the buckets, which lsn-operator checks. Today `s3:GetBucketCORS` is denied on the three buckets:
