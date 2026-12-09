@@ -15,6 +15,9 @@ Files (drafts, for review by lsn-main before they go to the user):
 | `encryption.json` | default encryption SSE-S3 (AES256) |
 | `lifecycle.json` | aborts abandoned multipart uploads after 1 day, expires noncurrent versions after 7 days |
 
+**Backup bucket (v0.5 plan, spike T4):** a fourth, separate bucket with its own IAM user and the Secret `lasuite-backup-s3`, for the database backups. Script
+[create-backup-bucket.sh](create-backup-bucket.sh), console guide and what it creates in [backup-bucket.md](backup-bucket.md), policy [backup-iam-policy.json](backup-iam-policy.json).
+
 `__BUCKET__` is replaced by the bucket name at run time. The apps domain in `cors.json` (`apps.lsnsno.startx.fr`) is the one of this lab.
 
 ## One bucket per app, one IAM user

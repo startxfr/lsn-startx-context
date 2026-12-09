@@ -1,0 +1,94 @@
+# The S3 bucket for the database backups (U1 of the v0.5 plan, spike T4)
+
+What the Keycloak database backup needs from the person with AWS access: **one private bucket, one IAM user that can use that bucket and nothing else, and its access key stored
+as a Secret in the cluster**. Nothing here is run by Claude, and Claude never handles the key ([README](README.md)). Two ways, same result: the script (a few minutes), or the AWS and OpenShift
+consoles (the GUI guide below).
+
+| Object | Name (change it with the variables of the script) | Why |
+|---|---|---|
+| bucket | `startx-lsnsno-backup`, region `eu-north-1` (the SNO's) | private, ACLs disabled, encrypted (SSE-S3), HTTPS and TLS 1.2 only. The Keycloak database first, other databases later, one folder per cluster |
+| IAM user | `lsnsno-kc-backup`, no console access | its single inline policy names this bucket only ([backup-iam-policy.json](backup-iam-policy.json)); it is not `lsnsno-s3` because that user already carries three bucket policies and IAM inline policies share a 2048-character limit, and a backup key should not open the app buckets |
+| Secret | `lasuite-backup-s3` in the namespace `lasuite-dev` | the keys `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, the layout that `spec.identity.keycloak.database.backup.credentialsSecretRef` of lsn-operator expects. The bucket and the region are not secret: they are written in the backup settings, not here |
+
+## Option A: the script
+
+From the root of the `lsn-startx-context` checkout, with an AWS CLI profile that may create buckets and IAM users, and `oc` logged in to the SNO:
+
+```bash
+cd environments/openshift/s3
+export AWS_PROFILE=<your profile>
+./create-backup-bucket.sh --dry-run     # prints what it would do, runs nothing
+./create-backup-bucket.sh               # bucket, IAM user and policy, access key into the Secret
+./create-backup-bucket.sh --check       # read-only report: bucket settings, user, policy, key id and date, Secret keys
+```
+
+- The access key goes from `aws` into `oc` through a pipe: it is not printed, not written to a file, not in a process list. The script sets `KUBECONFIG=~/.kube/lsnsno.kubeconfig` itself.
+- It can be run again: an existing bucket and user are updated, an existing Secret is left alone. `--rotate` creates a new key, stores it, then deletes the old one. `--no-secret` skips the Secret (do step 5 below).
+- Another bucket or user name: `BUCKET=... IAMUSER=... ./create-backup-bucket.sh`.
+
+## Option B: the consoles
+
+Console labels move a little between AWS releases; the settings matter, not the exact wording.
+
+**1. Create the bucket** (AWS console, S3, *Create bucket*)
+
+- *General purpose*, name `startx-lsnsno-backup`, region **Europe (Stockholm) eu-north-1**.
+- *Object Ownership*: **ACLs disabled (recommended)**.
+- *Block Public Access*: **Block all public access** (the four boxes ticked).
+- *Bucket Versioning*: Disable. *Default encryption*: **SSE-S3**, bucket key disabled. Create the bucket.
+
+**2. Bucket policy** (the bucket, *Permissions*, *Bucket policy*, *Edit*): paste this and replace `BUCKET` twice, or copy [bucket-policy.json](bucket-policy.json) and replace `__BUCKET__`.
+It refuses plain HTTP and TLS older than 1.2.
+
+```json
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"DenyInsecureTransport","Effect":"Deny","Principal":"*","Action":"s3:*",
+  "Resource":["arn:aws:s3:::BUCKET","arn:aws:s3:::BUCKET/*"],"Condition":{"Bool":{"aws:SecureTransport":"false"}}},
+ {"Sid":"DenyOldTls","Effect":"Deny","Principal":"*","Action":"s3:*",
+  "Resource":["arn:aws:s3:::BUCKET","arn:aws:s3:::BUCKET/*"],"Condition":{"NumericLessThan":{"s3:TlsVersion":"1.2"}}}]}
+```
+
+**3. Lifecycle rule** (the bucket, *Management*, *Create lifecycle rule*): name `abort-incomplete-multipart-uploads`, apply to all objects, action **Delete incomplete multipart uploads after 1 day**.
+Do **not** add an expiry rule for the backups themselves: the backup tool deletes expired backups by its own retention policy, and a bucket rule would break the WAL chain.
+
+**4. IAM user and policy** (IAM, *Users*, *Create user*)
+
+- User name `lsnsno-kc-backup`, **no** console access, no group, no managed policy.
+- Open the user, *Add permissions*, *Create inline policy*, *JSON*, paste the policy below with `BUCKET` replaced (or [backup-iam-policy.json](backup-iam-policy.json)), name it `startx-lsnsno-backup-access`.
+
+```json
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"ListTheBucket","Effect":"Allow",
+  "Action":["s3:ListBucket","s3:GetBucketLocation","s3:ListBucketMultipartUploads"],"Resource":"arn:aws:s3:::BUCKET"},
+ {"Sid":"ObjectsOfTheBucket","Effect":"Allow",
+  "Action":["s3:GetObject","s3:PutObject","s3:DeleteObject","s3:AbortMultipartUpload","s3:ListMultipartUploadParts"],
+  "Resource":"arn:aws:s3:::BUCKET/*"}]}
+```
+
+**5. Access key and Secret**
+
+- IAM, the user, *Security credentials*, *Create access key*, use case **Application running outside AWS**. Do **not** download the `.csv` and do not paste the key in a chat or a file of a repository.
+- Create the Secret **while the key is on screen**, in the OpenShift console (project `lasuite-dev`, *Workloads*, *Secrets*, *Create*, *Key/value secret*): name `lasuite-backup-s3`, key `AWS_ACCESS_KEY_ID` with the
+  access key ID, key `AWS_SECRET_ACCESS_KEY` with the secret access key. Or in a terminal, with prompts so that the values stay out of the shell history and the process list:
+
+  ```bash
+  export KUBECONFIG=~/.kube/lsnsno.kubeconfig
+  read -rsp 'AWS_ACCESS_KEY_ID: ' AK; echo; read -rsp 'AWS_SECRET_ACCESS_KEY: ' SK; echo
+  oc -n lasuite-dev create secret generic lasuite-backup-s3 --from-env-file=<(printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n' "$AK" "$SK")
+  unset AK SK
+  ```
+
+- Close the AWS page: the secret access key cannot be shown again (create a new key if you missed it).
+
+## Checks
+
+- With the script: `./create-backup-bucket.sh --check`. By hand: the bucket shows *Block all public access: On*, *Object Ownership: Bucket owner enforced*, *Default encryption: SSE-S3*; the user has one inline
+  policy and one active key; `oc -n lasuite-dev get secret lasuite-backup-s3 -o go-template='{{range $k,$v := .data}}{{$k}} {{end}}'` lists the two key names (never the values).
+- Then tell `lsn-main` that the Secret exists. lsn-assist runs the spike T4 from the cluster side: a throwaway Job with that Secret checks that the bucket answers (nothing printed), then a backup and a
+  restore on a scratch CNPG cluster named as temporary and deleted afterwards.
+
+## Afterwards
+
+- **Rotation**: `./create-backup-bucket.sh --rotate`, or create a second key in the console, update the Secret, delete the old key.
+- **Cost and clean-up**: a few megabytes of backups cost nothing noticeable. To remove everything after the spike: empty and delete the bucket, delete the inline policy, the access key and the user, and
+  `oc -n lasuite-dev delete secret lasuite-backup-s3`.
