@@ -16,3 +16,6 @@ https://auth-dev.apps.lsnsno.startx.fr) until operator v0.5, so the realms and t
   router certificate is self-signed.
 - Each realm has the lab users `docs1` and `docs2`; their password is the key `lab-password` of `lsn-kc-clients` (read it yourself, `oc -n lasuite-dev get secret lsn-kc-clients -o jsonpath='{.data.lab-password}' | base64 -d`).
 - Apply order: `oc apply -f 00-keycloak-db.yaml`, then `10-keycloak.yaml`, then `./realms.sh secrets` and `./realms.sh apply`. `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell only.
+- **The key `messages-sa` of `lsn-kc-clients` is stale (2026-12-09).** The secret of the client `serviceaccount-messages` was reset in the realm `messages` to test `identity_sync`
+  (T1 of the v0.5 plan, [findings](../../../../docs/analysis/openshift-readiness/keycloak-v0.5-lab-findings.md)); the new value was never stored. The running Messages deployment does not use the client
+  (no `IDENTITY_PROVIDER` in its overlay), so nothing breaks; do not trust that key. The realms are recreated by the operator at the v0.5 gate (T14).
