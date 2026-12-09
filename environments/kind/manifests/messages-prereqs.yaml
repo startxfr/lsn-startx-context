@@ -2,7 +2,7 @@
 # the presync hook of the `messages` release in helmfile.yaml.gotmpl, idempotent, DEVELOPMENT ONLY (the well-known credentials of the kind environment).
 apiVersion: batch/v1
 kind: Job
-metadata: {name: messages-prereq-db, namespace: dev-backend}
+metadata: {name: messages-prereq-db, namespace: lasuite-dev}
 spec:
   backoffLimit: 6
   ttlSecondsAfterFinished: 300
@@ -23,7 +23,7 @@ spec:
 ---
 apiVersion: batch/v1
 kind: Job
-metadata: {name: messages-prereq-bucket, namespace: dev-backend}
+metadata: {name: messages-prereq-bucket, namespace: lasuite-dev}
 spec:
   backoffLimit: 6
   ttlSecondsAfterFinished: 300
@@ -43,7 +43,7 @@ spec:
 ---
 apiVersion: batch/v1
 kind: Job
-metadata: {name: messages-prereq-client, namespace: dev-backend}
+metadata: {name: messages-prereq-client, namespace: lasuite-dev}
 spec:
   backoffLimit: 6
   ttlSecondsAfterFinished: 300
@@ -58,7 +58,8 @@ spec:
           args:
             - |
               K=/opt/keycloak/bin/kcadm.sh
-              $K config credentials --server http://keycloak-dev-backend-keycloak:8080 --realm master --user admin --password pass >/dev/null
+              # Keycloak may still be starting (a new cluster): wait until it answers instead of going on without a session
+              until $K config credentials --server http://keycloak-dev-backend-keycloak:8080 --realm master --user admin --password pass >/dev/null 2>&1; do sleep 5; done
               id=$($K get clients -r docs -q clientId=messages --fields id --format csv --noquotes)
               if [ -z "$id" ]; then
                 $K create clients -r docs -s clientId=messages -s enabled=true -s publicClient=false -s secret=ThisIsAnExampleKeyForDevPurposeOnly \
@@ -73,11 +74,11 @@ spec:
 # Same image as the Messages compose stack. `discovery.type=single-node` skips the vm.max_map_count bootstrap check.
 apiVersion: v1
 kind: Namespace
-metadata: {name: messages}
+metadata: {name: lasuite-dev-messages}
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: opensearch, namespace: messages}
+metadata: {name: opensearch, namespace: lasuite-dev-messages}
 spec:
   replicas: 1
   strategy: {type: Recreate}
@@ -104,7 +105,7 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: opensearch, namespace: messages}
+metadata: {name: opensearch, namespace: lasuite-dev-messages}
 spec:
   selector: {app: opensearch}
   ports: [{name: http, port: 9200, targetPort: http}]

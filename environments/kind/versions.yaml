@@ -26,7 +26,7 @@ ingressNginx:               # upstream is retired since March 2026 (no more rele
 
 devBackend:                 # https://github.com/suitenumerique/helm-dev-backend, development only
   chart: 0.0.17
-  namespace: dev-backend
+  namespace: lasuite-dev
 
 docs:
   chartSource: startx      # startx | upstream. startx: the chart of lsn-docs devel, published as OCI on quay.io/startx_lsn (ADR-0015, WP-0004),
@@ -38,7 +38,7 @@ docs:
     digest: sha256:aeb5941c9f4a1a4b3635328f9dcd81c5f72b368b748e4f1178675eb322413fb9   # the chart is pulled by this digest (helmfile accepts it); version is the readable name
   imageTag: v6.1.1         # lasuite/impress-{backend,frontend,y-provider,yhub}
   chartPath: ""            # a path to a chart directory (lsn-docs/src/helm/impress) beats both: `make up DOCS_CHART=<absolute path>`, for chart development
-  namespace: docs
+  namespace: lasuite-dev-docs
 
 drive:                      # the STARTX chart of lsn-drive devel, published as OCI on quay.io/startx_lsn (ADR-0015, WP-0005), with the media proxy on
   startx:
@@ -47,19 +47,19 @@ drive:                      # the STARTX chart of lsn-drive devel, published as 
     digest: sha256:fdd9a7c78eb24a15b53c7c36f48a3afdac063c5ebbc0ce7a9a9c52cc97e33f88   # the chart is pulled by this digest; version is the readable name
   imageTag: v1.2.0         # lasuite/drive-{backend,frontend}
   chartPath: ""            # a path to a chart directory (lsn-drive/src/helm/drive) beats the published chart: `make up DRIVE_CHART=<absolute path>`
-  namespace: drive
+  namespace: lasuite-dev-drive
 
 messages:                   # the STARTX chart of lsn-messages devel, published as OCI on quay.io/startx_lsn (ADR-0015, WP-0006)
   startx:
     chart: oci://quay.io/startx_lsn/charts/messages   # public, anonymous pull
-    version: 0.1.0-startx.2  # <chart version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
-    digest: sha256:62642a2cc1e992d223050aab081fff4150189f6a004f812846908f0a3fefc26a   # the chart is pulled by this digest; version is the readable name
+    version: 0.1.0-startx.3  # <chart version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
+    digest: sha256:00003138635cc368267ebf657a1451ee007971f271cade57eba80909049cfd81   # the chart is pulled by this digest; version is the readable name
   images:                   # every image by digest; only the backend is a STARTX build (OPENSEARCH_INDEX_PREFIX, multipart upload ids), amd64
     backend: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.1, digest: "sha256:b932325542e7a4a8cdec5d68aff2599b627b8130b972848950e12c943a1a578b"}
     frontend: {repository: ghcr.io/suitenumerique/messages-frontend, tag: main, digest: "sha256:8f7a73c3366cb59b111f09aae2a149aa201675bbbbff7f76d0e99ba75a8c6208"}
     pymta: {repository: ghcr.io/suitenumerique/messages-mta-in-py, tag: main, digest: "sha256:ed0d649d1d25e780f8662bbc48978bd5ca371aa806e476e909a9a3e97e6574cf"}
   chartPath: ""             # a path to a chart directory (lsn-messages/src/helm/messages) beats the published chart: `make up MESSAGES_CHART=<absolute path>`
-  namespace: messages
+  namespace: lasuite-dev-messages
 
 certifi:
   tag: 2026.11.20           # python-certifi CA bundle, extended with the mkcert root CA

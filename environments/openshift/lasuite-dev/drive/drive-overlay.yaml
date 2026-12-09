@@ -1,0 +1,95 @@
+# Overlay of the Drive chart for the dev platform of the SNO (ADR-0021): namespace lasuite-dev-drive, host drive-dev.apps.lsnsno.startx.fr.
+# The chart is installed by hand until operator v0.6, on the Secrets the Suite `drive` writes (names fixed by lsn-operator: <suite>-<app>-<connection>),
+# the published chart by digest (anonymous pull, 1.2.0-startx.3):
+#   helm upgrade --install drive oci://quay.io/startx_lsn/charts/drive@sha256:fdd9a7c78eb24a15b53c7c36f48a3afdac063c5ebbc0ce7a9a9c52cc97e33f88 -n lasuite-dev-drive -f drive-overlay.yaml
+# `openshift: true` makes the chart render Routes, a restricted security context without UID and the media proxy for /media/ and /media/preview/.
+openshift: true
+
+image:
+  repository: lasuite/drive-backend
+  pullPolicy: IfNotPresent
+  tag: v1.2.0
+
+# OIDC defaults from the preset: the realm `drive` of the Keycloak of the platform (clientId and clientSecret from the Secret drive-oidc); the browser goes to the public
+# host, the backend to the in-cluster Service
+oidc:
+  preset: keycloak
+  issuer: https://auth-dev.apps.lsnsno.startx.fr/realms/drive
+  internalIssuer: http://keycloak-service.lasuite-dev.svc:8080/realms/drive
+  existingSecret: drive-oidc
+
+backend:
+  replicas: 1
+  envVars:
+    DJANGO_CONFIGURATION: Feature
+    DJANGO_SETTINGS_MODULE: drive.settings
+    DJANGO_ALLOWED_HOSTS: drive-dev.apps.lsnsno.startx.fr
+    DJANGO_CSRF_TRUSTED_ORIGINS: https://drive-dev.apps.lsnsno.startx.fr
+    DJANGO_SECRET_KEY: {secretKeyRef: {name: drive-secrets, key: django-secret-key}}
+    DJANGO_SERVER_TO_SERVER_API_TOKENS: {secretKeyRef: {name: drive-secrets, key: server-to-server-token}}
+    STORAGES_STATICFILES_BACKEND: django.contrib.staticfiles.storage.StaticFilesStorage
+    LOGGING_LEVEL_LOGGERS_ROOT: INFO
+    LOGGING_LEVEL_LOGGERS_APP: INFO
+    # PostgreSQL of the Suite: TLS verified against the CA of the cluster (libpq reads PGSSLMODE and PGSSLROOTCERT from the environment)
+    DB_HOST: {secretKeyRef: {name: drive-drive-database, key: host}}
+    DB_PORT: {secretKeyRef: {name: drive-drive-database, key: port}}
+    DB_NAME: {secretKeyRef: {name: drive-drive-database, key: dbname}}
+    DB_USER: {secretKeyRef: {name: drive-drive-database, key: username}}
+    DB_PASSWORD: {secretKeyRef: {name: drive-drive-database, key: password}}
+    PGSSLMODE: verify-full
+    PGSSLROOTCERT: /etc/db-ca/ca.crt
+    # Valkey of the Suite: the cache and the sessions on one instance, the Celery broker on the durable one (append-only file)
+    REDIS_URL: {secretKeyRef: {name: drive-drive-cache, key: url}}
+    DJANGO_CELERY_BROKER_URL: {secretKeyRef: {name: drive-drive-durable-cache, key: url}}
+    # S3: the real AWS bucket, from the Secret the Suite writes
+    AWS_S3_ENDPOINT_URL: {secretKeyRef: {name: drive-drive-object-storage, key: endpoint}}
+    AWS_S3_REGION_NAME: {secretKeyRef: {name: drive-drive-object-storage, key: region}}
+    AWS_STORAGE_BUCKET_NAME: {secretKeyRef: {name: drive-drive-object-storage, key: bucket}}
+    AWS_S3_SIGNATURE_VERSION: s3v4
+    AWS_S3_ACCESS_KEY_ID: {secretKeyRef: {name: drive-drive-object-storage, key: AWS_ACCESS_KEY_ID}}
+    AWS_S3_SECRET_ACCESS_KEY: {secretKeyRef: {name: drive-drive-object-storage, key: AWS_SECRET_ACCESS_KEY}}
+    MEDIA_BASE_URL: https://drive-dev.apps.lsnsno.startx.fr
+    LOGIN_REDIRECT_URL: https://drive-dev.apps.lsnsno.startx.fr
+    LOGIN_REDIRECT_URL_FAILURE: https://drive-dev.apps.lsnsno.startx.fr
+    LOGOUT_REDIRECT_URL: https://drive-dev.apps.lsnsno.startx.fr
+  # the CA of the CNPG cluster of the Suite, from its Secret; the chart (startx.3) renders a secret extra volume in every Job and CronJob too
+  extraVolumes:
+    - {name: db-ca, secret: {secretName: drive-drive-database, items: [{key: ca.crt, path: ca.crt}]}}
+  extraVolumeMounts:
+    - {name: db-ca, mountPath: /etc/db-ca, readOnly: true}
+  migrate:
+    restartPolicy: Never
+  createsuperuser:
+    restartPolicy: Never
+
+frontend:
+  replicas: 1
+  image:
+    repository: lasuite/drive-frontend
+    pullPolicy: IfNotPresent
+    tag: v1.2.0
+
+# One Route per enabled ingress (host and path come from these blocks), the media ones go to the media proxy
+ingress:
+  enabled: true
+  host: drive-dev.apps.lsnsno.startx.fr
+ingressAdmin:
+  enabled: true
+  host: drive-dev.apps.lsnsno.startx.fr
+ingressMedia:
+  enabled: true
+  host: drive-dev.apps.lsnsno.startx.fr
+ingressMediaPreview:
+  enabled: true
+  host: drive-dev.apps.lsnsno.startx.fr
+# The proxy reads the real bucket: the backend signs path-style on https://s3.eu-north-1.amazonaws.com (checked, see WP-0005)
+mediaProxy:
+  s3:
+    scheme: https
+    host: s3.eu-north-1.amazonaws.com
+    port: 443
+    bucket: startx-lsnsno-drive
+    addressing: path
+posthog:
+  ingress: {enabled: false}
+  ingressAssets: {enabled: false}

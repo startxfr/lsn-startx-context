@@ -1,7 +1,7 @@
 # Per-namespace part of ADR-0020: binds the SCC lsn-opensearch (scc.yaml) to a FIXED ServiceAccount named `opensearch`, pre-created by the baseline in
 # each namespace that will hold an OpenSearch cluster (a platform namespace, or a smoke-test namespace). A Role with the `use` verb on that SCC
 # only, and a RoleBinding to that ServiceAccount only: never to a group, never to the whole namespace. The cluster spec sets general.serviceAccount: opensearch.
-# Apply with the namespace filled in:   sed 's/__NAMESPACE__/lasuite-prod/g' rbac-per-namespace.yaml | oc apply -f -
+# Apply with the namespace filled in:   sed 's/__NAMESPACE__/lasuite-dev/g' rbac-per-namespace.yaml | oc apply -f -
 apiVersion: v1
 kind: ServiceAccount
 metadata:

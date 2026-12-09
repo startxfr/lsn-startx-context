@@ -1,0 +1,17 @@
+# CNPG cluster of the Keycloak of the lasuite-dev platform (database mode 1 of lsn-operator ADR-0014, by hand until operator v0.5).
+# CNPG creates the Secret keycloak-db-app (username, password, uri) itself.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: keycloak-db
+  namespace: lasuite-dev
+spec:
+  instances: 1
+  storage: {size: 2Gi}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  bootstrap:
+    initdb:
+      database: keycloak
+      owner: keycloak

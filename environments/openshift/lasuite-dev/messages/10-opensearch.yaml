@@ -1,0 +1,60 @@
+# A dedicated single-node OpenSearch for the Messages tests (WP-0006, question settled with lsn-main): the operator, the SCC `lsn-opensearch`, the Tuned profile and
+# the node label of WP-0003 are already on the SNO. Same draft as ../opensearch/opensearch-cluster.yaml, in the namespace lasuite-dev-messages, with TLS and an admin Secret
+# `opensearch-admin` (random, created by secrets.sh, never printed). The ServiceAccount `opensearch` and its Role and RoleBinding for the SCC are created
+# BEFORE this file by the user (README.md): a grant of a SCC is not something the assistant session may apply.
+apiVersion: opensearch.org/v1
+kind: OpenSearchCluster
+metadata:
+  name: opensearch
+  namespace: lasuite-dev-messages
+spec:
+  general:
+    serviceName: opensearch
+    version: 2.19.2
+    httpPort: 9200
+    setVMMaxMapCount: false
+    serviceAccount: opensearch
+    podSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      runAsNonRoot: true
+      seccompProfile: {type: RuntimeDefault}
+    drainDataNodes: false
+  dashboards:
+    enable: false
+  nodePools:
+    - component: nodes
+      replicas: 1
+      roles: ["cluster_manager", "data", "ingest"]
+      diskSize: "20Gi"
+      jvm: "-Xms1g -Xmx1g"
+      resources:
+        requests: {cpu: "1", memory: 2Gi}
+        limits: {memory: 2Gi}
+      persistence:
+        pvc:
+          storageClass: gp3-csi
+          accessModes: ["ReadWriteOnce"]
+  security:
+    tls:
+      transport: {generate: true}
+      http: {generate: true}
+    config:
+      adminCredentialsSecret: {name: opensearch-admin}
+---
+# Reachable from this namespace and from the operator namespace only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opensearch-in-cluster-only
+  namespace: lasuite-dev-messages
+spec:
+  podSelector: {matchLabels: {opster.io/opensearch-cluster: opensearch}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: opensearch-operator

@@ -73,7 +73,7 @@ ingress:
   annotations:
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
 
-# Inbound SMTP stays in the cluster: no LoadBalancer on kind, `kubectl -n messages port-forward svc/messages-pymta 2525:25`
+# Inbound SMTP stays in the cluster: no LoadBalancer on kind, `kubectl -n lasuite-dev-messages port-forward svc/messages-pymta 2525:25`
 pymta:
   replicas: 1
   hostname: mx.{{ $host }}

@@ -44,7 +44,7 @@ urls: ## Addresses and logins
 	@d=$$(yq -r .domain versions.yaml); \
 	echo "Docs      https://docs.$$d           login docs / docs"; \
 	echo "Drive     https://drive.$$d          login docs / docs"; \
-	echo "Messages  https://messages.$$d       login docs / docs  (mail: kubectl -n messages port-forward svc/messages-pymta 2525:25)"; \
+	echo "Messages  https://messages.$$d       login docs / docs  (mail: kubectl -n lasuite-dev-messages port-forward svc/messages-pymta 2525:25)"; \
 	echo "Keycloak  https://docs-keycloak.$$d   admin / pass"; \
 	echo "Registry  localhost:$$(yq -r .registry.hostPort versions.yaml) (in cluster: $$(yq -r .registry.name versions.yaml):5000)"
 

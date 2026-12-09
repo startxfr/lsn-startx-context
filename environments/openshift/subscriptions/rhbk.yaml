@@ -1,4 +1,5 @@
-# Red Hat build of Keycloak operator (RH, ADR-0010 and ADR-0011, standard image). DRAFT, NOT APPLIED.
+# Red Hat build of Keycloak operator (RH, ADR-0010 and ADR-0011, standard image). APPLIED on the SNO in the namespace lasuite-dev (2026-12-09, ADR-0021);
+# it was first applied in lasuite-prod, which is removed.
 #
 # Placement (lsn-operator ADR-0005, ADR-0007, ADR-0010): the Keycloak CR lives in the namespace of the
 # SuitePlatform, and there may be several platforms (dev and prod). lsn-operator never installs this
@@ -6,9 +7,9 @@
 #   - preferred, if the package supports AllNamespaces: one Subscription in openshift-operators (see the
 #     commented alternative at the end);
 #   - otherwise (expected: RHBK offers OwnNamespace and SingleNamespace only): one Subscription per platform
-#     namespace with an OwnNamespace OperatorGroup. On the SNO baseline the platform namespace is lasuite-prod.
+#     namespace with an OwnNamespace OperatorGroup. On the SNO the platform namespace is lasuite-dev (SuitePlatform `dev`).
 # scripts/preflight.sh prints the install modes of the pinned channel: read it before choosing.
-# A namespace holds one OperatorGroup only: if another operator is installed in lasuite-prod, share it.
+# A namespace holds one OperatorGroup only: if another operator is installed in lasuite-dev, share it.
 #
 # Pin: installPlanApproval Manual + startingCSV (from the preflight, then recorded in WP-0003: lsn-operator
 # WP-0004 pins against the tested version). Package, channel and CSV read on the 4.22.24 catalog on 2026-12-08;
@@ -18,22 +19,22 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: lasuite-prod
+  name: lasuite-dev
 ---
 apiVersion: operators.coreos.com/v1
 kind: OperatorGroup
 metadata:
   name: rhbk-operator
-  namespace: lasuite-prod
+  namespace: lasuite-dev
 spec:
   targetNamespaces:
-    - lasuite-prod
+    - lasuite-dev
 ---
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
 metadata:
   name: rhbk-operator
-  namespace: lasuite-prod
+  namespace: lasuite-dev
 spec:
   channel: stable-v26.6                  # the default stable channel of the 4.22.24 catalog; ADR-0011 pins no minor
   name: rhbk-operator

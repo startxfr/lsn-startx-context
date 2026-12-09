@@ -1,0 +1,38 @@
+# The Keycloak of the SuitePlatform `dev` (namespace lasuite-dev): standard RHBK image picked by the RHBK operator installed in the same namespace,
+# database from 00-keycloak-db.yaml. lsn-operator declares it as an EXTERNAL Keycloak (realmManagement None, url https://auth-dev.apps.lsnsno.startx.fr) until
+# operator v0.5: the realms and the clients are made by realms.sh. The initial admin Secret keycloak-initial-admin is created by the RHBK operator and is never read by hand.
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: Keycloak
+metadata:
+  name: keycloak
+  namespace: lasuite-dev
+spec:
+  instances: 1
+  db:
+    vendor: postgres
+    host: keycloak-db-rw
+    port: 5432
+    database: keycloak
+    usernameSecret: {name: keycloak-db-app, key: username}
+    passwordSecret: {name: keycloak-db-app, key: password}
+  http:
+    httpEnabled: true
+  hostname:
+    hostname: https://auth-dev.apps.lsnsno.startx.fr
+    backchannelDynamic: true
+  proxy:
+    headers: xforwarded
+  ingress:
+    enabled: false
+  resources:
+    requests: {cpu: 300m, memory: 768Mi}
+    limits: {memory: 1536Mi}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata: {name: keycloak, namespace: lasuite-dev}
+spec:
+  host: auth-dev.apps.lsnsno.startx.fr
+  to: {kind: Service, name: keycloak-service}
+  port: {targetPort: http}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}

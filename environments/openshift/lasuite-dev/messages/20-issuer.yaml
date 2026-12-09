@@ -1,0 +1,8 @@
+# Self-signed cert-manager Issuer for the STARTTLS certificate of pymta in the test namespace (WP-0006). TEST ONLY: a real MX gets a certificate from a CA.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: selfsigned
+  namespace: lasuite-dev-messages
+spec:
+  selfSigned: {}

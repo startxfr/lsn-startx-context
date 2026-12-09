@@ -50,7 +50,7 @@ Exit status: 0 when there is no FAIL (warnings allowed).
 |---|---|---|---|---|
 | `cert-manager.yaml` | cert-manager Operator for Red Hat OpenShift | redhat-operators | `stable-v1` | OwnNamespace, `cert-manager-operator` |
 | `cloudnative-pg.yaml` | CloudNativePG (certified EDB build; OKD uses community-operators) | certified-operators | `stable-v1` | AllNamespaces, `openshift-operators` |
-| `rhbk.yaml` | Red Hat build of Keycloak | redhat-operators | default stable channel of the 4.22 catalog (`stable-v26.6`) | OwnNamespace in the platform namespace (`lasuite-prod` on the SNO), unless the preflight shows AllNamespaces |
+| `rhbk.yaml` | Red Hat build of Keycloak | redhat-operators | default stable channel of the 4.22 catalog (`stable-v26.6`) | OwnNamespace in the platform namespace (`lasuite-dev` on the SNO), unless the preflight shows AllNamespaces |
 | `optional/metallb.yaml` | MetalLB | redhat-operators | `stable` | OwnNamespace; **not for AWS** |
 | `optional/external-secrets.yaml` | External Secrets Operator | redhat-operators | to verify | optional, wave 0 does not need it |
 
@@ -85,18 +85,18 @@ Exit status: 0 when there is no FAIL (warnings allowed).
 4. **RHBK placement** (answer of lsn-operator, its ADR-0005, ADR-0007, ADR-0010): the Keycloak CR lives in the
    SuitePlatform namespace and there may be several platforms (dev, prod). Preferred: one Subscription in
    `openshift-operators` if the package supports AllNamespaces; otherwise one Subscription per platform
-   namespace with an OwnNamespace OperatorGroup, `lasuite-prod` for the SNO baseline. The preflight prints the
+   namespace with an OwnNamespace OperatorGroup, `lasuite-dev` for the SNO baseline. The preflight prints the
    install modes of the pinned channel (RHBK is expected to offer OwnNamespace and SingleNamespace only).
    CloudNativePG stays in `openshift-operators`: lsn-operator creates one CNPG Cluster per Suite namespace and a
    Keycloak database Cluster per platform namespace. lsn-operator never installs these operators (it reports
    `ProviderMissing` when their CRDs are absent), so this baseline does.
-   **Namespace ownership:** the baseline creates `lasuite-prod` before any SuitePlatform exists. When
+   **Namespace ownership:** the baseline creates `lasuite-dev` before any SuitePlatform exists. When
    lsn-operator later reconciles a SuitePlatform there, it must **adopt** that existing namespace and never
    delete or prune it, because the RHBK operator lives in it. Confirmed by lsn-operator (2026-12-08): it adopts a
    pre-existing namespace, only adds the label `lasuite.startx.fr/platform=<name>` (it sets
    `app.kubernetes.io/managed-by` only on a namespace it creates), sets no ownerReference, never deletes it, and never reads or
    changes OperatorGroups and Subscriptions; its prune only touches its own inventory. Covered by an envtest case.
-   The baseline therefore sets **no** `lasuite.startx.fr/*` label on `lasuite-prod`: a value other than the
+   The baseline therefore sets **no** `lasuite.startx.fr/*` label on `lasuite-dev`: a value other than the
    SuitePlatform name would make the platform report `NamespaceConflict`.
 5. **Subscriptions**: `installPlanApproval: Manual`; `startingCSV` is filled from the preflight output and
    `lsn-main` reviews the filled files before anything is applied.

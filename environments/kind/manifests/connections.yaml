@@ -5,20 +5,20 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: lsn-kind-connections
-  namespace: dev-backend
+  namespace: lasuite-dev
   labels: {app.kubernetes.io/part-of: lsn-kind-environment}
 data:
-  postgresql.host: postgresql-dev-backend-postgres.dev-backend.svc.cluster.local
+  postgresql.host: postgresql-dev-backend-postgres.lasuite-dev.svc.cluster.local
   postgresql.port: "5432"
   postgresql.user: dinum
   postgresql.password: pass
   postgresql.databases: "dinum (Docs backend), yhub (collaboration server, created by the Docs init-db job), drive (Drive, created by the drive-prereq-db Job), messages (Messages, created by the messages-prereq-db Job)"
-  redis.host: redis-dev-backend-redis.dev-backend.svc.cluster.local
+  redis.host: redis-dev-backend-redis.lasuite-dev.svc.cluster.local
   redis.port: "6379"
   redis.user: user
   redis.password: pass
   redis.databases: "1 (Docs cache and celery), 2 (yhub), 3 (Drive cache and celery), 4 (Messages cache and celery)"
-  s3.endpoint: http://minio-dev-backend-minio.dev-backend.svc.cluster.local:9000
+  s3.endpoint: http://minio-dev-backend-minio.lasuite-dev.svc.cluster.local:9000
   s3.accessKey: dinum
   s3.secretKey: password
   s3.bucket: docs-media-storage
