@@ -20,10 +20,10 @@ oc create secret generic lasuite-s3 -n lsn-drive-test --from-env-file=<(printf '
 unset AK SK
 ```
 
-Install the **published** chart by digest (anonymous pull; `1.2.0-startx.1`, digest `sha256:aea9232e8c1047d2c44ed311dc26e789a1145fc9fed774991b1156d7a4258596`), or `<path>/lsn-drive/src/helm/drive` while developing it:
+Install the **published** chart by digest (anonymous pull; `1.2.0-startx.3`, digest `sha256:fdd9a7c78eb24a15b53c7c36f48a3afdac063c5ebbc0ce7a9a9c52cc97e33f88`), or `<path>/lsn-drive/src/helm/drive` while developing it:
 
 ```bash
-helm upgrade --install drive oci://quay.io/startx_lsn/charts/drive@sha256:aea9232e8c1047d2c44ed311dc26e789a1145fc9fed774991b1156d7a4258596 -n lsn-drive-test -f drive-overlay.yaml
+helm upgrade --install drive oci://quay.io/startx_lsn/charts/drive@sha256:fdd9a7c78eb24a15b53c7c36f48a3afdac063c5ebbc0ce7a9a9c52cc97e33f88 -n lsn-drive-test -f drive-overlay.yaml
 ```
 
 Remove everything with `oc delete namespace lsn-drive-test`.
