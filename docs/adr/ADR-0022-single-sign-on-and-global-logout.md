@@ -68,11 +68,11 @@ User decisions of 2026-12-09, all for `v0.6`:
 ## Consequences
 
 - Good: SSO comes from Keycloak itself; the operator only keeps every app of a tenant in one realm and declares the logout URL. No new component.
-- Good: back-channel logout is the OIDC standard and already in django-lasuite; ProConnect brokering (`v0.6`) keeps working, since the apps only talk to Keycloak.
+- Good: back-channel logout is the OIDC standard and already in django-lasuite; ProConnect brokering (`v0.8`) keeps working, since the apps only talk to Keycloak.
 - Good: the owner tag closes the shared-realm hole found in `v0.5`.
 - Bad: database sessions add a write per session change and need `clearsessions` on a schedule; Drive and Messages carry a fork change until upstream takes it.
 - Bad: until the `sid` fix, signing out on one device signs the user out on all their devices, in every app of the `Suite`.
 - Bad: no SSO between `Suite`s, by design; the dev lab shows SSO only in its all-in-one `Suite`.
-- Bad: a logout started at ProConnect does not reach Keycloak unless ProConnect calls it back; out of scope here (WP-0007, `v0.6`).
+- Bad: a logout started at ProConnect does not reach Keycloak unless ProConnect calls it back; out of scope here (WP-0007, `v0.8`).
 - Follow-up: [WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md); an amendment of ADR-0021 for `lasuite-dev-allinone` and `lasuite-demo`; the operator tasks
   recorded in lsn-operator WP-0004 when `v0.6` starts; the WP-0010 `v0.6` row.

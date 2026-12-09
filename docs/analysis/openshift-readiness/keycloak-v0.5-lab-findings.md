@@ -20,9 +20,9 @@ with `last_login` set. Settings read from the running pods:
 
 **Finding 1, Messages stores no name.** The Messages chart preset `oidc.preset: keycloak` sets the endpoints and the scopes, but not `OIDC_USERINFO_FULLNAME_FIELDS`. The application default is
 `first_name,last_name`, while Keycloak sends `given_name` and `family_name`, so `full_name` and `short_name` stay empty. The fix is one variable in the preset (`given_name,family_name` for
-Keycloak; `given_name,usual_name` would be the ProConnect equivalent, to confirm at v0.6). Until then `envVars` can set it. Not applied: a chart change needs lsn-main's decision.
+Keycloak; `given_name,usual_name` would be the ProConnect equivalent, to confirm at v0.8). Until then `envVars` can set it. Not applied: a chart change needs lsn-main's decision.
 
-**Public-sector mode (ProConnect)** is not checked: it moved to v0.6.
+**Public-sector mode (ProConnect)** is not checked: it moved to v0.8.
 
 **Messages `identity_sync`, TOTP management off (default), against the realm `messages` and its `serviceaccount-messages`:** works with the four `realm-management` roles and nothing else.
 Run from the backend pod with the settings passed in the environment (`IDENTITY_PROVIDER=keycloak`, the in-cluster `KEYCLOAK_URL`, `KEYCLOAK_REALM=messages`,

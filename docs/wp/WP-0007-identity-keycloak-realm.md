@@ -1,6 +1,6 @@
 # WP-0007: Keycloak realm and ProConnect brokering
 
-- Status: in progress (started 2026-12-08, needed by `v0.5`, 2027-01-08, WP-0010; the ProConnect part moved to `v0.6` on 2026-12-09)
+- Status: in progress (started 2026-12-08, needed by `v0.5`, 2027-01-08, WP-0010; the ProConnect part moved to `v0.8` on 2026-12-09, first planned for `v0.6`)
 - Owner: Christophe Larue; work done by lsn-assist (Claude session, coordinated by lsn-main)
 - Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md),
@@ -17,7 +17,7 @@ Keycloak. It works in private mode (local accounts) and in public-sector mode (P
 integration platform).
 
 **Plan of 2026-12-09 (user decision):** `v0.5` ships in private mode, with local accounts. ProConnect
-brokering moves to `v0.6`, with its done criterion and the DataPass procedure. At the `v0.5` gate the
+brokering moves to `v0.8` (first planned for `v0.6`), with its done criterion and the DataPass procedure. At the `v0.5` gate the
 operator recreates the hand-made realms of `lasuite-dev`. The target date is as early as possible; 2027-01-08
 is the ceiling.
 
@@ -53,7 +53,7 @@ is the ceiling.
       realm `<namespace>-<name>` of the Suite (immutable once created), and the operator's
       admin client `lsn-operator` in the `master` realm.
       Done 2026-12-08: [keycloak-connection-only-checklist.md](../analysis/openshift-readiness/keycloak-connection-only-checklist.md).
-- [ ] Configure the ProConnect integration platform as a generic OIDC identity provider (`v0.6`, moved 2026-12-09). Check that it handles:
+- [ ] Configure the ProConnect integration platform as a generic OIDC identity provider (`v0.8`, moved 2026-12-09). Check that it handles:
   - [x] userinfo returned as a signed JWT (Keycloak side, fake upstream; to repeat with the real platform);
   - [ ] `nonce`, and a `state` of at least 32 characters (`state` is 238 characters, **`nonce` is 22**: below the minimum, see the ProConnect section);
   - [x] no extra authorize parameter (`Y000400`) (the request carries only the six standard parameters; to repeat with the real platform);
@@ -63,7 +63,7 @@ is the ceiling.
       Keep "detect existing user" on, since `sub` is pairwise and links depend on the client.
       Done on a fake upstream 2026-12-08 (`lastName` and `siret` filled, an existing account detected); the role attribute (`proconnect:roles`) is not defined yet. To repeat with the real ProConnect.
 - [x] T1 (lsn-assist): check every app with `oidc.preset: keycloak`. For `v0.5` in private mode; the
-      public-sector mode follows with ProConnect in `v0.6`.
+      public-sector mode follows with ProConnect in `v0.8`.
       For Messages: run `identity_sync` with `FEATURE_MAILDOMAIN_MANAGE_TOTP` off.
       Done 2026-12-09, see [keycloak-v0.5-lab-findings.md](../analysis/openshift-readiness/keycloak-v0.5-lab-findings.md):
       the three apps work with `oidc.preset: keycloak` in private mode; the Messages full-name gap was
@@ -80,14 +80,14 @@ is the ceiling.
       Gate: [v0.5-gate.md](../../environments/openshift/lasuite-dev/v0.5-gate.md). The user chose option A: the managed
       Keycloak replaced the hand-made one at the gate.
 
-Moved to `v0.6` (user decision, 2026-12-09):
+Moved to `v0.8` (user decision, 2026-12-09; first moved to `v0.6`):
 
 - [ ] Write the DataPass procedure: one ProConnect client per tenant realm, filed on behalf of
       the administration, with STARTX as the technical contact.
 
 ## Done criteria
 
-**Status (2026-12-09):** the `v0.5` criteria below are met and released in lsn-operator `v0.5.0`; the ProConnect criterion (`v0.6`) is still open. The status of 2026-12-08, kept for the record:
+**Status (2026-12-09):** the `v0.5` criteria below are met and released in lsn-operator `v0.5.0`; the ProConnect criterion (`v0.8`) is still open. The status of 2026-12-08, kept for the record:
 
 **Status (2026-12-08):** the realm template and its Docs login are ready for the user's browser test; the brokered ProConnect login is **not** proven (no integration credentials, the user chose "later"; it does not block `v0.5`, see Open points);
 Drive and Messages are not deployed on the SNO. Details in the install log below.
@@ -104,7 +104,7 @@ Drive and Messages are not deployed on the SNO. Details in the install log below
   Proven at the gate: the new secret reached Docs, which rolled; Drive and Messages are rolled by hand
   until `v0.7`.
 
-`v0.6` (moved on 2026-12-09):
+`v0.8` (moved on 2026-12-09, first to `v0.6`):
 
 - A ProConnect integration test account logs in to the three apps through the broker.
 
@@ -117,9 +117,9 @@ Drive and Messages are not deployed on the SNO. Details in the install log below
   **Open, waiting for a client from the ProConnect integration platform, no date.**
 - **The real ProConnect test** (a test account logging in through the broker, the checks marked "to repeat with the real platform" above): **open, waiting for a client
   from the integration platform, no date.** The user chose "later" on 2026-12-08: there are no integration credentials for now.
-- **The DataPass procedure** (task above): stays open, now for `v0.6`.
-- **Not blocking `v0.5`** (2027-01-08): since 2026-12-09, `v0.5` ships in private mode (local accounts) and the ProConnect work belongs to `v0.6`. The realm template, its clients and the broker
-  configuration tested on a fake upstream are ready. The done criterion "a ProConnect integration test account logs in to the three apps" is a `v0.6` criterion.
+- **The DataPass procedure** (task above): stays open, now for `v0.8`.
+- **Not blocking `v0.5`** (2027-01-08): since 2026-12-09, `v0.5` ships in private mode (local accounts) and the ProConnect work belongs to `v0.8`. The realm template, its clients and the broker
+  configuration tested on a fake upstream are ready. The done criterion "a ProConnect integration test account logs in to the three apps" is a `v0.8` criterion.
 
 ## Upstream contribution
 
