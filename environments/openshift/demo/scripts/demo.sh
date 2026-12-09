@@ -2,14 +2,14 @@
 # The demo of La Suite numérique on an OpenShift 4.22 cluster (WP-0013 L2, ADR-0022): a platform `demo` with its own managed Keycloak, and one Suite with Docs, Drive and Messages in ONE realm,
 # to show the single sign-on and the global logout. Idempotent: run it again after a failure.
 #
-# Usage: demo.sh deploy|destroy|status|preflight [--dry-run]       (through `make demo-deploy`, `make demo-destroy`, `make demo-status`, `make demo-preflight`)
+# Usage: demo.sh deploy|destroy|status|preflight|mailbox [--dry-run]   (through `make demo-deploy`, `make demo-destroy`, `make demo-status`, `make demo-preflight`, `make demo-mailbox`)
 #   CONFIRM=yes        do not ask for confirmation (the plan is still printed)
 #   --dry-run          print what it would do and validate the manifests (client side YAML check, server side where the namespace exists); change nothing
 #   EMPTY_BUCKETS=yes  (destroy only) also remove the OBJECTS of the three demo buckets with `aws s3 rm --recursive`; never deletes a bucket, never anything else in S3
 # Settings, with their defaults (environment, no secret in any of them):
 #   KUBECONFIG         the cluster; the script prints its API server and asks before acting. Never your default kubeconfig by accident: set it.
 #   PLATFORM_NS=lasuite-demo   SUITE_NS=lasuite-demo-suite   DOMAIN=<the router wildcard domain of the cluster>   REGION=eu-north-1   PREFIX=startx-lsnsno-demo
-#   SUITE_VERSION=2027.1.0-alpha.2   RHBK_CSV=rhbk-operator.v26.6.9-opr.2   DRIVE_CHART=<oci reference with a digest>   MESSAGES_CHART=<same>   (a chart left at PIN is skipped)
+#   S3_ENDPOINT=https://s3.<REGION>.amazonaws.com (any S3-compatible endpoint)   SUITE_VERSION=2027.1.0-alpha.2   RHBK_CSV=rhbk-operator.v26.6.9-opr.2   DRIVE_CHART=<oci reference with a digest>   MESSAGES_CHART=<same>   (a chart left at PIN is skipped)
 # Secrets: the S3 Secret `lasuite-s3` is made by the person with AWS access (environments/openshift/s3/create-s3-set.sh demo); the lab user password is generated on first use into
 # ~/.config/lsn/secrets/lsn-demo.env (mode 600), the other Secrets at random through pipes. Nothing is printed, nothing goes to the repository.
 # Touches only: the namespaces $PLATFORM_NS and $SUITE_NS (with the RHBK Subscription and OperatorGroup of the first) and the cluster-scoped SuitePlatform `demo`.
@@ -24,6 +24,9 @@ REGION=${REGION:-eu-north-1}; PREFIX=${PREFIX:-startx-lsnsno-demo}
 SUITE_VERSION=${SUITE_VERSION:-2027.1.0-alpha.2}; RHBK_CSV=${RHBK_CSV:-rhbk-operator.v26.6.9-opr.2}
 DRIVE_CHART=${DRIVE_CHART:-PIN}; MESSAGES_CHART=${MESSAGES_CHART:-PIN}
 SECRETS_FILE=${SECRETS_FILE:-$HOME/.config/lsn/secrets/lsn-demo.env}
+S3_ENDPOINT=${S3_ENDPOINT:-https://s3.$REGION.amazonaws.com}      # any S3-compatible endpoint; the default is AWS
+S3_SCHEME=${S3_ENDPOINT%%://*}; _hp=${S3_ENDPOINT#*://}; S3_HOST=${_hp%%[:/]*}
+S3_PORT=$(printf '%s' "${_hp%%/*}" | sed -n 's/^[^:]*:\([0-9]*\)$/\1/p'); S3_PORT=${S3_PORT:-$([ "$S3_SCHEME" = http ] && echo 80 || echo 443)}
 TIMEOUT=${TIMEOUT:-900}
 
 say()  { printf '\033[1m== %s\033[0m\n' "$*"; }
@@ -40,7 +43,7 @@ DOMAIN=${DOMAIN:-$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}' 
 
 fill() { # fill the placeholders of a manifest; the output is the manifest
   sed -e "s|__PLATFORM_NS__|$PLATFORM_NS|g" -e "s|__SUITE_NS__|$SUITE_NS|g" -e "s|__DOMAIN__|$DOMAIN|g" -e "s|__REGION__|$REGION|g" \
-      -e "s|__PREFIX__|$PREFIX|g" -e "s|__SUITE_VERSION__|$SUITE_VERSION|g" -e "s|__RHBK_CSV__|$RHBK_CSV|g" "$1"
+      -e "s|__PREFIX__|$PREFIX|g" -e "s|__S3_ENDPOINT__|$S3_ENDPOINT|g" -e "s|__S3_SCHEME__|$S3_SCHEME|g" -e "s|__S3_HOST__|$S3_HOST|g" -e "s|__S3_PORT__|$S3_PORT|g" -e "s|__SUITE_VERSION__|$SUITE_VERSION|g" -e "s|__RHBK_CSV__|$RHBK_CSV|g" "$1"
 }
 apply() { # apply a filled manifest; in a dry run only validate it
   if [ "$DRY" = yes ]; then
@@ -66,7 +69,7 @@ confirm() {
 CONFIRM_DONE=no
 plan_header() {
   echo "Cluster : $(oc whoami --show-server 2>/dev/null || echo unknown) as $(oc whoami 2>/dev/null || echo unknown)"
-  echo "Domain  : $DOMAIN    Platform namespace: $PLATFORM_NS    Suite namespace: $SUITE_NS    Buckets: $PREFIX-{docs,drive,messages} ($REGION)"
+  echo "Domain  : $DOMAIN    Platform namespace: $PLATFORM_NS    Suite namespace: $SUITE_NS    Buckets: $PREFIX-{docs,drive,messages} ($REGION)    S3: $S3_ENDPOINT"
 }
 
 preflight() {
@@ -155,6 +158,13 @@ EOP
   echo "   Messages https://messages-demo.$DOMAIN"
   echo "   Keycloak https://auth-demo.$DOMAIN   realm demo   user demo   password: the value DEMO_USER_PASSWORD in $SECRETS_FILE"
   echo "   Checks   make demo-status"
+  if [ "$DRY" = no ] && [ "$MAILBOX_DONE" != yes ]; then
+    echo
+    echo "   NEXT, one step by hand: the Messages mailbox of the user cannot exist before the first sign-in."
+    echo "     1. Sign in once to https://messages-demo.$DOMAIN as the user 'demo' (password: DEMO_USER_PASSWORD in $SECRETS_FILE)."
+    echo "        You will see 'No access': that is expected, it created the user."
+    echo "     2. Then run:   make demo-mailbox      (or:  CONFIRM=yes make demo-deploy)"
+  fi
 }
 
 install_chart() { # install_chart <name> <oci reference or PIN> <overlay>
@@ -183,9 +193,16 @@ lab_user() {
       $K create users -r demo -s username=demo -s email=demo@example.com -s firstName=Demo -s lastName=User -s enabled=true -s emailVerified=true >/dev/null
     fi
     $K set-password -r demo --username demo --new-password "$PW"' && ok "realm user demo (demo@example.com) ready"
-  # the Messages mailbox of the user: without it Messages shows "No access" after the sign-in
-  if oc -n "$SUITE_NS" get deploy messages-backend >/dev/null 2>&1; then
-    oc -n "$SUITE_NS" exec -i deploy/messages-backend -- python manage.py shell >/dev/null 2>&1 <<'PY' && ok "the Messages mailbox of the demo user is there" || warn "the Messages mailbox is made after the first sign-in (the user does not exist before): run this again"
+  mailbox || true
+}
+
+# The Messages mailbox of the demo user. Messages creates its user at the first SIGN-IN, and the mailbox needs that user: right after the deployment it cannot exist yet.
+# Sign in once to Messages as the demo user, then run `make demo-mailbox` (or run `CONFIRM=yes make demo-deploy` again). Without it Messages shows "No access".
+MAILBOX_DONE=no
+mailbox() {
+  [ "$DRY" = no ] || { printf '   [dry-run] create the Messages mailbox of demo@example.com (needs the first sign-in)\n'; return 0; }
+  if ! oc -n "$SUITE_NS" get deploy messages-backend >/dev/null 2>&1; then warn "Messages is not installed (its chart is not pinned yet): no mailbox to make"; return 1; fi
+  if oc -n "$SUITE_NS" exec -i deploy/messages-backend -- python manage.py shell >/dev/null 2>&1 <<'PY'
 from core import models as m
 u = m.User.objects.get(email="demo@example.com")
 d, _ = m.MailDomain.objects.get_or_create(name="demo.example.com")
@@ -193,7 +210,8 @@ mb, _ = m.Mailbox.objects.get_or_create(local_part="demo", domain=d)
 m.MailboxAccess.objects.get_or_create(mailbox=mb, user=u, defaults={"role": m.MailboxRoleChoices.ADMIN})
 m.MailDomainAccess.objects.get_or_create(maildomain=d, user=u, defaults={"role": 1})
 PY
-  fi
+  then MAILBOX_DONE=yes; ok "the Messages mailbox of the demo user is there"; return 0
+  else warn "the Messages mailbox is not made yet: Messages creates the user at the first sign-in"; return 1; fi
 }
 
 status() {
@@ -243,6 +261,6 @@ EOP
 }
 
 case $CMD in
-  deploy) deploy ;; destroy) destroy ;; status) status ;; preflight) plan_header; preflight ;;
-  *) echo "usage: $0 deploy|destroy|status|preflight [--dry-run]" >&2; exit 2 ;;
+  deploy) deploy ;; destroy) destroy ;; status) status ;; preflight) plan_header; preflight ;; mailbox) say "The Messages mailbox of the demo user"; mailbox ;;
+  *) echo "usage: $0 deploy|destroy|status|preflight|mailbox [--dry-run]" >&2; exit 2 ;;
 esac

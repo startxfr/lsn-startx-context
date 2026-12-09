@@ -1,6 +1,5 @@
-# cert-manager Operator for Red Hat OpenShift (RH, ADR-0010). DRAFT, NOT APPLIED: reviewed by lsn-main first.
-# Pin: installPlanApproval Manual + startingCSV. Fill startingCSV (and check the channel) from the output of
-# scripts/preflight.sh, "packages of ADR-0010", then approve the InstallPlan by hand.
+# cert-manager Operator for Red Hat OpenShift (RH, ADR-0010). APPLIED on the SNO lab (2026-12-08, InstallPlan approved by hand): the CSV cert-manager-operator.v1.21.0 is Succeeded, in the namespace cert-manager-operator.
+# Pin: installPlanApproval Manual + startingCSV, read from the output of scripts/preflight.sh ("packages of ADR-0010"); approve the InstallPlan by hand.
 # Package, channel and CSV read on the 4.22.24 catalog (2026-12-08); the CSV is named cert-manager-operator.*.
 apiVersion: v1
 kind: Namespace

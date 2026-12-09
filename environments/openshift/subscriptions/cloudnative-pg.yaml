@@ -1,4 +1,4 @@
-# CloudNativePG, certified EDB build from certified-operators (ADR-0010: Red Hat, then certified, then community). DRAFT, NOT APPLIED: reviewed by lsn-main first.
+# CloudNativePG, certified EDB build from certified-operators (ADR-0010: Red Hat, then certified, then community). APPLIED on the SNO lab (2026-12-08, InstallPlan approved by hand): the CSV cloudnative-pg.v1.30.2 is Succeeded.
 # Global operator: installed in openshift-operators, which already has an AllNamespaces OperatorGroup.
 # lsn-operator creates one CNPG Cluster per Suite namespace, plus a Keycloak database Cluster in each platform
 # namespace (lsn-operator ADR-0005, ADR-0007, ADR-0010), so one cluster-wide operator serves them all.

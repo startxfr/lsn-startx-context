@@ -22,7 +22,7 @@ spec:
     - kind: objectStorage
       managed: false
       external:
-        endpoint: https://s3.__REGION__.amazonaws.com
+        endpoint: __S3_ENDPOINT__
         credentialsSecretRef: {name: lasuite-s3}
         settings:
           region: __REGION__

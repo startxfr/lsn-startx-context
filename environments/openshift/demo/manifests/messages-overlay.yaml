@@ -51,7 +51,7 @@ opensearch:
   existingSecret: messages-opensearch
   caSecret: opensearch-ca        # only ca.crt is mounted, never the CA key that sits in the same Secret
 s3:
-  endpoint: https://s3.__REGION__.amazonaws.com
+  endpoint: __S3_ENDPOINT__
   region: __REGION__
   bucket: __PREFIX__-messages
   existingSecret: lasuite-s3

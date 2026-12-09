@@ -20,8 +20,11 @@
 #   demo  buckets startx-lsnsno-demo-{docs,drive,messages}; its own IAM user `lsnsno-s3-demo` (created) with the managed policy
 #         startx-lsnsno-demo-access; CORS for https://drive-demo.<DOMAIN> and https://messages-demo.<DOMAIN>; Secret `lasuite-s3` in `lasuite-demo-suite`
 #         with a NEW key of that user.
-# Environment (defaults in brackets): REGION [eu-north-1]  DOMAIN [apps.lsnsno.startx.fr]  KUBECONFIG [~/.kube/lsnsno.kubeconfig, never ~/.kube/config]
+# Environment (defaults in brackets): REGION [eu-north-1]  DOMAIN [apps.lsnsno.startx.fr]  KUBECONFIG [~/.kube/lsnsno.kubeconfig for `aio`]
 #   PREFIX, IAMUSER, NAMESPACE, COPY_FROM (namespace to copy the aio Secret from, [lasuite-dev-docs]) can be overridden.
+#   The lab defaults (PREFIX startx-lsnsno-demo, DOMAIN apps.lsnsno.startx.fr, KUBECONFIG) are for the STARTX lab only. S3 bucket names are global to AWS: for `demo` on any other
+#   cluster, PREFIX (a name nobody else uses), DOMAIN (the router wildcard domain of the cluster) and KUBECONFIG must be set explicitly, and the script prints them and asks for
+#   confirmation (CONFIRM=yes to skip). `demo` uses the lab defaults only when KUBECONFIG points at the lab cluster (https://api.lsnsno.startx.fr:6443).
 set -euo pipefail
 
 SET=${1:-}; [ $# -gt 0 ] && shift || true
@@ -35,14 +38,32 @@ for a in "$@"; do
 done
 case $SET in
   aio)  PREFIX=${PREFIX:-startx-lsnsno-aio};  IAMUSER=${IAMUSER:-lsnsno-s3};      CREATEUSER=0; NAMESPACE=${NAMESPACE:-lasuite-dev-allinone}; HOSTSUFFIX=aio ;;
-  demo) PREFIX=${PREFIX:-startx-lsnsno-demo}; IAMUSER=${IAMUSER:-lsnsno-s3-demo}; CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-demo-suite};   HOSTSUFFIX=demo ;;
+  demo) PREFIX=${PREFIX:-};                   IAMUSER=${IAMUSER:-lsnsno-s3-demo}; CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-demo-suite};   HOSTSUFFIX=demo ;;
   *) echo "usage: $0 aio|demo [--check|--dry-run|--secret-only|--no-secret|--rotate|--new-key]" >&2; exit 2 ;;
 esac
-REGION=${REGION:-eu-north-1}; DOMAIN=${DOMAIN:-apps.lsnsno.startx.fr}; COPY_FROM=${COPY_FROM:-lasuite-dev-docs}
+REGION=${REGION:-eu-north-1}; COPY_FROM=${COPY_FROM:-lasuite-dev-docs}
+LAB_SERVER=https://api.lsnsno.startx.fr:6443
+if [ "$SET" = demo ]; then
+  # the demo set: the lab defaults only on the lab cluster; anywhere else the names must be given
+  lab=no
+  if [ -n "${KUBECONFIG:-}" ] && command -v oc >/dev/null 2>&1 && [ "$(KUBECONFIG=$KUBECONFIG oc whoami --show-server 2>/dev/null)" = "$LAB_SERVER" ]; then lab=yes; fi
+  if [ -z "$PREFIX" ] || [ -z "${DOMAIN:-}" ]; then
+    if [ "$lab" = yes ]; then PREFIX=${PREFIX:-startx-lsnsno-demo}; DOMAIN=${DOMAIN:-apps.lsnsno.startx.fr}
+    else
+      echo "The set 'demo' needs PREFIX and DOMAIN, because this cluster is not the STARTX lab (or KUBECONFIG is not set):" >&2
+      echo "  PREFIX  the bucket prefix: S3 bucket names are global to AWS, take a name nobody else uses (the buckets are PREFIX-docs, PREFIX-drive, PREFIX-messages)" >&2
+      echo "  DOMAIN  the router wildcard domain of the cluster, for the CORS origins (oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')" >&2
+      echo "  KUBECONFIG  the cluster of the demo, for the Secret" >&2
+      echo "Example:  PREFIX=acme-demo DOMAIN=apps.example.com KUBECONFIG=~/.kube/demo AWS_PROFILE=... $0 demo" >&2; exit 2
+    fi
+  fi
+else
+  DOMAIN=${DOMAIN:-apps.lsnsno.startx.fr}
+fi
 POLICY="startx-lsnsno-$SET-access"; SECRET=lasuite-s3
 APPS=(docs drive messages)
 export AWS_REGION=$REGION AWS_DEFAULT_REGION=$REGION
-export KUBECONFIG=${KUBECONFIG:-$HOME/.kube/lsnsno.kubeconfig}
+if [ "$SET" = aio ]; then export KUBECONFIG=${KUBECONFIG:-$HOME/.kube/lsnsno.kubeconfig}; fi
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 say() { printf '\033[1m== %s\033[0m\n' "$*"; }
@@ -65,8 +86,15 @@ bucket_exists() { aws s3api head-bucket --bucket "$1" >/dev/null 2>&1; }
 user_exists()   { aws iam get-user --user-name "$IAMUSER" >/dev/null 2>&1; }
 
 need aws; [ "$CHECK" = 1 ] || [ "$NOSECRET" = 1 ] || need oc
+if [ "$SET" = demo ] && [ "$NOSECRET" = 0 ] && [ -z "${KUBECONFIG:-}" ]; then echo "set KUBECONFIG to the cluster of the demo (the Secret goes there), or use --no-secret" >&2; exit 2; fi
 for f in bucket-policy.json encryption.json lifecycle.json iam-policy.json; do [ -f "$HERE/$f" ] || { echo "missing $HERE/$f: run from a checkout of lsn-startx-context" >&2; exit 1; }; done
 
+if [ "$SET" = demo ] && [ "$CHECK" = 0 ] && [ "$DRY" = 0 ]; then
+  echo "About to create, for the set 'demo':"
+  echo "   buckets  $PREFIX-docs, $PREFIX-drive, $PREFIX-messages  ($REGION)   CORS origins  https://drive-demo.$DOMAIN and https://messages-demo.$DOMAIN"
+  echo "   IAM user $IAMUSER with the managed policy startx-lsnsno-demo-access, Secret lasuite-s3 in $NAMESPACE of $( [ -n "${KUBECONFIG:-}" ] && oc whoami --show-server 2>/dev/null || echo 'no cluster (--no-secret)')"
+  if [ "${CONFIRM:-}" != yes ]; then read -r -p "Type 'yes' to continue: " answer; [ "$answer" = yes ] || { echo "not confirmed" >&2; exit 1; }; fi
+fi
 say "Set '$SET': buckets $(for a in "${APPS[@]}"; do printf '%s ' "$(bucket $a)"; done)"
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 aws sts get-caller-identity --query '[Account,Arn]' --output text

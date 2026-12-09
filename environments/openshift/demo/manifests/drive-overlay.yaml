@@ -84,12 +84,12 @@ ingressMedia:
 ingressMediaPreview:
   enabled: true
   host: drive-demo.__DOMAIN__
-# The proxy reads the real bucket: the backend signs path-style on https://s3.__REGION__.amazonaws.com (checked, see WP-0005)
+# The proxy reads the real bucket: the backend signs path-style on __S3_ENDPOINT__ (checked, see WP-0005)
 mediaProxy:
   s3:
-    scheme: https
-    host: s3.__REGION__.amazonaws.com
-    port: 443
+    scheme: __S3_SCHEME__
+    host: __S3_HOST__
+    port: __S3_PORT__
     bucket: __PREFIX__-drive
     addressing: path
 posthog:

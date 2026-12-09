@@ -1,5 +1,4 @@
-# What `oc apply -k environments/openshift/subscriptions` would install on the AWS SNO. DRAFT: not applied
-# before lsn-main has reviewed the list. MetalLB and ESO are optional and not listed (see optional/).
+# What `oc apply -k environments/openshift/subscriptions` would install on the AWS SNO. Applied on the SNO lab (CloudNativePG and cert-manager, 2026-12-08), with Manual approval. MetalLB and ESO are optional and not listed (see optional/).
 # OpenSearch has no Subscription: the opensearch-k8s-operator is installed with Helm (README).
 resources:
   - cert-manager.yaml
