@@ -56,5 +56,8 @@ This WP is the upstream contribution. Targets: `suitenumerique/docs`, `suitenume
 
 - Docs: the full analysis (PR candidates and order, upstream requirements per pull request, what is STARTX only)
   is in [WP-0004, "Upstream split analysis"](WP-0004-docs-chart-openshift.md#upstream-split-analysis-2026-12-08).
+- Messages candidates: the chart itself ([WP-0006](WP-0006-messages-helm-chart.md); an issue first, [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md)), and
+  `OPENSEARCH_INDEX_PREFIX` ([WP-0009](WP-0009-messages-configurable-search-index.md)): small, backward compatible, with its tests and docs, so a good first Messages pull request.
+  The user decided on 2026-12-09 that it waits for this WP, after `v1.0.0`.
 - First candidate on its own: the fix of finding D11 in WP-0004 (Job pods matching the Service selectors), a small
   bug fix with a clear failure case, independent of OpenShift.

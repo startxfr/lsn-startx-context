@@ -66,6 +66,7 @@ with the chart and the image of WP-0006.
 ## Upstream contribution
 
 Target: `suiteterritoriale/messages`. This is a small, backward-compatible change that is
-useful to any multi-instance host. Decision: to be recorded here before promotion
-(`lsn-promote`) and the manual PR. The PR follows upstream `CONTRIBUTING.md`: gitmoji,
-`--signoff`, signed commits, changelog and tests.
+useful to any multi-instance host. **Decision (2026-12-09, the user, relayed by lsn-main): it is not an early pull request.** It goes with the other
+chart work in [WP-0011](WP-0011-upstream-contributions.md), after `v1.0.0` (2027-03-05), where it is a candidate of its own. Until then it lives on `devel` of `lsn-messages`
+(`7d49b314`, `6894a54d`) and is published in the STARTX backend image. The PR follows upstream `CONTRIBUTING.md`: gitmoji,
+`--signoff`, signed commits, changelog and tests (the change already has them); a person opens it by hand from `main` after `lsn-promote`.
