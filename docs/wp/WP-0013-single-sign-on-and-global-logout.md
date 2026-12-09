@@ -113,6 +113,7 @@ Lab and demo (lsn-assist; SNO `KUBECONFIG=~/.kube/lsnsno.kubeconfig` only):
     - it asks for confirmation unless `CONFIRM=yes`.
   - Secrets come from the user's local files (`~/.config/lsn/secrets/`, rule of the workspace), never from the repository.
 - [ ] **L3, the demo guide** (lsn-documentaliste, from L2): `docs/guides/demo-on-openshift.md`, from an OpenShift 4.22 cluster.
+  - Written 2026-12-09: [demo-on-openshift.md](../guides/demo-on-openshift.md), from the scripts of L2. **Stays unticked until the first real run** (a newcomer follows it on a bare cluster).
   - Prerequisites:
     - cluster-admin;
     - a default `StorageClass`;

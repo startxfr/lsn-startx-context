@@ -1,0 +1,360 @@
+# Try La Suite numérique on OpenShift: the demo
+
+This guide takes you from a bare OpenShift 4.22 cluster to Docs, Drive and Messages running under
+lsn-operator, with **one sign-in for the three apps** and **one sign-out that closes them all**. The
+whole thing goes up with `make demo-deploy` and comes down with `make demo-destroy`.
+
+The guide is written for a person with `cluster-admin` on an OpenShift 4.22 cluster who has not used
+lsn-operator before. Names such as `apps.example.com` are placeholders: replace them with your own.
+
+> **Status.** The guide follows the scripts of [environments/openshift/demo](../../environments/openshift/demo/README.md)
+> ([WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md), L2). The scripts were checked with
+> `--dry-run`, and the prerequisites come from the STARTX lab. The whole demo has **not been run end to end
+> yet**: the first real run waits for lsn-operator `v0.6` and for the published Drive and Messages charts
+> and images. Treat a step that does not match what you see as a bug in the guide, and report it.
+
+## What you get
+
+| What | Where |
+|---|---|
+| A platform `demo` (a cluster-scoped `SuitePlatform`) with its own managed Keycloak and its database | namespace `lasuite-demo` |
+| One `Suite` `demo` with the three apps in **one Keycloak realm** `demo` | namespace `lasuite-demo-suite` |
+| Docs, deployed by lsn-operator | `https://docs-demo.<domain>` |
+| Drive and Messages, installed by the script from their STARTX charts (the operator takes them over in `v0.7`) | `https://drive-demo.<domain>`, `https://messages-demo.<domain>` |
+| Keycloak | `https://auth-demo.<domain>` |
+| PostgreSQL and Valkey for the three apps, and a dedicated OpenSearch for the search of Messages | in `lasuite-demo-suite`, run by the operator or by the script |
+| A lab user `demo` (`demo@example.com`) and, in Messages, its mailbox | the realm `demo` |
+
+`<domain>` is the wildcard domain of your router, for example `apps.example.com`. The script reads it
+from the cluster.
+
+Single sign-on and global logout hold between the apps of **one** `Suite`, which is why the demo puts
+the three apps in one `Suite` and one realm. Two `Suite`s never share a session: this is deliberate
+(tenant isolation). The decisions are in [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md).
+
+## Before you start
+
+Get the files and point your shell at the demo cluster. The scripts refuse to guess a cluster and refuse
+your default kubeconfig:
+
+```bash
+git clone https://github.com/startxfr/lsn-startx-context.git
+cd lsn-startx-context/environments/openshift/demo
+export KUBECONFIG=~/.kube/demo.kubeconfig          # any file except ~/.kube/config
+oc whoami --show-server                            # check that this is the cluster you mean
+```
+
+You need `oc`, `git`, `make`, `openssl` and `curl` on your workstation, and `helm` for Drive and Messages.
+The person who creates the S3 buckets also needs the AWS CLI (see [S3](#s3-buckets-and-a-key)).
+
+### The prerequisites, and how to check each
+
+| Prerequisite | Why | How to check it |
+|---|---|---|
+| OpenShift 4.22, `cluster-admin` | The demo creates namespaces and an OLM subscription, and approves one InstallPlan | `oc auth can-i '*' '*' --all-namespaces` prints `yes` |
+| A default `StorageClass` | PostgreSQL, Valkey and OpenSearch use volumes | `oc get sc`: one class is marked `(default)` |
+| The router wildcard domain | The four hosts are created under it | `oc get ingresses.config/cluster -o jsonpath='{.spec.domain}'` prints your domain |
+| The `redhat-operators` catalog | The script installs the Red Hat build of Keycloak (RHBK) from it | `oc -n openshift-marketplace get packagemanifest rhbk-operator` |
+| CloudNativePG | The operator creates the PostgreSQL clusters with it | `oc get crd clusters.postgresql.cnpg.io` |
+| cert-manager | The OpenSearch operator and the inbound mail of Messages need certificates | `oc get crd certificates.cert-manager.io` |
+| The OpenSearch operator and the SCC `lsn-opensearch` | The search of Messages | `oc get crd opensearchclusters.opensearch.org` and `oc get scc lsn-opensearch` |
+| lsn-operator, `v0.6` or later | It runs the platform, the Keycloak, the realm and Docs | `oc get crd suiteplatforms.lasuite.startx.fr` |
+| An S3 endpoint with three buckets, their CORS and an access key | Each app stores its files there | See [S3](#s3-buckets-and-a-key) |
+
+`make demo-preflight` runs these checks for you, read only, once the operators are installed. You do not
+install the RHBK operator: the script creates its `OperatorGroup` and its `Subscription` in `lasuite-demo`.
+
+The next sections install what is missing. Skip those that your cluster already has.
+
+#### CloudNativePG
+
+From the OperatorHub of the console, install **CloudNativePG** (the certified build, channel `stable-v1`;
+the demo is tested with `1.30.2`) for all namespaces. Or apply
+[subscriptions/cloudnative-pg.yaml](../../environments/openshift/subscriptions/cloudnative-pg.yaml), which
+pins that version, and approve its InstallPlan:
+
+```bash
+oc apply -f ../subscriptions/cloudnative-pg.yaml
+oc -n openshift-operators get installplan        # the plan that lists cloudnative-pg.v1.30.2
+oc -n openshift-operators patch installplan <name> --type merge -p '{"spec":{"approved":true}}'
+```
+
+The subscription uses manual approval, and in `openshift-operators` that makes every subscription of the
+namespace manual. Use the console route if that is a problem.
+
+#### cert-manager
+
+Install the **cert-manager Operator for Red Hat OpenShift** from OperatorHub (channel `stable-v1`), or apply
+[subscriptions/cert-manager.yaml](../../environments/openshift/subscriptions/cert-manager.yaml) the same way.
+
+#### The OpenSearch operator and its SCC
+
+OpenSearch has no OLM package: its operator is installed with Helm, and OpenShift needs three extra things
+for it (a node setting, `SKIP_INIT_CONTAINER`, and an SCC, [ADR-0020](../adr/ADR-0020-opensearch-dedicated-scc.md)).
+The details and the reasons are in [environments/openshift/opensearch](../../environments/openshift/opensearch/README.md).
+In short, from `environments/openshift/opensearch`:
+
+```bash
+oc label node <node> lsn.startx.fr/opensearch=""   # every node that may run OpenSearch
+oc apply -f tuned.yaml                              # vm.max_map_count, without a reboot
+oc apply -f scc.yaml                                # the SCC lsn-opensearch, cluster-scoped, once
+helm upgrade --install opensearch-operator opensearch-operator \
+  --repo https://opensearch-project.github.io/opensearch-k8s-operator/ --version 3.0.14 \
+  --namespace opensearch-operator --create-namespace -f operator-values.yaml --wait --timeout 5m
+```
+
+Check that the profile is applied (`oc get profile`) and that the CRD exists. The per-namespace RBAC of
+the OpenSearch ServiceAccount is applied by `make demo-deploy` itself, before the OpenSearch cluster.
+
+#### lsn-operator
+
+Install lsn-operator from the STARTX catalog. The full explanation is in
+[Getting started](https://github.com/startxfr/lsn-operator/blob/main/docs/user-guide/getting-started.md#1-install-the-operator)
+of lsn-operator. The short form (on OpenShift the catalog namespace is `openshift-marketplace`):
+
+```yaml
+apiVersion: v1
+kind: Namespace
+metadata: {name: lasuite-operator}
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: CatalogSource
+metadata:
+  name: lsn-operator
+  namespace: openshift-marketplace
+spec:
+  sourceType: grpc
+  image: quay.io/startx_lsn/lsn-operator-catalog:<release>     # v0.6.0 or later
+  displayName: La Suite numérique (STARTX)
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata: {name: lasuite-operator, namespace: lasuite-operator}
+spec: {}                                  # no targetNamespaces: AllNamespaces
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata: {name: lsn-operator, namespace: lasuite-operator}
+spec:
+  name: lsn-operator
+  channel: candidate-v0
+  source: lsn-operator
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Manual             # you approve each version
+```
+
+Approve the InstallPlan, then check `oc get csv -n lasuite-operator` (phase `Succeeded`) and the CRD of the
+table above. The demo needs `v0.6`: single sign-on and global logout depend on what that release adds (the
+owner tag of the realm, the back-channel logout URL of each client, the extra clients and the Docs values).
+
+#### S3 buckets and a key
+
+Each app keeps its files in its own bucket. The demo wants three buckets named `<PREFIX>-docs`,
+`<PREFIX>-drive` and `<PREFIX>-messages`, one access key that can use them, and a Secret `lasuite-s3` in
+`lasuite-demo-suite` with the key. Drive and Messages upload from the browser, so their buckets need a CORS
+rule that allows `PUT` from `https://drive-demo.<domain>` and `https://messages-demo.<domain>` and exposes
+`ETag`. The bucket of Docs needs no CORS.
+
+On AWS, the script [s3/create-s3-set.sh](../../environments/openshift/s3/create-s3-set.sh) does all of it
+(buckets with their settings and CORS, an IAM user, a managed policy and the Secret), and
+[s3/s3-sets.md](../../environments/openshift/s3/s3-sets.md) gives the same steps for the AWS console.
+Run it **yourself**, with an AWS profile that may create buckets and IAM users:
+
+```bash
+cd ../s3
+export AWS_PROFILE=<a profile that may create buckets and IAM users>
+export PREFIX=<your own prefix>     # S3 bucket names are global: the default startx-lsnsno-demo is taken
+export REGION=<your region>         # for example eu-west-3
+export DOMAIN=<your router domain>  # for the CORS origins, for example apps.example.com
+export KUBECONFIG=~/.kube/demo.kubeconfig   # the script defaults to the STARTX lab if you leave it out
+./create-s3-set.sh demo --dry-run   # prints what it would do
+./create-s3-set.sh demo             # buckets, CORS, IAM user and policy, and the Secret if the namespace exists
+./create-s3-set.sh demo --check     # read only report
+```
+
+Use the **same `PREFIX` and `REGION`** when you run `make demo-deploy` below: it builds the bucket names
+from them. If the namespace `lasuite-demo-suite` does not exist yet, the script stops after the buckets
+and tells you so; the first `make demo-deploy` creates the namespace, and then you run
+`NAMESPACE=lasuite-demo-suite ./create-s3-set.sh demo --secret-only` (see [Deploy](#deploy)). The key goes from
+`aws` into `oc` through a pipe: it is never printed or written to a file.
+
+For a bucket service other than AWS S3, the buckets, CORS and key are the same; the endpoint is written in
+the `Suite` manifest (see [Known limits](#known-limits)).
+
+#### The charts of Drive and Messages
+
+The script installs Drive and Messages from their STARTX charts, which you pin by digest. Until a chart is
+pinned the script skips it, says so, and the demo runs with Docs and the identity only. Set:
+
+```bash
+export DRIVE_CHART=oci://quay.io/startx_lsn/charts/drive@sha256:<digest>
+export MESSAGES_CHART=oci://quay.io/startx_lsn/charts/messages@sha256:<digest>
+```
+
+and replace the `PIN` values of the image `tag` and `digest` in `manifests/drive-overlay.yaml` and
+`manifests/messages-overlay.yaml` with the STARTX images that go with those chart versions (the lab
+overlays in [lasuite-dev/drive](../../environments/openshift/lasuite-dev/drive/drive-overlay.yaml) and
+[lasuite-dev/messages](../../environments/openshift/lasuite-dev/messages/messages-overlay.yaml) show the
+shape and the values the lab runs). The digest of a chart version is that of its OCI manifest, for example
+`skopeo inspect docker://quay.io/startx_lsn/charts/drive:<version> | jq -r .Digest`.
+
+## Deploy
+
+All commands run in `environments/openshift/demo` (`cd` back there if you came from the S3 section), with
+`KUBECONFIG` set, and with the same `PREFIX`, `REGION` and chart variables exported.
+
+**1. Check the prerequisites.** Read only; it lists what is missing:
+
+```bash
+make demo-preflight
+```
+
+**2. Rehearse.** Prints every command and validates the manifests, changes nothing:
+
+```bash
+make DRY_RUN=yes demo-deploy
+```
+
+**3. Deploy.** It prints the cluster, the domain and the plan, then asks you to type `yes`
+(`CONFIRM=yes` skips the question). It is **idempotent**: run it again after a failure or a timeout.
+
+```bash
+make demo-deploy
+```
+
+In order, it:
+
+1. creates the namespaces `lasuite-demo` and `lasuite-demo-suite`, the `OperatorGroup` and the `Subscription`
+   of the RHBK operator in `lasuite-demo`, **approves the one InstallPlan of the pinned RHBK version** (any
+   other plan is left for you) and waits for the operator;
+2. checks that the Secret `lasuite-s3` is in `lasuite-demo-suite`, and **stops with the command to run if
+   not**: run `NAMESPACE=lasuite-demo-suite ../s3/create-s3-set.sh demo --secret-only`, then `make demo-deploy`
+   again;
+3. applies the `SuitePlatform` `demo` and waits for `IdentityReady`: the Keycloak database first, then
+   Keycloak, then the operator's own client;
+4. applies the `Suite` and the Docs resource, the RBAC of OpenSearch, the random Secrets of Drive and
+   Messages and the OpenSearch cluster, then waits for the realm and its clients, for Docs (`Available`) and for
+   OpenSearch;
+5. installs the Drive and Messages charts, when pinned;
+6. creates the user `demo` in the realm, and the Messages mailbox of that user.
+
+Each wait lasts up to 15 minutes (`TIMEOUT`, in seconds). A first run pulls images and creates volumes, so
+expect several minutes.
+
+**4. Check.**
+
+```bash
+make demo-status
+```
+
+It shows the platform, the `Suite` and Docs, the pods, and the HTTP status of the four hosts. All pods
+should be `Running` or `Completed`, and each host should answer with an HTTP status (not `000` or
+`unreachable`).
+
+**The password of the lab user.** `make demo-deploy` generates it on the first run and keeps it in
+`~/.config/lsn/secrets/lsn-demo.env` (mode 600, key `DEMO_USER_PASSWORD`). It is never printed and never
+written inside the repository. To read it:
+
+```bash
+sed -n 's/^DEMO_USER_PASSWORD=//p' ~/.config/lsn/secrets/lsn-demo.env
+```
+
+The file is kept by `make demo-destroy`: delete it by hand when you no longer need it.
+
+## Walk through single sign-on and global logout
+
+> Needs **lsn-operator `v0.6` or later**. With an earlier release the apps start, but the silent login and
+> the back-channel logout are not configured, and this walk-through does not work.
+
+Use one browser profile, and open the apps in separate tabs.
+
+1. **Sign in once.** Open `https://docs-demo.<domain>`. Docs sends you to Keycloak (`auth-demo`): sign in
+   as `demo` with the password above. You land in Docs.
+2. **Open the other apps: no prompt.** In new tabs, open `https://drive-demo.<domain>` and
+   `https://messages-demo.<domain>`. Each opens signed in, with no password and no click on a sign-in button:
+   the apps ask Keycloak silently, and Keycloak already knows your session (this is the silent login).
+3. **Give the user a mailbox in Messages.** Messages shows *No access* until the user has a mailbox, and the
+   user does not exist in Messages before the first sign-in, so the script could not make it earlier. Now that
+   you have opened Messages once, run the script again; it creates the mailbox `demo@demo.example.com` and
+   gives you access:
+
+   ```bash
+   CONFIRM=yes make demo-deploy
+   ```
+
+   Reload Messages: the mailbox appears.
+4. **Sign out of one app.** In Drive, sign out.
+5. **The others ask again.** Within seconds, switch to the Docs and Messages tabs and act (reload, or
+   open a document): both send you back to the sign-in page. Keycloak told each app, one by one, that the session
+   ended (this is the OIDC back-channel logout), so the sign-out of one app is a sign-out of all.
+6. **Sign in again**, in any app, to see that the three open again together.
+
+What to know about the logout: in `v0.6`, signing out closes **all** the sessions of the user in each app, so a
+user who is signed in on two devices is signed out of both. This is a known limit
+([ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md), the `sid` point). To see the logout in
+Keycloak, sign in to `https://auth-demo.<domain>` as the Keycloak administrator (its credentials are in the Secret
+`demo-keycloak-initial-admin` of `lasuite-demo`; read it in the console, not on a shared screen) and open the
+realm `demo`, *Events*.
+
+## Clean up
+
+```bash
+make demo-destroy
+```
+
+It prints what it deletes and asks you to type `yes` (`CONFIRM=yes` skips the question). `make DRY_RUN=yes
+demo-destroy` shows the commands without running them.
+
+**It removes**, and only this:
+
+- the `Suite` `demo` (its `deletionPolicy: Delete` removes the realm), the Drive and Messages releases and
+  the Docs resource;
+- the `SuitePlatform` `demo`, which is cluster-scoped, with its Keycloak and database;
+- the RHBK `Subscription`, its CSV and its `OperatorGroup`;
+- the namespaces `lasuite-demo-suite` and `lasuite-demo`, with their volumes, databases and Secrets.
+
+**It keeps:**
+
+- **the S3 buckets and the objects in them.** It never deletes a bucket. To empty the three buckets (the objects
+  only, with your AWS profile), add `EMPTY_BUCKETS=yes`. Delete the buckets yourself afterwards if you want
+  them gone ([s3-sets.md](../../environments/openshift/s3/s3-sets.md), "Clean-up of a set");
+- **the IAM user, its policy and its key**, which belong to your AWS account;
+- **the operators you installed** (lsn-operator, CloudNativePG, cert-manager, the OpenSearch operator) and the
+  SCC `lsn-opensearch`;
+- the password file `~/.config/lsn/secrets/lsn-demo.env`.
+
+The script refuses names that look like another environment, and a platform namespace that belongs to another
+platform. Run `make demo-destroy` again if it is interrupted: it is idempotent. When it ends, the cluster is
+as it was, apart from the buckets, the IAM user and the operators.
+
+## Known limits
+
+From the README of the demo, "Not tested yet", and from the scripts:
+
+- **Nothing was run for real yet.** The scripts were checked with `--dry-run` on the STARTX lab. The real run
+  waits for the release candidate of lsn-operator `v0.6` and for the published charts and images.
+- **Points to check on the first run:** the approval of the InstallPlan in a fresh namespace, the name of the
+  OpenSearch CA Secret (`opensearch-ca`) that the OpenSearch operator creates, and the name of the Keycloak
+  pod (`demo-keycloak-0`) that the script uses to create the user.
+- **OpenShift only, not OKD.** The RHBK operator comes from the Red Hat catalog. OKD has no equivalent in the
+  demo.
+- **AWS S3 only, as written.** The `Suite` manifest names the endpoint `https://s3.<REGION>.amazonaws.com`,
+  and `create-s3-set.sh` uses the AWS CLI. For another S3 service, edit the endpoint in
+  `manifests/20-suite.yaml` and create the buckets, CORS and Secret yourself.
+- **Drive and Messages are installed by the script**, from charts you pin, until lsn-operator `v0.7`. Without
+  the pins they are skipped.
+- **Messages has no inbound mail** in the demo: the SMTP server and the spam filter are off in the overlay, so
+  there is no public port and nothing to filter. Search works through the dedicated OpenSearch. For inbound
+  mail see [Install Messages on OpenShift](messages-on-openshift.md).
+- **One replica of every component**, and no backups or NetworkPolicies: it is a demo, not a platform.
+- **No single sign-on between two `Suite`s**, by design, and the `sid` limit of the walk-through.
+- **A logout started at ProConnect** does not reach Keycloak: ProConnect is not part of the demo
+  (`v0.8`, [WP-0007](../wp/WP-0007-identity-keycloak-realm.md)).
+
+## Where to go next
+
+- [The demo folder](../../environments/openshift/demo/README.md): the scripts and manifests this guide uses.
+- [lsn-operator getting started](https://github.com/startxfr/lsn-operator/blob/main/docs/user-guide/getting-started.md):
+  the operator without the demo scripts, one app at a time.
+- [Install Messages on OpenShift](messages-on-openshift.md): Messages in detail, including inbound mail.
+- [Values contract of the STARTX charts](startx-charts-values-contract.md): the values shared by the three charts.
