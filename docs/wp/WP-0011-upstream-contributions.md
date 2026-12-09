@@ -61,6 +61,7 @@ This WP is the upstream contribution. Targets: `suitenumerique/docs`, `suitenume
   The user decided on 2026-12-09 that it waits for this WP, after `v1.0.0`.
 - Small bug fixes with a test, each independent of OpenShift (Docs chart, found by lsn-operator, 2026-12-09): a `secret` extra volume became an `emptyDir` in the migrate, superuser and custom Jobs and in the CronJobs
   (`lsn-docs` `f5980b67`, the Deployments and the yhub init Job already had the branch). Messages: multipart imports answered 404 for the upload ids of AWS S3, which hold dots (`lsn-messages` `484aa5d7`).
-  The Drive chart has no `secret` branch in any of its `extraVolumes` loops (Deployments included): same bug class, not fixed yet.
+  The Drive chart had no `secret` branch in any of its nine `extraVolumes` loops (Deployments included): same bug, fixed in `lsn-drive` `a0c2a2e0` with the same kind of test (published with the next Drive chart, `startx.3`).
+  The Messages chart renders every volume source as given in all its pod specs, tested from the start.
 - First candidate on its own: the fix of finding D11 in WP-0004 (Job pods matching the Service selectors), a small
   bug fix with a clear failure case, independent of OpenShift.
