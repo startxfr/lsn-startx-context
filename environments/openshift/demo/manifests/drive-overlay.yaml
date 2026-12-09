@@ -1,16 +1,14 @@
 # Overlay of the Drive chart for the demo Suite (ADR-0022, WP-0013 L2): namespace __SUITE_NS__, host drive-demo.__DOMAIN__, in the ONE realm `demo` shared with Docs and Messages.
 # Installed by `make demo-deploy` (by hand until operator v0.7), on the Secrets the Suite `demo` writes (demo-drive-database, -cache, ...). Same as ../../lasuite-dev/allinone/drive-overlay.yaml.
-# The placeholders __ ... __ are filled by the script; the PIN values of the image and of the chart (scripts/demo.sh, DRIVE_CHART) must be set when they are published:
-# the script skips the chart while a PIN is left.
+# The placeholders __ ... __ are filled by the script; the chart (DRIVE_CHART in scripts/demo.sh) and the backend image are published and pinned.
 openshift: true
 
 image:
   # The STARTX backend of lsn-drive (WP-0013 C2): it reads SESSION_ENGINE, which the chart sets to cached_db with the keycloak preset (back-channel logout needs database
-  # sessions). The upstream image lasuite/drive-backend v1.2.0 ignores the variable. Pin the digest when the image is published.
+  # sessions). The upstream image lasuite/drive-backend v1.2.0 ignores the variable. Published, pinned below.
   repository: quay.io/startx_lsn/drive-backend
   pullPolicy: IfNotPresent
-  tag: PIN-1.2.0-startx.N
-  digest: "PIN"
+  tag: "1.2.0-startx.1@sha256:df2d9ae06e82bebfaf79571d1d37180ae03855dcaa35362a25be54ff2d0308d3"   # tag@digest: the Drive chart has no digest field
 
 # OIDC defaults from the preset: the realm `demo` of the Keycloak the operator manages, shared with Docs and Messages (clientId and clientSecret from the Secret demo-drive-oidc, written by the Suite); the browser goes to the public
 # host, the backend to the in-cluster Service

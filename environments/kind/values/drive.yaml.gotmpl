@@ -5,9 +5,9 @@
 {{- $tag := .Values.drive.imageTag }}
 {{- $host := printf "drive.%s" .Values.domain }}
 image:
-  repository: lasuite/drive-backend
+  repository: {{ .Values.drive.images.backend.repository }}
   pullPolicy: IfNotPresent
-  tag: {{ $tag | quote }}
+  tag: {{ .Values.drive.images.backend.tag | quote }}
 
 oidc:
   preset: keycloak

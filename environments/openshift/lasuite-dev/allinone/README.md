@@ -21,10 +21,10 @@ separate dev `Suite`s cannot show: Keycloak keeps one session per realm, and a `
 
 1. **The S3 set `aio`**, by the person with AWS access: `environments/openshift/s3/create-s3-set.sh aio` (the buckets `startx-lsnsno-aio-docs`, `-drive`, `-messages`, their CORS for the `*-aio` hosts,
    the managed policy on `lsnsno-s3`) and the Secret `lasuite-s3` in this namespace (the script copies it from `lasuite-dev-docs`; `--secret-only` once the namespace exists, which it does now).
-2. **The new charts and images are published**, and pinned in the overlays (the `PIN` placeholders) and in the suite release:
-   - Docs: the chart with `oidc.silentLogin`, `oidc.sessionEngine`, `backend.clearSessions` (lsn-docs `f43b5865`, `bc8c0a7d`, `9fd7c204`), through the suite release that lsn-operator renders (WP-0013 O4);
-   - Drive: the STARTX backend image `quay.io/startx_lsn/drive-backend` (needs the Quay repository, created by the user) and the chart of lsn-drive `C2` and `C4`;
-   - Messages: the STARTX backend image and the chart of lsn-messages `25ddcaea` and `1e026166`.
+2. **The new charts and images are published** (2026-12-09) and pinned in the overlays; the suite release that lsn-operator renders for Docs (`2027.1.0-alpha.3`) is still to come:
+   - Docs: the chart `6.1.1-startx.10` with `oidc.silentLogin`, `oidc.sessionEngine`, `backend.clearSessions` (lsn-docs `f43b5865`, `bc8c0a7d`, `9fd7c204`), through the suite release that lsn-operator renders (WP-0013 O4);
+   - Drive: the chart `1.2.0-startx.4` and the STARTX backend image `quay.io/startx_lsn/drive-backend:1.2.0-startx.1` (published, pinned in `drive-overlay.yaml`);
+   - Messages: the chart `0.1.0-startx.9` and the STARTX backend image `quay.io/startx_lsn/messages-backend:0.10.0-startx.3` (published, pinned in `messages-overlay.yaml`).
 3. **lsn-operator `v0.6` rc with O1 to O4**: the owner tag, the back-channel logout URL on every client (`https://<host>/api/v1.0/backchannel-logout/`), and the Docs values rendered. Without O2 the clients have no
    back-channel URL and the global logout cannot work.
 4. `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell only.
@@ -36,8 +36,8 @@ oc apply -f 00-suite.yaml                  # the realm allinone and its three cl
 ./secrets.sh                               # drive-secrets and messages-secrets
 ./opensearch-access.sh                     # the user and role on the OpenSearch of lasuite-dev-messages, the URL and the CA here
 oc apply -f 10-docs.yaml                   # Docs, deployed by the operator
-helm upgrade --install drive    oci://quay.io/startx_lsn/charts/drive@sha256:PIN    -n lasuite-dev-allinone -f drive-overlay.yaml
-helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:PIN -n lasuite-dev-allinone -f messages-overlay.yaml   # no --set: no inbound NLB here
+helm upgrade --install drive    oci://quay.io/startx_lsn/charts/drive@sha256:01b6bcbc38dde07968e13798ea0d11552f0442675012f221983eecc81cdc8da4 -n lasuite-dev-allinone -f drive-overlay.yaml
+helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:0dedb0d54448b6bf06a2cc01b681bd5443c635c29d379e6bd4d03de6b00d614c -n lasuite-dev-allinone -f messages-overlay.yaml   # no --set: no inbound NLB here
 ```
 
 Then create the lab user in the realm `allinone` with `kcadm.sh` in `dev-keycloak-0` (the operator creates no user), with a generated password in a Secret that the user reads (as `lasuite-dev/lab-users`), and the

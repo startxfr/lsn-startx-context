@@ -1,18 +1,17 @@
 # Overlay of the Drive chart for the all-in-one Suite of the dev platform (ADR-0022, WP-0013 L1): namespace lasuite-dev-allinone, host drive-aio.apps.lsnsno.startx.fr.
 # The chart is installed by hand until operator v0.7, on the Secrets the Suite `allinone` writes (<suite>-<app>-<connection>: allinone-drive-database, -cache, ...), in the ONE
 # realm `allinone` shared with Docs and Messages. Same as ../drive/drive-overlay.yaml, with these differences: names, host, bucket startx-lsnsno-aio-drive, the realm, and the
-# STARTX backend image. PIN the chart digest and the image digest when they are published (do not install before):
-#   helm upgrade --install drive oci://quay.io/startx_lsn/charts/drive@sha256:PIN -n lasuite-dev-allinone -f drive-overlay.yaml   # chart >= 1.2.0-startx.4 (WP-0013 C2, C4)
+# STARTX backend image. The chart and the image are published and pinned (WP-0013 C2, C4); install after the checklist of README.md:
+#   helm upgrade --install drive oci://quay.io/startx_lsn/charts/drive@sha256:01b6bcbc38dde07968e13798ea0d11552f0442675012f221983eecc81cdc8da4 -n lasuite-dev-allinone -f drive-overlay.yaml   # chart 1.2.0-startx.4
 openshift: true` makes the chart render Routes, a restricted security context without UID and the media proxy for /media/ and /media/preview/.
 openshift: true
 
 image:
   # The STARTX backend of lsn-drive (WP-0013 C2): it reads SESSION_ENGINE, which the chart sets to cached_db with the keycloak preset (back-channel logout needs database
-  # sessions). The upstream image lasuite/drive-backend v1.2.0 ignores the variable. Pin the digest when the image is published.
+  # sessions). The upstream image lasuite/drive-backend v1.2.0 ignores the variable. Published, pinned below.
   repository: quay.io/startx_lsn/drive-backend
   pullPolicy: IfNotPresent
-  tag: PIN-1.2.0-startx.N
-  digest: "PIN"
+  tag: "1.2.0-startx.1@sha256:df2d9ae06e82bebfaf79571d1d37180ae03855dcaa35362a25be54ff2d0308d3"   # tag@digest: the Drive chart has no digest field
 
 # OIDC defaults from the preset: the realm `allinone` of the Keycloak the operator manages, shared with Docs and Messages (clientId and clientSecret from the Secret allinone-drive-oidc, written by the Suite); the browser goes to the public
 # host, the backend to the in-cluster Service
