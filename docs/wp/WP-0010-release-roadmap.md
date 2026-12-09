@@ -166,6 +166,18 @@ and the pull requests are opened by hand (rule R5).
       the Messages search works.
     - kind: CI e2e green, with Docs deployed on the infrastructure of a `Suite`.
     - lsn-operator WP-0003 step 9 is ticked; that WP stays in progress for the `v0.6` part.
+  - `v0.4.1`: released 2026-12-09, a patch (user decision) for the reachable vulnerability GO-2026-6974 in
+    OpenTelemetry sdk `v1.45.0`, which `v0.4.0` carried. Signed tag `v0.4.1` on lsn-operator `78cdafc`;
+    release run 48303422584. [GitHub release](https://github.com/startxfr/lsn-operator/releases/tag/v0.4.1)
+    with `install.yaml`, `catalog.yaml` and three SBOMs. Images on `quay.io/startx_lsn`, signed with cosign
+    (keyless): `lsn-operator@sha256:fb834805…`, `lsn-operator-bundle@sha256:3caf0cb0…`,
+    `lsn-operator-catalog@sha256:e98d3d43…`.
+    - Content: Go 1.26.12 and OpenTelemetry `v1.47.0`, with the builder image pinned by digest; a new CI
+      check, `govulncheck`, which fails on reachable findings and also runs weekly; the provider check
+      reports a removed or still-installing provider at once (`ProviderMissing` in about 1.4 s instead of
+      about 60 s); an e2e test that uninstalls and reinstalls CloudNativePG under a `Suite`.
+    - SNO: OLM upgrade `v0.4.0` → `v0.4.1` (InstallPlan `install-gbkjd`). `SuitePlatform` `dev`, the three
+      `Suite`s and Docs stayed `Available`.
   - The lab names of the `v0.2` and `v0.3` entries (`SuitePlatform` `prod`, `lasuite-prod`) are those of the
     time. [ADR-0021](../adr/ADR-0021-dev-environment-naming.md) replaces them with `lasuite-dev`.
 - Waves are milestones, not OLM channels (see [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md)).
