@@ -1,0 +1,12 @@
+{
+  "CORSRules": [
+    {
+      "ID": "browser-uploads-from-the-gate-app",
+      "AllowedOrigins": ["__ORIGIN__"],
+      "AllowedMethods": ["PUT"],
+      "AllowedHeaders": ["*"],
+      "ExposeHeaders": ["ETag"],
+      "MaxAgeSeconds": 3000
+    }
+  ]
+}

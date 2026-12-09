@@ -14,6 +14,7 @@ Files (drafts, for review by lsn-main before they go to the user):
 | `cors.json` | CORS for browser uploads from the SNO apps domain (Drive and Messages buckets only) |
 | `encryption.json` | default encryption SSE-S3 (AES256) |
 | `lifecycle.json` | aborts abandoned multipart uploads after 1 day, expires noncurrent versions after 7 days |
+| `cors-gate.json` | CORS for the v0.4 gate buckets: one exact origin (`__ORIGIN__`), see [v0.4 gate buckets](#v04-gate-buckets) |
 
 `__BUCKET__` is replaced by the bucket name at run time. The apps domain in `cors.json` (`apps.lsnsno.startx.fr`) is the one of this lab.
 
@@ -153,3 +154,99 @@ Do not create the Secret from a file in this repository.
 Limit to know: IAM inline user policies share a 2048-character aggregate limit. Three inline policies fit; a fourth app would not. If more
 buckets come, switch to one customer-managed policy listing all the buckets. Optional, later: a gateway VPC endpoint for S3 keeps the traffic off the NAT gateway
 (cost only; no change for the apps).
+
+## v0.4 gate buckets
+
+For the SNO gate of `lsn-operator` `v0.4` (2026-12-30): the operator is tested from the STARTX catalog against **its own test namespace** under the
+`SuitePlatform` `prod`, with **dedicated buckets and a dedicated IAM user**, separate from the lab buckets above (which stay for the test beds of Docs, Drive and Messages).
+The customer side (the person with AWS access) creates the buckets, the user, the policy and the CORS; lsn-operator only checks that they are there. lsn-operator and lsn-assist
+never see the access key. Same rules as above: nothing here is executed by Claude, nothing goes to a repository or a chat.
+
+**Names, to agree with lsn-operator before the commands run** (proposals; each is one variable in the commands below, so changing one changes nothing else):
+
+| What | Proposal |
+|---|---|
+| Region | `eu-north-1` |
+| Buckets | `startx-lsnsno-gate-docs`, `startx-lsnsno-gate-drive`, `startx-lsnsno-gate-messages` |
+| IAM user | `lsnsno-gate-s3` (a user of its own: the gate key is never the lab key) |
+| Test namespace | `lasuite-gate` (a `Suite` namespace of the `SuitePlatform` `prod`, so the Secret is a Suite override, see the contract above) |
+| Hostnames | `drive-gate.apps.lsnsno.startx.fr`, `messages-gate.apps.lsnsno.startx.fr` (Docs has no browser call to S3, so no origin for it) |
+| Secret | `lasuite-s3` in the test namespace, keys `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` |
+
+What changes compared with the lab package: the IAM policy is the same file (`iam-policy.json`, one inline policy per bucket, the three buckets only, so nothing of the lab buckets
+is reachable with the gate key), and the CORS gives **the exact app origin** of each bucket (`cors-gate.json`) instead of the wildcard of the apps domain. If the hostnames
+differ, only `DRIVE_HOST` and `MESSAGES_HOST` change.
+
+### Commands (for the person with AWS access), from `environments/openshift/s3/`
+
+```bash
+export AWS_PROFILE=PROFILE AWS_REGION=eu-north-1       # PROFILE: a profile allowed to create buckets and IAM users
+GATE=startx-lsnsno-gate; IAMUSER=lsnsno-gate-s3
+DRIVE_HOST=drive-gate.apps.lsnsno.startx.fr; MESSAGES_HOST=messages-gate.apps.lsnsno.startx.fr
+aws iam create-user --user-name "$IAMUSER"
+
+for APP in docs drive messages; do
+  BUCKET="$GATE-$APP"
+  J() { sed "s/__BUCKET__/$BUCKET/g" "$1"; }
+
+  # 1. bucket, private, ACLs disabled
+  aws s3api create-bucket --bucket "$BUCKET" --region eu-north-1 --create-bucket-configuration LocationConstraint=eu-north-1
+  aws s3api put-public-access-block --bucket "$BUCKET" \
+    --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+  aws s3api put-bucket-ownership-controls --bucket "$BUCKET" --ownership-controls 'Rules=[{ObjectOwnership=BucketOwnerEnforced}]'
+
+  # 2. policy, encryption, lifecycle
+  aws s3api put-bucket-policy     --bucket "$BUCKET" --policy "$(J bucket-policy.json)"
+  aws s3api put-bucket-encryption --bucket "$BUCKET" --server-side-encryption-configuration file://encryption.json
+  aws s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" --lifecycle-configuration file://lifecycle.json
+
+  # 3. CORS on the buckets the browser writes to, with the exact origin of the app (none on docs)
+  case "$APP" in
+    drive)    ORIGIN="https://$DRIVE_HOST" ;;
+    messages) ORIGIN="https://$MESSAGES_HOST" ;;
+    *)        ORIGIN="" ;;
+  esac
+  if [ -n "$ORIGIN" ]; then
+    aws s3api put-bucket-cors --bucket "$BUCKET" --cors-configuration "$(sed "s#__ORIGIN__#$ORIGIN#" cors-gate.json)"
+  fi
+
+  # 4. the gate user may use this bucket only
+  aws iam put-user-policy --user-name "$IAMUSER" --policy-name "$BUCKET-access" --policy-document "$(J iam-policy.json)"
+done
+
+# 5. the access key: copy the two values straight into a local secret file (mode 600, outside any repository).
+#    Never redirect them to a file in a repository, never paste them in a chat or to an assistant.
+aws iam create-access-key --user-name "$IAMUSER" --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text
+```
+
+Check what was created, without the key (the profile with the rights to create is enough):
+
+```bash
+for APP in docs drive messages; do
+  B="$GATE-$APP"; echo "== $B"
+  aws s3api get-public-access-block --bucket "$B" --query PublicAccessBlockConfiguration     # all four true
+  aws s3api get-bucket-encryption   --bucket "$B" --query 'ServerSideEncryptionConfiguration.Rules[0].ApplyServerSideEncryptionByDefault.SSEAlgorithm'   # AES256
+  aws s3api get-bucket-cors         --bucket "$B" --query 'CORSRules[].[AllowedOrigins,AllowedMethods]' 2>&1 | tail -3   # drive, messages: one origin, PUT; docs: NoSuchCORSConfiguration
+done
+aws iam list-user-policies --user-name "$IAMUSER"                                             # three policies, one per bucket
+# a preflight as the browser sends it: the right origin is allowed, another is refused
+curl -si -X OPTIONS "https://$GATE-drive.s3.eu-north-1.amazonaws.com/x" -H "Origin: https://$DRIVE_HOST" -H "Access-Control-Request-Method: PUT" | grep -i '^access-control\|^HTTP'
+curl -si -X OPTIONS "https://$GATE-drive.s3.eu-north-1.amazonaws.com/x" -H "Origin: https://other.example.com" -H "Access-Control-Request-Method: PUT" | grep -i '^HTTP'   # 403
+```
+
+The checks with the key itself (upload, download, `list-buckets` denied, presigned PUT) are the ones of the lab package above, with the `$GATE-<app>` buckets and a temporary profile that is
+removed afterwards.
+
+### The credentials Secret, in the test namespace
+
+Once the namespace exists (created with the `SuitePlatform` `prod`, not by hand) and the key is in the person's local secret file, with the same prompt method as above (the key never goes to the shell
+history, the process list or a file of a repository):
+
+```bash
+read -rsp 'AWS_ACCESS_KEY_ID: ' AK; echo; read -rsp 'AWS_SECRET_ACCESS_KEY: ' SK; echo
+oc create secret generic lasuite-s3 -n lasuite-gate --from-env-file=<(printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n' "$AK" "$SK")
+unset AK SK
+```
+
+What lsn-operator receives, and nothing else: the region (`eu-north-1`), the endpoint (`https://s3.eu-north-1.amazonaws.com`), the three bucket names, the Secret name and namespace
+(`lasuite-s3`, `lasuite-gate`), and the app hostnames. The gate then checks that the operator reads the Secret and writes its per-app Secrets from these `settings`, as in the contract above.
