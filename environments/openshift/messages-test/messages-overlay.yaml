@@ -1,0 +1,60 @@
+# Overlay of the Messages chart for OpenShift 4.22 under restricted-v2 (WP-0006). `openshift: true` makes the chart render a Route, restricted security
+# contexts without UID and HOME=/tmp. Images: the upstream `main` images by digest, built from b8602af, the commit of the fork lsn-messages (so no
+# OPENSEARCH_INDEX_PREFIX yet: that setting needs a STARTX image, see WP-0009). Credentials come from Secrets only.
+#   helm upgrade --install messages <path>/lsn-messages/src/helm/messages -n lsn-messages-test -f messages-overlay.yaml
+# S3: the REAL bucket startx-lsnsno-messages of AWS eu-north-1 (WP-0003, CORS PUT), with the Secret lasuite-s3 created by the user from their local files.
+openshift: true
+host: messages-test.apps.lsnsno.startx.fr
+
+backend:
+  replicas: 1
+  image: {repository: ghcr.io/suitenumerique/messages-backend, tag: main, digest: "sha256:f4da39751639469bc49bcb932708aac6324bd13e374f17a739f77c1986ac4751"}
+frontend:
+  replicas: 1
+  image: {repository: ghcr.io/suitenumerique/messages-frontend, tag: main, digest: "sha256:8f7a73c3366cb59b111f09aae2a149aa201675bbbbff7f76d0e99ba75a8c6208"}
+workers:
+  pools:
+    default: {replicas: 1, queues: "management,inbound,outbound,default", concurrency: 2, resources: {}}
+    imports: {replicas: 1, queues: imports, concurrency: 1, resources: {}}
+    reindex: {replicas: 1, queues: reindex, concurrency: 1, resources: {}}
+
+config:
+  technicalDomain: messages-test.apps.lsnsno.startx.fr
+
+secrets: {existingSecret: messages-secrets}
+database: {host: pg-rw, name: messages, existingSecret: pg-app, userKey: username, passwordKey: password}
+redis: {url: "redis://valkey:6379"}
+opensearch:
+  enabled: true
+  existingSecret: messages-opensearch
+  caSecret: opensearch-ca        # only ca.crt is mounted, never the CA key that sits in the same Secret
+s3:
+  endpoint: https://s3.eu-north-1.amazonaws.com
+  region: eu-north-1
+  bucket: startx-lsnsno-messages
+  existingSecret: lasuite-s3
+
+# The browser goes to the public host, the backend to the in-cluster Service of the RHBK lab realm (client `messages`, realm of ../identity-test)
+oidc:
+  preset: keycloak
+  issuer: https://kc-test.apps.lsnsno.startx.fr/realms/lsn-docs-test-lab
+  internalIssuer: http://keycloak-service.lsn-kc-test.svc:8080/realms/lsn-docs-test-lab
+  existingSecret: messages-oidc
+
+ingress:
+  enabled: true
+
+# Inbound SMTP behind an AWS NLB. The port is 8025 for the test (outbound 25 is filtered on the user's network, as in the NLB test of WP-0003) and the source
+# range is the workstation's address as a /32, set at install time with --set-json and never committed (README.md).
+pymta:
+  replicas: 1
+  hostname: mx.messages-test.apps.lsnsno.startx.fr
+  maxConcurrentData: 4
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 768Mi}
+  image: {repository: ghcr.io/suitenumerique/messages-mta-in-py, tag: main, digest: "sha256:ed0d649d1d25e780f8662bbc48978bd5ca371aa806e476e909a9a3e97e6574cf"}
+  service:
+    port: 8025
+    annotations:
+      service.beta.kubernetes.io/aws-load-balancer-type: nlb

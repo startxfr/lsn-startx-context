@@ -1,0 +1,51 @@
+# Throwaway namespace for the Messages chart tests on the SNO (WP-0006). lasuite-prod belongs to lsn-operator: never use it here.
+# Delete with `oc delete namespace lsn-messages-test` (the volumes have reclaim policy Delete).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lsn-messages-test
+  labels:
+    lsn.startx.fr/purpose: chart-test
+---
+# CNPG cluster for Messages (database and owner `messages`); CNPG creates the Secret pg-app itself.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+  namespace: lsn-messages-test
+spec:
+  instances: 1
+  storage: {size: 2Gi}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  bootstrap:
+    initdb:
+      database: messages
+      owner: messages
+---
+# Valkey for the cache and Celery. TEST ONLY: no password, no persistence, reachable inside the namespace only.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: valkey, namespace: lsn-messages-test}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: valkey}}
+  template:
+    metadata: {labels: {app: valkey}}
+    spec:
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: valkey
+          image: docker.io/valkey/valkey:8.1-alpine
+          args: [valkey-server, --save, "", --appendonly, "no", --maxmemory, 256mb, --maxmemory-policy, noeviction]
+          ports: [{name: valkey, containerPort: 6379}]
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 320Mi}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: valkey, namespace: lsn-messages-test}
+spec:
+  selector: {app: valkey}
+  ports: [{name: valkey, port: 6379, targetPort: valkey}]
