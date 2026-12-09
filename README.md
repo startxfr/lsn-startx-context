@@ -18,6 +18,7 @@ STARTX forks and the tools that keep those forks in sync with upstream.
 | [docs/analysis/la-suite-numerique-map.md](docs/analysis/la-suite-numerique-map.md) | Map of the 46 upstream repositories, dependencies, Kubernetes guides |
 | [docs/adr/](docs/adr/) | Architecture decision records (MADR) |
 | [docs/wp/](docs/wp/) | Work packages |
+| [docs/guides/](docs/guides/) | Operator guides (install and run the STARTX charts) |
 | [forks.tsv](forks.tsv) | Registry of `startxfr/lsn-*` forks and their upstream |
 | [scripts/](scripts/) | `lsn-status`, `lsn-sync`, `lsn-fork`, `lsn-devel`, `lsn-branch`, `lsn-push`, `lsn-merge`, `lsn-promote`, workspace setup, guard hook |
 | [.claude/skills/](.claude/skills/) | Claude Code skills wrapping the scripts |
