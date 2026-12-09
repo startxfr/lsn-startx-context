@@ -1,8 +1,8 @@
 # WP-0009: Messages, configurable OpenSearch index name
 
-- Status: draft
+- Status: in progress (code and tests done on `lsn-messages` `devel`, commit `7d49b314`, 2026-12-09; image and chart use open)
 - Owner: Christophe Larue
-- Created: 2026-12-07 · Updated: 2026-12-07
+- Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [WP-0006](WP-0006-messages-helm-chart.md), [messages.md](../analysis/openshift-readiness/messages.md),
   lsn-operator ADR-0005 (OpenSearch shared per platform), fork `lsn-messages`
 
@@ -27,24 +27,41 @@ OpenSearch cluster per Suite), so wave 1 is not blocked.
 
 ## Scope
 
-- In: a setting `OPENSEARCH_INDEX_PREFIX` (or `OPENSEARCH_MESSAGE_INDEX`) that defaults to
+- In: a setting `OPENSEARCH_INDEX_PREFIX` that defaults to
   today's behaviour; every use of `MESSAGE_INDEX`; the pytest-xdist suffix; tests;
   documentation in `docs/env.md` and `docs/search-indexation.md`.
 - Out: index aliases and migrating existing indices.
 
+## Decision (2026-12-09, with lsn-operator and lsn-main)
+
+- Setting: `OPENSEARCH_INDEX_PREFIX`, empty by default, read by the backend **and** the workers.
+- The index is `<prefix>messages`: the prefix is concatenated **as it is**, Messages adds no separator, and an empty prefix gives `messages`, so the upstream behaviour does not change.
+  The pytest-xdist suffix stays last (`<prefix>messages_gw3`).
+- Why no separator in Messages: lsn-operator builds the prefix from the Suite namespace and name. With dashes, `<namespace>-<name>` collides (Suite `a-b` in `x` and Suite `b` in `x-a` both give
+  `x-a-b`, and the pattern `x-a-*` of Suite `a` would match the index of Suite `a-b`). The operator uses **`<namespace>_<name>_`**, which cannot be confused because Kubernetes names have no underscore,
+  and the role pattern is `<namespace>_<name>_*`. The docs say that the prefix is used as is and recommend ending it with a separator.
+- Other indices: none. The only index of the backend is the message index (`indices.create` appears once, in `core/services/search/index.py`), so nothing else takes the prefix.
+- Changing the prefix of a running instance points to a new empty index: reindex afterwards (`make search-index`).
+
 ## Tasks
 
-- [ ] Start a feature branch in `lsn-messages` from `devel` (`lsn-branch`).
-- [ ] Read the index name from settings, falling back to `"messages"`, and keep the xdist suffix.
-- [ ] Check that `search_index_create`, the reindex tasks and the queries all use the setting.
-- [ ] Add a unit test with a custom prefix, then run the backend test suite.
-- [ ] Document the variable.
-- [ ] Merge into `devel` (`lsn-merge`), then expose it in the chart (WP-0006).
+- [x] Work directly on `devel` (ADR-0019): the change is small and backward compatible, no feature branch.
+- [x] Read the index name from the setting, with an empty default, and keep the xdist suffix: `get_message_index()` in `core/services/search/mapping.py`, read at call time (the constant
+      `MESSAGE_INDEX` is gone, its 20 uses and the tests follow).
+- [x] Check that `search_index_create`, the reindex tasks and the queries all use it: every use (`index.py`, `tasks.py`, `search.py`) goes through `get_message_index()`.
+- [x] Add a unit test with a custom prefix (`core/tests/search/test_index_name.py`, 9 tests) and an end-to-end test on a real OpenSearch (two prefixes, the second sees nothing), then run the search suite:
+      **205 passed** (podman stack: PostgreSQL 16, Redis 5, OpenSearch 2.19.2, RustFS, the `runtime-dev` image built from the fork, `DJANGO_CONFIGURATION=Test`).
+      Not run: the rest of the backend suite (only `core/tests/search`).
+- [x] Document the variable (`docs/env.md`, `docs/search-indexation.md`, `CHANGELOG.md`).
+- [x] Commit on `devel`: `7d49b314` (local, not pushed).
+- [ ] Expose it in the chart (WP-0006) and prove two instances on the real OpenSearch of the SNO.
+- [ ] A STARTX image of the backend built from `lsn-messages` `devel`: the upstream images do not have the setting, so a SNO test of the prefix needs one (see the image proposal in WP-0006).
 
 ## Done criteria
 
 Two Messages instances with different prefixes index and search on the same OpenSearch
-cluster without seeing each other's data.
+cluster without seeing each other's data. Proven by the end-to-end test (2026-12-09); to repeat on the SNO
+with the chart and the image of WP-0006.
 
 ## Upstream contribution
 
