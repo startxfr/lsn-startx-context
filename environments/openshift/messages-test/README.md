@@ -11,8 +11,8 @@ OIDC through the RHBK lab realm of `lsn-kc-test` (client `messages` of the realm
 | `secrets.sh` | the random Secrets `messages-secrets`, `opensearch-admin`, `messages-opensearch` (URL with the credentials) and `messages-oidc` (the Keycloak client secret is set to the same value by `oidc-client-secret.yaml`) |
 | `oidc-client-secret.yaml` | a `kcadm` Job in `lsn-kc-test` setting the secret of the client `messages` |
 | `20-issuer.yaml` | a self-signed cert-manager Issuer for the STARTTLS certificate of pymta (test only) |
-| `messages-relay.yaml` | the outbound relay: an authenticated SMTP relay on 587 with STARTTLS, read from the Secret `messages-smtp-relay` (keys `host`, `username`, `password`) |
-| `messages-overlay.yaml` | the overlay of the chart: `openshift: true`, the upstream `main` images by digest, the real bucket, the lab realm |
+| `messages-relay.yaml` | the outbound relay (not applied since 2026-12-09, see step 5): an authenticated SMTP relay on 587 with STARTTLS, read from the Secret `messages-smtp-relay` (keys `host`, `username`, `password`) |
+| `messages-overlay.yaml` | the overlay of the chart: `openshift: true`, the upstream `main` images by digest, the real bucket, the lab realm, the spam filter (stock rspamd, Valkey and unbound by digest) |
 
 ## Order
 
@@ -54,7 +54,7 @@ helm upgrade --install messages <path>/lsn-messages/src/helm/messages -n lsn-mes
   --set-json "pymta.service.loadBalancerSourceRanges=[\"$MYIP\"]"
 ```
 
-**5. Outbound mail (optional).** The user creates the relay settings as one Secret, from their local files, with the same prompt method (the host is in the Secret too, so that nothing in this
+**5. Outbound mail (optional; removed from this test bed on 2026-12-09).** The relay was used once for the DKIM proof and its Secret, its sender identity and the DKIM TXT record were deleted afterwards: the release runs **without `messages-relay.yaml`**, so `MTA_OUT_MODE` is the application default (`direct`, no relay variable is set) and the mail domain `mail.lsnsno.startx.fr` of the test mailbox has **no DKIM record published any more** (its key is still in the database). To send again, publish the record, create the Secret as below and add `-f messages-relay.yaml`. The user creates the relay settings as one Secret, from their local files, with the same prompt method (the host is in the Secret too, so that nothing in this
 repository names the relay):
 
 ```bash

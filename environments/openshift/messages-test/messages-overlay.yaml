@@ -60,3 +60,12 @@ pymta:
     port: 8025
     annotations:
       service.beta.kubernetes.io/aws-load-balancer-type: nlb
+
+# The spam filter: stock rspamd, Valkey and unbound by digest, no antivirus. A scored mail: the GTUBE test string is rejected (stored as spam), a clean mail is not.
+mpa:
+  enabled: true
+  image: {repository: docker.io/rspamd/rspamd, tag: "4.3.2", digest: "sha256:aa5fb5c7d82a4691799b317f2e1af45aa6aeac3158a3cfc62111c078f61a1c98"}
+  valkey:
+    image: {repository: docker.io/valkey/valkey, tag: 8.1-alpine, digest: "sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7"}
+  unbound:
+    image: {repository: docker.io/alpinelinux/unbound, tag: latest, digest: "sha256:2f775b890329cffcae608cb5ee882faed4acf30fb3e29ada032c366d0d97dfb9"}
