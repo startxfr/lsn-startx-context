@@ -1,0 +1,26 @@
+# Access of the all-in-one Messages to the OpenSearch of the dev platform (cluster `opensearch` of lasuite-dev-messages): its own user, and a role limited to its own
+# indices, the minimal role proven on the lab (docs/analysis/openshift-readiness/opensearch-role-proof.md): no cluster permission, nothing outside `allinone_*`.
+# The index is `allinone_messages` (chart value opensearch.indexPrefix: allinone_). The password Secret is made by opensearch-access.sh.
+apiVersion: opensearch.org/v1
+kind: OpensearchRole
+metadata: {name: allinone-messages, namespace: lasuite-dev-messages}
+spec:
+  opensearchCluster: {name: opensearch}
+  indexPermissions:
+    - indexPatterns: ["allinone_*"]
+      allowedActions: ["crud", "create_index", "indices:admin/get", "indices:admin/delete"]
+---
+apiVersion: opensearch.org/v1
+kind: OpensearchUser
+metadata: {name: allinone-messages, namespace: lasuite-dev-messages}
+spec:
+  opensearchCluster: {name: opensearch}
+  passwordFrom: {name: allinone-opensearch-password, key: password}
+---
+apiVersion: opensearch.org/v1
+kind: OpensearchUserRoleBinding
+metadata: {name: allinone-messages, namespace: lasuite-dev-messages}
+spec:
+  opensearchCluster: {name: opensearch}
+  roles: ["allinone-messages"]
+  users: ["allinone-messages"]

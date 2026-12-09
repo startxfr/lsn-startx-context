@@ -1,0 +1,99 @@
+# Overlay of the Drive chart for the all-in-one Suite of the dev platform (ADR-0022, WP-0013 L1): namespace lasuite-dev-allinone, host drive-aio.apps.lsnsno.startx.fr.
+# The chart is installed by hand until operator v0.7, on the Secrets the Suite `allinone` writes (<suite>-<app>-<connection>: allinone-drive-database, -cache, ...), in the ONE
+# realm `allinone` shared with Docs and Messages. Same as ../drive/drive-overlay.yaml, with these differences: names, host, bucket startx-lsnsno-aio-drive, the realm, and the
+# STARTX backend image. PIN the chart digest and the image digest when they are published (do not install before):
+#   helm upgrade --install drive oci://quay.io/startx_lsn/charts/drive@sha256:PIN -n lasuite-dev-allinone -f drive-overlay.yaml   # chart >= 1.2.0-startx.4 (WP-0013 C2, C4)
+openshift: true` makes the chart render Routes, a restricted security context without UID and the media proxy for /media/ and /media/preview/.
+openshift: true
+
+image:
+  # The STARTX backend of lsn-drive (WP-0013 C2): it reads SESSION_ENGINE, which the chart sets to cached_db with the keycloak preset (back-channel logout needs database
+  # sessions). The upstream image lasuite/drive-backend v1.2.0 ignores the variable. Pin the digest when the image is published.
+  repository: quay.io/startx_lsn/drive-backend
+  pullPolicy: IfNotPresent
+  tag: PIN-1.2.0-startx.N
+  digest: "PIN"
+
+# OIDC defaults from the preset: the realm `allinone` of the Keycloak the operator manages, shared with Docs and Messages (clientId and clientSecret from the Secret allinone-drive-oidc, written by the Suite); the browser goes to the public
+# host, the backend to the in-cluster Service
+oidc:
+  preset: keycloak
+  issuer: https://auth-dev.apps.lsnsno.startx.fr/realms/allinone
+  internalIssuer: http://dev-keycloak-service.lasuite-dev.svc:8080/realms/allinone
+  existingSecret: allinone-drive-oidc
+
+backend:
+  replicas: 1
+  envVars:
+    DJANGO_CONFIGURATION: Feature
+    DJANGO_SETTINGS_MODULE: drive.settings
+    DJANGO_ALLOWED_HOSTS: drive-aio.apps.lsnsno.startx.fr
+    DJANGO_CSRF_TRUSTED_ORIGINS: https://drive-aio.apps.lsnsno.startx.fr
+    DJANGO_SECRET_KEY: {secretKeyRef: {name: drive-secrets, key: django-secret-key}}
+    DJANGO_SERVER_TO_SERVER_API_TOKENS: {secretKeyRef: {name: drive-secrets, key: server-to-server-token}}
+    STORAGES_STATICFILES_BACKEND: django.contrib.staticfiles.storage.StaticFilesStorage
+    LOGGING_LEVEL_LOGGERS_ROOT: INFO
+    LOGGING_LEVEL_LOGGERS_APP: INFO
+    # PostgreSQL of the Suite: TLS verified against the CA of the cluster (libpq reads PGSSLMODE and PGSSLROOTCERT from the environment)
+    DB_HOST: {secretKeyRef: {name: allinone-drive-database, key: host}}
+    DB_PORT: {secretKeyRef: {name: allinone-drive-database, key: port}}
+    DB_NAME: {secretKeyRef: {name: allinone-drive-database, key: dbname}}
+    DB_USER: {secretKeyRef: {name: allinone-drive-database, key: username}}
+    DB_PASSWORD: {secretKeyRef: {name: allinone-drive-database, key: password}}
+    PGSSLMODE: verify-full
+    PGSSLROOTCERT: /etc/db-ca/ca.crt
+    # Valkey of the Suite: the cache and the sessions on one instance, the Celery broker on the durable one (append-only file)
+    REDIS_URL: {secretKeyRef: {name: allinone-drive-cache, key: url}}
+    DJANGO_CELERY_BROKER_URL: {secretKeyRef: {name: allinone-drive-durable-cache, key: url}}
+    # S3: the real AWS bucket, from the Secret the Suite writes
+    AWS_S3_ENDPOINT_URL: {secretKeyRef: {name: allinone-drive-object-storage, key: endpoint}}
+    AWS_S3_REGION_NAME: {secretKeyRef: {name: allinone-drive-object-storage, key: region}}
+    AWS_STORAGE_BUCKET_NAME: {secretKeyRef: {name: allinone-drive-object-storage, key: bucket}}
+    AWS_S3_SIGNATURE_VERSION: s3v4
+    AWS_S3_ACCESS_KEY_ID: {secretKeyRef: {name: allinone-drive-object-storage, key: AWS_ACCESS_KEY_ID}}
+    AWS_S3_SECRET_ACCESS_KEY: {secretKeyRef: {name: allinone-drive-object-storage, key: AWS_SECRET_ACCESS_KEY}}
+    MEDIA_BASE_URL: https://drive-aio.apps.lsnsno.startx.fr
+    LOGIN_REDIRECT_URL: https://drive-aio.apps.lsnsno.startx.fr
+    LOGIN_REDIRECT_URL_FAILURE: https://drive-aio.apps.lsnsno.startx.fr
+    LOGOUT_REDIRECT_URL: https://drive-aio.apps.lsnsno.startx.fr
+  # the CA of the CNPG cluster of the Suite, from its Secret; the chart (startx.3) renders a secret extra volume in every Job and CronJob too
+  extraVolumes:
+    - {name: db-ca, secret: {secretName: allinone-drive-database, items: [{key: ca.crt, path: ca.crt}]}}
+  extraVolumeMounts:
+    - {name: db-ca, mountPath: /etc/db-ca, readOnly: true}
+  migrate:
+    restartPolicy: Never
+  createsuperuser:
+    restartPolicy: Never
+
+frontend:
+  replicas: 1
+  image:
+    repository: lasuite/drive-frontend
+    pullPolicy: IfNotPresent
+    tag: v1.2.0
+
+# One Route per enabled ingress (host and path come from these blocks), the media ones go to the media proxy
+ingress:
+  enabled: true
+  host: drive-aio.apps.lsnsno.startx.fr
+ingressAdmin:
+  enabled: true
+  host: drive-aio.apps.lsnsno.startx.fr
+ingressMedia:
+  enabled: true
+  host: drive-aio.apps.lsnsno.startx.fr
+ingressMediaPreview:
+  enabled: true
+  host: drive-aio.apps.lsnsno.startx.fr
+# The proxy reads the real bucket: the backend signs path-style on https://s3.eu-north-1.amazonaws.com (checked, see WP-0005)
+mediaProxy:
+  s3:
+    scheme: https
+    host: s3.eu-north-1.amazonaws.com
+    port: 443
+    bucket: startx-lsnsno-aio-drive
+    addressing: path
+posthog:
+  ingress: {enabled: false}
+  ingressAssets: {enabled: false}

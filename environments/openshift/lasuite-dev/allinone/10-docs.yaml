@@ -1,0 +1,24 @@
+# The Docs resource of the all-in-one Suite: the operator deploys Docs here (as in ../docs/README.md), on the Secrets the Suite writes
+# (<suite>-<app>-<connection>). Drive and Messages are installed by hand (drive-overlay.yaml, messages-overlay.yaml) until operator v0.7.
+# Silent login and database sessions come from the chart values oidc.silentLogin and oidc.sessionEngine (defaults on with the keycloak preset);
+# lsn-operator renders them (WP-0013 O4) from the published chart that the suite release pins.
+apiVersion: lasuite.startx.fr/v1alpha1
+kind: Docs
+metadata:
+  name: docs
+  namespace: lasuite-dev-allinone
+spec:
+  version: "2027.1.0-alpha.2"       # the same suite release as the Suite
+  hostname: docs-aio.apps.lsnsno.startx.fr
+  connections:
+    database: {name: allinone-docs-database}
+    collaborationDatabase: {name: allinone-docs-collaboration-database}
+    cache: {name: allinone-docs-cache}
+    durableCache: {name: allinone-docs-durable-cache}
+    objectStorage: {name: allinone-docs-object-storage}
+    oidc: {name: allinone-docs-oidc}
+  values:
+    backend: {replicas: 1}
+    frontend: {replicas: 1}
+    yProvider: {replicas: 1}
+    yhub: {replicas: 1}

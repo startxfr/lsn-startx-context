@@ -1,0 +1,75 @@
+# Overlay of the Messages chart for the all-in-one Suite of the dev platform (ADR-0022, WP-0013 L1): namespace lasuite-dev-allinone, host messages-aio.apps.lsnsno.startx.fr.
+# The chart is installed by hand until operator v0.7, on the Secrets the Suite `allinone` writes (<suite>-<app>-<connection>), in the ONE realm `allinone` shared with Docs and Drive.
+# Same as ../messages/messages-overlay.yaml, with these differences: names, host, bucket startx-lsnsno-aio-messages, the realm, the OpenSearch index prefix, no inbound mail
+# (no pymta, no spam filter), the new STARTX backend image. The frontend image keeps the digest of the dev overlay. PIN the chart digest and the backend digest when published
+# (do not install before):
+#   helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:PIN -n lasuite-dev-allinone -f messages-overlay.yaml   # chart >= 0.1.0-startx.8 (WP-0013 C3, C4)
+openshift: true
+host: messages-aio.apps.lsnsno.startx.fr
+
+backend:
+  replicas: 1
+  # The STARTX backend (WP-0013 C3): SESSION_ENGINE configurable, print_sessions follows it. Pin the digest when the image of the new chart is published.
+  image: {repository: quay.io/startx_lsn/messages-backend, tag: PIN-0.10.0-startx.N, digest: "PIN"}
+  extraVolumes:
+    # the CA of the CNPG cluster of the Suite, from its Secret, read by libpq on every pod of the backend image (the chart renders a secret volume in the Jobs too)
+    - {name: db-ca, secret: {secretName: allinone-messages-database, items: [{key: ca.crt, path: ca.crt}]}}
+  extraVolumeMounts:
+    - {name: db-ca, mountPath: /etc/db-ca, readOnly: true}
+frontend:
+  replicas: 1
+  image: {repository: ghcr.io/suitenumerique/messages-frontend, tag: main, digest: "sha256:8f7a73c3366cb59b111f09aae2a149aa201675bbbbff7f76d0e99ba75a8c6208"}
+workers:
+  pools:
+    default: {replicas: 1, queues: "management,inbound,outbound,default", concurrency: 2, resources: {}}
+    imports: {replicas: 1, queues: imports, concurrency: 1, resources: {}}
+    reindex: {replicas: 1, queues: reindex, concurrency: 1, resources: {}}
+
+# every pod of the backend image: libpq reads the TLS settings from the environment, the password and the user come from the Secret below
+envVars:
+  PGSSLMODE: verify-full
+  PGSSLROOTCERT: /etc/db-ca/ca.crt
+
+config:
+  technicalDomain: mail-aio.lsnsno.startx.fr
+
+secrets: {existingSecret: messages-secrets}
+database:
+  host: allinone-postgresql-rw.lasuite-dev-allinone.svc
+  name: messages
+  existingSecret: allinone-messages-database
+  userKey: username
+  passwordKey: password
+redis:
+  existingSecret: allinone-messages-cache          # cache and sessions, db 3, no persistence
+  urlKey: url
+celery:
+  broker:
+    existingSecret: allinone-messages-durable-cache   # tasks, db 3, append-only file
+    urlKey: url
+# The OpenSearch of lasuite-dev-messages, through its own user and a role limited to allinone_* (opensearch-access.sh, the URL is in the Secret messages-opensearch)
+opensearch:
+  enabled: true
+  existingSecret: messages-opensearch
+  caSecret: opensearch-ca        # only ca.crt is mounted: this namespace holds a copy of the certificate only
+  indexPrefix: allinone_         # the index is allinone_messages
+s3:
+  endpoint: https://s3.eu-north-1.amazonaws.com
+  region: eu-north-1
+  bucket: startx-lsnsno-aio-messages
+  existingSecret: lasuite-s3
+
+oidc:
+  preset: keycloak
+  issuer: https://auth-dev.apps.lsnsno.startx.fr/realms/allinone
+  internalIssuer: http://dev-keycloak-service.lasuite-dev.svc:8080/realms/allinone
+  existingSecret: allinone-messages-oidc
+
+ingress:
+  enabled: true
+
+# No inbound mail in the all-in-one Suite: the NLB and the port stay on lasuite-dev-messages. Without the SMTP server there is nothing to filter.
+pymta:
+  enabled: false
+mpa:
+  enabled: false
