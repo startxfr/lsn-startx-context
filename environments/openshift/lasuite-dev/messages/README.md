@@ -15,7 +15,7 @@ The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets
 
 1. The user grants the SCC to the ServiceAccount `opensearch` (step 2 of the checklist in [../README.md](../README.md)), **then** `oc apply -f 20-issuer.yaml -f 10-opensearch.yaml` and `./secrets.sh`
    (done on 2026-12-09, in the wrong order: see the first pitfall below).
-2. `messages-oidc` comes from `../keycloak/realms.sh`; `lasuite-s3` is copied by the user; the Suite writes `messages-messages-database` (`host`, `port`, `dbname`, `username`, `password`, `sslmode`, `ca.crt`),
+2. `messages-messages-oidc` is written by the Suite; `lasuite-s3` is copied by the user; the Suite writes `messages-messages-database` (`host`, `port`, `dbname`, `username`, `password`, `sslmode`, `ca.crt`),
    `messages-messages-cache` and `messages-messages-durable-cache` (`url`), `messages-messages-object-storage`.
 3. Install the chart: the command at the top of `messages-overlay.yaml`, with the source range of the NLB set to the address you test from (never committed).
 4. The checks: sign-in through the realm `messages`; an inbound mail through the NLB on port 8025 (a mailbox must exist: create the mail domain and a mailbox in a Django shell or in the admin), found by the

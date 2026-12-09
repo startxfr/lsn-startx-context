@@ -10,13 +10,13 @@ image:
   pullPolicy: IfNotPresent
   tag: v1.2.0
 
-# OIDC defaults from the preset: the realm `drive` of the Keycloak of the platform (clientId and clientSecret from the Secret drive-oidc); the browser goes to the public
+# OIDC defaults from the preset: the realm `drive` of the Keycloak the operator manages (clientId and clientSecret from the Secret drive-drive-oidc, written by the Suite); the browser goes to the public
 # host, the backend to the in-cluster Service
 oidc:
   preset: keycloak
   issuer: https://auth-dev.apps.lsnsno.startx.fr/realms/drive
-  internalIssuer: http://keycloak-service.lasuite-dev.svc:8080/realms/drive
-  existingSecret: drive-oidc
+  internalIssuer: http://dev-keycloak-service.lasuite-dev.svc:8080/realms/drive
+  existingSecret: drive-drive-oidc
 
 backend:
   replicas: 1

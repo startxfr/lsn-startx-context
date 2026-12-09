@@ -59,8 +59,8 @@ s3:
 oidc:
   preset: keycloak
   issuer: https://auth-dev.apps.lsnsno.startx.fr/realms/messages
-  internalIssuer: http://keycloak-service.lasuite-dev.svc:8080/realms/messages
-  existingSecret: messages-oidc
+  internalIssuer: http://dev-keycloak-service.lasuite-dev.svc:8080/realms/messages
+  existingSecret: messages-messages-oidc
 
 ingress:
   enabled: true

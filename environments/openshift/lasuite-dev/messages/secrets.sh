@@ -3,7 +3,7 @@
 #   messages-secrets    (lasuite-dev-messages): DJANGO_SECRET_KEY, MDA_API_SECRET, SALT_KEY
 #   opensearch-admin    (lasuite-dev-messages): username and password of the OpenSearch admin (read by the operator)
 #   messages-opensearch (lasuite-dev-messages): the URL with the same credentials, read by the application as OPENSEARCH_URL
-# Not created here: messages-oidc (made by ../keycloak/realms.sh, with the client secret the Keycloak realm holds) and lasuite-s3 (copied by the user, README.md).
+# Not created here: messages-messages-oidc (written by the Suite) and lasuite-s3 (copied by the user, README.md).
 set -euo pipefail
 NS=lasuite-dev-messages
 rnd() { openssl rand -hex "${1:-24}" | tr -d '\n'; }

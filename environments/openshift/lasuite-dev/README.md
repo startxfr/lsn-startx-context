@@ -6,7 +6,7 @@ namespace; these folders hold what is installed **by hand** around it, until the
 | Namespace | Content | Folder |
 |---|---|---|
 | `lasuite-operator` | lsn-operator | |
-| `lasuite-dev` | the `SuitePlatform` `dev`; the RHBK operator, the Keycloak `keycloak` on its own CNPG cluster, three realms `docs`, `drive`, `messages` (host `auth-dev`) | [keycloak/](keycloak/README.md) |
+| `lasuite-dev` | the `SuitePlatform` `dev`; the RHBK operator by hand; the Keycloak `dev-keycloak`, its CNPG cluster `dev-keycloak-db` and the three realms `docs`, `drive`, `messages` (host `auth-dev`) are run by lsn-operator since the v0.5 gate | [keycloak/](keycloak/README.md) |
 | `lasuite-dev-docs` | a `Suite`: the operator deploys Docs (host `docs-dev`) | [docs/](docs/README.md) |
 | `lasuite-dev-drive` | a `Suite`: the operator provides PostgreSQL, Valkey and the S3 Secret; the STARTX Drive chart is installed by hand (host `drive-dev`) | [drive/](drive/README.md) |
 | `lasuite-dev-messages` | a `Suite`, same as Drive, plus a dedicated OpenSearch, rspamd and an NLB for inbound mail (host `messages-dev`) | [messages/](messages/README.md) |
@@ -15,14 +15,14 @@ Hosts are under `apps.lsnsno.startx.fr`. S3: the three lab buckets and the IAM u
 `retired-test-beds/` is the record of the old lab (`lsn-docs-test`, `lsn-drive-test`, `lsn-messages-test`, `lsn-kc-test`, `lsn-kc-pg`, `lasuite-prod`): the scripts there name namespaces that no longer exist.
 `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell of the work only, never `~/.kube/config`.
 
-## State (2026-12-09, morning)
+## State (2026-12-09, evening, after the v0.5 gate)
 
-lsn-operator v0.4.0-rc.1 runs on the SNO: `SuitePlatform` `dev`, and the `Suite`s `docs`, `drive` and `messages` are all `Available` (no `Degraded` condition) since the IAM policies were fixed. The old `SuitePlatform` `prod` and the
+lsn-operator v0.5.0-rc.1 runs on the SNO (the morning proofs below were made with v0.4.0): `SuitePlatform` `dev`, and the `Suite`s `docs`, `drive` and `messages` are all `Available` (no `Degraded` condition) since the IAM policies were fixed. The old `SuitePlatform` `prod` and the
 old lab namespaces are deleted: the SNO holds `lasuite-operator`, `lasuite-dev` and `lasuite-dev-{docs,drive,messages}`.
 
 | App | Proven on the dev platform (2026-12-09) |
 |---|---|
-| Keycloak | Ready at https://auth-dev.apps.lsnsno.startx.fr; realms `docs`, `drive`, `messages`; **a real sign-in as `docs1` on each of the three apps, done by the user** |
+| Keycloak | **managed by lsn-operator v0.5.0-rc.1** (gate of 2026-12-09, [v0.5-gate.md](v0.5-gate.md)): `dev-keycloak` Ready at https://auth-dev.apps.lsnsno.startx.fr on `dev-keycloak-db` (`verify-full`, CA through `spec.truststores`, Secret with `ca.crt` only); realms `docs`, `drive`, `messages` and their clients created by the operator, equal to the reference except the two authenticator configurations, which are now set; a setting changed by hand is set back in about 3 minutes; a deleted client comes back with a new secret within one reconcile (10 minutes) and Docs rolls by itself; `ProviderMissing` without the RHBK Subscription. Lab user `docs1` recreated by hand in each realm (password in `lab-users`). Browser sign-ins on the three apps: **to redo (step 9)** |
 | Docs (operator) | sign-in; `/` and `/api/v1.0/config/` 200; attachment through the media proxy 200 with a session, 403 without, one `nosniff`; the collaboration WebSocket answers 101 |
 | Drive (chart by hand) | chart `1.2.0-startx.3`; sign-in; PostgreSQL verified (`PGSSLMODE=verify-full`) and migrated; media 200 with a session, 403 without, on the real bucket; upload 200; Suite `Available` |
 | Messages (chart by hand) | chart `0.1.0-startx.7`, STARTX backend image; sign-in; PostgreSQL verified; the Suite Secrets; inbound mail through the NLB on port 8025 delivered; a GTUBE mail stored as spam and a clean one not (rspamd, Valkey and unbound under `restricted-v2`); import `PUT` and multipart (AWS upload id with a dot) on the real bucket, CORS preflight from `messages-dev`; **search**: the `search-index` Job created the index `messages` on the dedicated OpenSearch (TLS, CA from the Secret), a mail delivered through the NLB is found by the API search within 30 s (periodic reindex) and an unknown word finds nothing; Suite `Available` |
@@ -30,7 +30,7 @@ old lab namespaces are deleted: the SNO holds `lasuite-operator`, `lasuite-dev` 
 Still open: DNS for inbound mail from the Internet (step 5, only if the lab domain must receive real mail), NetworkPolicies (lsn-operator v0.8), and two points found on the morning of 2026-12-09, see
 [messages/README.md](messages/README.md#pitfalls-found-on-the-dev-platform): the OpenSearch operator never creates its bootstrap pod when the ServiceAccount is missing at the first reconcile, and the Celery beat dies silently when it starts before the `migrate` Job.
 
-Next: the operator `v0.5` gate replaces the hand-made Keycloak, realms and clients; the steps are in [v0.5-gate.md](v0.5-gate.md).
+Next: the three browser sign-ins as `docs1` on the new realms (step 9 of [v0.5-gate.md](v0.5-gate.md)), then `v0.5.0`. The Drive and Messages sign-in rows above were proven on the hand-made Keycloak and are to be proven again on the managed one.
 
 ## Known behaviour: API outages during certificate rotation
 

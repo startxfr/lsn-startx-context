@@ -1,8 +1,27 @@
 # Keycloak of the dev platform (namespace `lasuite-dev`)
 
-Red Hat build of Keycloak, as in the WP-0007 lab: the RHBK operator (Subscription `rhbk-operator`, channel `stable-v26.6`, pinned CSV `rhbk-operator.v26.6.9-opr.2`, Manual approval, OwnNamespace OperatorGroup;
-the manifest is [../../subscriptions/rhbk.yaml](../../subscriptions/rhbk.yaml)), a Keycloak on its own CNPG cluster, three realms. lsn-operator declares it **external** (`realmManagement: None`, url
-https://auth-dev.apps.lsnsno.startx.fr) until operator v0.5, so the realms and their clients are ours.
+Red Hat build of Keycloak, as in the WP-0007 lab. **Since the v0.5 gate (2026-12-09) the operator runs it:** the `SuitePlatform` `dev` has `identity.keycloak.managed: true`
+(hostname `auth-dev.apps.lsnsno.startx.fr`, one instance), and lsn-operator creates the `Keycloak` `dev-keycloak`, its CloudNativePG cluster `dev-keycloak-db` (connection by
+`verify-full` through `spec.truststores`, the CA Secret `dev-keycloak-db-trust` holds only `ca.crt`), the Route `dev-keycloak`, the client `lsn-operator` of the `master` realm, and
+the realms `docs`, `drive` and `messages` with their clients. What stays by hand is the RHBK operator: Subscription `rhbk-operator`, channel `stable-v26.6`, pinned CSV
+`rhbk-operator.v26.6.9-opr.2`, Manual approval, OwnNamespace OperatorGroup (manifest [../../subscriptions/rhbk.yaml](../../subscriptions/rhbk.yaml)); the operator checks it
+(`IdentityReady=False/ProviderMissing` without it) and never installs it.
+
+| What | Where |
+|---|---|
+| admin credentials | the Secret `dev-keycloak-initial-admin` (RHBK operator), never read by hand; `kcadm.sh` inside `dev-keycloak-0` takes them from the container environment |
+| OIDC of each app | the Secret `<app>-<app>-oidc` of the Suite namespace (`issuer`, `internalIssuer`, `clientId`, `clientSecret`); Messages also has `messages-messages-identity-sync` |
+| lab user `docs1` (`docs1@example.com`, Docs One) | created by hand with `kcadm.sh` in each realm (the operator creates no user); password in the key `lab-password` of the Secret `lab-users` of `lasuite-dev` |
+| issuers | browser `https://auth-dev.apps.lsnsno.startx.fr/realms/<app>`, servers `http://dev-keycloak-service.lasuite-dev.svc:8080/realms/<app>` |
+
+Read the lab password yourself (no session reads it): `oc -n lasuite-dev get secret lab-users -o jsonpath='{.data.lab-password}' | base64 -d; echo` with `KUBECONFIG=~/.kube/lsnsno.kubeconfig`.
+Docs reads `docs-docs-oidc` through `spec.connections.oidc`; Drive and Messages are charts installed by hand whose overlays point at `drive-drive-oidc` and `messages-messages-oidc`
+(`existingSecret`) and at the in-cluster issuer above. When the operator rotates a client secret, the pods of Drive and Messages are rolled by hand until v0.7 (Docs rolls by itself).
+
+## The hand-made setup (before the gate, kept as the way back)
+
+Until the gate lsn-operator declared the Keycloak **external** (`realmManagement: None`) and the realms were ours. The files below are that setup; applying them again also needs the platform patched
+back to its external Keycloak and the Suites given their `clients` again ([v0.5-gate.md](../v0.5-gate.md#if-it-fails)).
 
 | File | What |
 |---|---|
@@ -11,11 +30,5 @@ https://auth-dev.apps.lsnsno.startx.fr) until operator v0.5, so the realms and t
 | `realms.sh` | `secrets` creates the random Secrets once (`lsn-kc-clients` here, `<app>-oidc` in each app namespace, never printed), `apply` imports the three realms, `print` renders them |
 | `realm/` | the realm template of WP-0007 and the two lab users; `realms.sh` keeps one client per realm (the realm `messages` also keeps `serviceaccount-messages`, for `identity_sync`) |
 
-- The admin credentials are the Secret `keycloak-initial-admin` (keys `username`, `password`), created by the RHBK operator and never read by hand.
-- RHBK serves plain HTTP on its Service: server-side calls use `http://keycloak-service.lasuite-dev.svc:8080/realms/<app>` (the `internalIssuer` key of `<app>-oidc`), the browser the public name, whose
-  router certificate is self-signed.
-- Each realm has the lab users `docs1` and `docs2`; their password is the key `lab-password` of `lsn-kc-clients` (read it yourself, `oc -n lasuite-dev get secret lsn-kc-clients -o jsonpath='{.data.lab-password}' | base64 -d`).
-- Apply order: `oc apply -f 00-keycloak-db.yaml`, then `10-keycloak.yaml`, then `./realms.sh secrets` and `./realms.sh apply`. `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell only.
-- **The key `messages-sa` of `lsn-kc-clients` is stale (2026-12-09).** The secret of the client `serviceaccount-messages` was reset in the realm `messages` to test `identity_sync`
-  (T1 of the v0.5 plan, [findings](../../../../docs/analysis/openshift-readiness/keycloak-v0.5-lab-findings.md)); the new value was never stored. The running Messages deployment does not use the client
-  (no `IDENTITY_PROVIDER` in its overlay), so nothing breaks; do not trust that key. The realms are recreated by the operator at the v0.5 gate (T14).
+The hand-made realms differed from the template in two ways that the operator now fixes (the authenticator configurations came out empty, `serviceaccount-messages` got a `+` post-logout attribute);
+see [keycloak-realm-reference.md](../../../../docs/analysis/openshift-readiness/keycloak-realm-reference.md).
