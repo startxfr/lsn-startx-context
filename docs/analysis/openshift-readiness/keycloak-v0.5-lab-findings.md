@@ -61,14 +61,33 @@ For comparison, the existing Keycloak of the platform (mode 1, a `host` and `dat
 **Findings for ADR-0014 and the controller (T11):**
 
 1. **`spec.db.url` works, and the user and password Secrets (`usernameSecret`, `passwordSecret`) are still used with it.** The external mode can be expressed with the URL, `sslmode` and `sslrootcert` only.
-2. **The CA has to be a file in the pod, and the `Keycloak` resource has no field for it.** The way tested is `spec.unsupported.podTemplate` (a volume and a mount), which the RHBK operator documents as unsupported:
-   the operator needs a decision (use it, or build the pod template itself). The volume must project only the `ca.crt` key (`items`), so that a CA Secret that also holds a key, such as the one of CNPG, never reaches the pod.
-   `spec.truststores` was not tested for this and, from the error above, is unlikely to be read by the JDBC driver.
+2. **The CA has to reach the driver, and the first way found was unsupported.** `spec.unsupported.podTemplate` (a volume and a mount, projecting only `ca.crt`) works but is documented as unsupported.
+   **Section 3 supersedes it:** `spec.truststores` plus `sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` works with supported fields, provided the Secret holds the certificate only.
 3. **A wrong TLS setting does not show in the `Keycloak` status.** The pod goes into `CrashLoopBackOff`, the resource says `Ready=False` and `HasErrors=False`, and the cause is only in the pod log
    (a `PSQLException`). `DatabaseUnavailable` (ADR-0014) cannot come from that status: the operator must test the connection itself (a short Job or a client call) before creating or changing the `Keycloak`.
 4. **A broken `db.url` is not healed by fixing it.** After a failing URL, patching the resource to another URL did not roll the pod: the StatefulSet waits for the unhealthy pod (the rolling update rule),
    and the pod had to be deleted by hand. The operator must delete the pod, or an invalid change must be refused before it is applied.
 5. **The credentials are read from the Secrets when the pod starts** (environment variables from a Secret): a rotated password needs a pod restart (stated from how Kubernetes works; not tested here).
+
+## 3. T3b: the CA through `spec.truststores`, without `unsupported.podTemplate` (2026-12-09)
+
+Same scratch rules as section 2 (a throwaway CNPG cluster and a second `Keycloak`, deleted afterwards). The `Keycloak` resource had
+`spec.truststores.pgca.secret.name` set to the CA Secret and the URL `jdbc:postgresql://<host>:5432/keycloak?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory`
+(no `sslrootcert`, no pod template).
+
+| Variant | Result |
+|---|---|
+| `truststores` with the CA Secret, `sslmode=verify-full`, `DefaultJavaSSLFactory` | **works**: Ready on the first start, no restart, TLS 1.3 seen by the server |
+| the same without `truststores` (control) | **fails**: `SSL error: (certificate_unknown) PKIX path building failed: unable to find valid certification path to requested target` |
+
+So **the CA reaches pgjdbc through the JVM trust store that RHBK builds from `spec.truststores`**, and the earlier guess that the JDBC driver would not read it was wrong. This removes the need
+for `spec.unsupported.podTemplate` for the external database mode. The point to check before relying on it:
+
+- **The whole Secret is mounted.** The operator mounts every key of the Secret under `/opt/keycloak/conf/truststores/<name>/`. With the CNPG CA Secret, which holds `ca.crt` **and `ca.key`**, the
+  private key of the CA lands in the Keycloak pod (the test mounted both). The operator must give `truststores` a Secret of its own that holds the certificate only, built from what the customer provides
+  (a `ca.crt` key); it must never point `truststores` at a CA Secret that also holds a key.
+- `sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` is what makes the driver use the JVM trust store; `sslmode=verify-full` alone still needs it (or a `sslrootcert` file).
+- The host name check still applies (section 2): the host must be in the certificate.
 
 ## Cleanup
 
