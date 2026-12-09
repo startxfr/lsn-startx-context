@@ -137,8 +137,13 @@ Findings for lsn-operator (`v0.5.1`):
 1. **No requeue and no watch once `IdentityReady` is `True`** in modes 2 and 3: a role removed from the customer's cluster, or a drift of the database, is only seen at the next event (a spec change, a Suite event, a restart). Either requeue
    slowly (a few minutes), or watch the customer's `Cluster`, so that the re-add and `DatabaseRoleConflict` happen without a nudge.
 2. **Document `DatabaseRoleConflict` as it is**: reason of `IdentityReady` (status `True`), `Degraded` stays `False` (WP-0004 T11 and ADR-0014 say "Degraded").
-3. **Deprecated API**: the Keycloak operator logs `Please migrate to v2beta1` at each reconcile; the `Keycloak` resource is written as `v2alpha1` (RHBK 26.6 serves `v2beta1`).
+3. **Deprecated API**: the `Keycloak` resource was written as `v2alpha1`, and the API server's deprecation warning (`Please migrate to v2beta1`) was printed in lsn-operator's own log at each reconcile (not by RHBK; corrected by lsn-operator, 2026-12-09). RHBK 26.6 serves `v2beta1`. Fixed in `v0.5.1`: the resource is written as `v2beta1` and the log holds no deprecation line (checked on the lab, below).
 4. A second RHBK operator per platform namespace is needed for a managed Keycloak (an OperatorGroup and a Subscription, the InstallPlan approved), as the `ProviderMissing` message says; nothing to change, worth a line in the guide.
+
+**Upgrade check to lsn-operator `v0.5.1` (2026-12-09, read only):** the CSV `lsn-operator.v0.5.1` `Succeeded`; `dev-keycloak-0` not restarted; `SuitePlatform` `dev` `Available` and `IdentityReady` `True`; the three Suites `Available`;
+`docs-dev`, `drive-dev` and `messages-dev` answer 200; the discovery document answers on the three realms; `docs1` exists and is enabled in each realm. A token for `docs1` was not minted (the clients have no direct grant, and the lab
+password is not read by any session); the proof is instead that each app's backend still authenticates to its realm with its operator Secret (`docs-docs-oidc`, `drive-drive-oidc`, `messages-messages-oidc`; the token endpoint answers `invalid_grant` for a made-up code,
+not `invalid_client`). The `Keycloak` resource of `dev` is stored as `k8s.keycloak.org/v2beta1`, and the operator log of the last 30 minutes holds no deprecation line.
 
 ## Cleanup
 
