@@ -21,6 +21,20 @@ The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets
 4. The checks: sign-in through the realm `messages`; an inbound mail through the NLB on port 8025 (a mailbox must exist: create the mail domain and a mailbox in a Django shell or in the admin), found by the
    search; an import `PUT` to the bucket and a multipart upload; a GTUBE mail stored as spam and a clean one not (rspamd).
 
+5. **The lab user needs a mailbox** (found at the v0.5 gate, 2026-12-09). A sign-in alone gives "No access ... this account has not been configured to use the service": Messages creates the
+   user at the first sign-in (with the full name `Docs One`) but gives it no mailbox, and nothing in the identity chain does. Realms recreated by the operator do not change this. For the lab user
+   `docs1@example.com`, in a Django shell of the backend pod (`python manage.py shell`):
+   ```python
+   from core import models as m
+   u = m.User.objects.get(email="docs1@example.com")           # exists after the first sign-in
+   d = m.MailDomain.objects.get(name="mail.lsnsno.startx.fr")   # the lab inbound domain
+   mb, _ = m.Mailbox.objects.get_or_create(local_part="docs1", domain=d)
+   m.MailboxAccess.objects.get_or_create(mailbox=mb, user=u, defaults={"role": m.MailboxRoleChoices.ADMIN})
+   m.MailDomainAccess.objects.get_or_create(maildomain=d, user=u, defaults={"role": 1})   # domain admin, the only role
+   ```
+   Done on 2026-12-09 for `docs1@mail.lsnsno.startx.fr`. The existing mailbox `test@mail.lsnsno.startx.fr` (inbound mail tests) has no access link. With `identity_sync` on, a mailbox created in the
+   app would also create its Keycloak user; here the user comes from the realm, so the mailbox is created by hand.
+
 ## Pitfalls found on the dev platform
 
 - **The OpenSearch operator (3.0.0) creates the bootstrap pod `opensearch-bootstrap-0` only at the first reconcile.** The cluster was applied before the ServiceAccount `opensearch` and its SCC grant existed:
