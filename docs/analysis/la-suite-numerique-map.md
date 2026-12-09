@@ -21,7 +21,9 @@ from each repository's `pyproject.toml`, `package.json`, `settings.py` and
 - **No umbrella repository.** Nothing builds or deploys the whole suite. What
   holds it together is a set of shared libraries and common conventions (OIDC,
   PostgreSQL, Redis, S3, the same repository layout).
-- **`django-lasuite` is the keystone**: 15 Django backends import it.
+- **`django-lasuite` is the keystone**: 15 Django backends import it. The STARTX fork `lsn-django-lasuite` is cloned in the
+  workspace to read how the apps implement OIDC; a change there is a last resort, since it means rebuilding every app image
+  (user decision of 2026-12-09, [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md)).
 - **`docs` is the reference product**: 17,025 stars. `calc` is a copy of it (its chart is still
   called `docs`), and its Kubernetes guide is the template for Drive and Conversations.
 - **No release train**: each product upgrades the shared libraries on its own schedule

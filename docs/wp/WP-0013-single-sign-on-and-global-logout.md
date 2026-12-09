@@ -1,6 +1,6 @@
 # WP-0013: Single sign-on and global logout across the apps of a Suite
 
-- Status: draft (target `v0.6`, 2027-01-15)
+- Status: ready (target `v0.6`, 2027-01-15; plan accepted by the user on 2026-12-09)
 - Owner: Christophe Larue; coordinated by lsn-main (operator tasks: lsn-operator; charts, forks and lab: lsn-assist; guides: lsn-documentaliste)
 - Created: 2026-12-09 · Updated: 2026-12-09
 - Related: [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md) (the decisions), [ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md),
@@ -91,7 +91,10 @@ Charts and forks (lsn-assist; gitmoji, sign-off; each published chart pinned on 
 - [ ] **C5, the `sid` check** on the lab.
   - Does `session["oidc_sid"]` get a value with Keycloak?
   - If not, a back-channel logout from one device deletes every session of the user. Record it.
-  - Write the upstream issue and fix for `suitenumerique/django-lasuite`: read `sid` from the ID token. The user opens it, under WP-0011 (rules R1, R5, R6). Until then, the behaviour is documented as a known limitation.
+  - Write the upstream issue and fix for `suitenumerique/django-lasuite`: read `sid` from the ID token. Prepare the fix in the fork `lsn-django-lasuite`
+    (a branch on its `devel`, with tests). The user opens the issue and the pull request, under WP-0011 (rules R1, R5, R6).
+  - Do **not** ship a fork build of the library to the apps for this gap: that means rebuilding every app image. Ship from the fork only for a security flaw
+    or a change we cannot avoid (user decision of 2026-12-09). Until upstream releases the fix, the behaviour is documented as a known limitation.
 - [ ] **C6, refresh-token side effect.** django-lasuite's `RefreshOIDCAccessToken` overwrites the stored ID token with `None` after a refresh, which turns the next logout into a local-only one. No STARTX chart enables that middleware: keep it off, and note it in the guides.
 
 Lab and demo (lsn-assist; SNO `KUBECONFIG=~/.kube/lsnsno.kubeconfig` only):

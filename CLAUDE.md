@@ -11,6 +11,10 @@ The workspace is the folder that contains this repository. Next to it:
 
 - `lsn-<name>/`: clones of the STARTX forks listed in `forks.tsv`
   (`origin` = `startxfr/lsn-<name>`, `upstream` = upstream repo, push disabled).
+- `lsn-django-lasuite/`: fork of `suitenumerique/django-lasuite`, the shared library of every app backend
+  (OIDC login and logout, resource server, malware detection). Read it to understand how the apps behave.
+  Change it only for a security flaw or a fix we cannot avoid: any change means rebuilding the images
+  of every app that uses it (user decision of 2026-12-09, ADR-0022).
 - `lsn-operator/`: STARTX Kubernetes operator (Go), its own ADRs and WPs.
 
 ## Rules (summary)

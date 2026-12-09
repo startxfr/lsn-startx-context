@@ -1,6 +1,6 @@
 # ADR-0022: Single sign-on and global logout across the apps of a Suite
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-09
 - Deciders: Christophe Larue (user decisions of 2026-12-09); written by lsn-main
 - Related: [ADR-0011](ADR-0011-identity-federation-keycloak-broker.md) (one realm per tenant),
@@ -56,6 +56,9 @@ User decisions of 2026-12-09, all for `v0.6`:
    refresh are not used.
 3. **Accept, then correct** (3a). In `v0.6` a global logout closes all the user's sessions in each app; the `sid` behaviour of Keycloak is checked on the lab and,
    if confirmed, a small fix (read `sid` from the ID token) is proposed to `suitenumerique/django-lasuite` through WP-0011 (rules R1, R5, R6: a person opens it).
+   The fix is prepared in the fork `lsn-django-lasuite` (cloned in the workspace), but shipping a fork build is a last resort: it means rebuilding the image of
+   every app that uses the library. It ships from the fork only for a security flaw or a change we cannot avoid; the accepted `sid` gap is neither, so the
+   apps keep the upstream release until upstream takes the fix.
 4. **Silent login on by default** (4a): the `keycloak` preset of the STARTX charts and the Docs values rendered by the operator set
    `FRONTEND_SILENT_LOGIN_ENABLED=True`; values turn it off.
 5. **Declared clients plus a manual way** (5a). `Suite.spec.identity.extraClients` lists clients for apps the `Suite` does not deploy (name, root URL, redirect
