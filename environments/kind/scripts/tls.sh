@@ -4,11 +4,11 @@
 # Usage: tls.sh certs | cluster
 #   certs    create the mkcert wildcard certificate in .tls/ (git-ignored). Needs `mkcert -install` once.
 #   cluster  create, in the cluster, the ingress default certificate Secret and the certifi ConfigMap
-#            (Python CA bundle + the mkcert root CA) that the Docs and Drive backends mount.
+#            (Python CA bundle + the mkcert root CA) that the Docs, Drive and Messages backends mount.
 # Generated keys never leave this machine and are never committed.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-ns_ingress="$(v .ingressNginx.namespace)"; ns_docs="$(v .docs.namespace)"; ns_drive="$(v .drive.namespace)"
+ns_ingress="$(v .ingressNginx.namespace)"; ns_docs="$(v .docs.namespace)"; ns_drive="$(v .drive.namespace)"; ns_messages="$(v .messages.namespace)"
 
 certs() {
   need mkcert
@@ -30,7 +30,7 @@ cluster() {
   local bundle ns; bundle="$(mktemp)"; trap 'rm -f "$bundle"' RETURN
   curl -fsSL "https://raw.githubusercontent.com/certifi/python-certifi/$(v .certifi.tag)/certifi/cacert.pem" -o "$bundle"
   cat "$(mkcert -CAROOT)/rootCA.pem" >> "$bundle"
-  for ns in "$ns_docs" "$ns_drive"; do
+  for ns in "$ns_docs" "$ns_drive" "$ns_messages"; do
     kc create namespace "$ns" --dry-run=client -o yaml | kc apply -f - >/dev/null
     kc -n "$ns" create configmap certifi --from-file=cacert.pem="$bundle" --dry-run=client -o yaml | kc apply -f - >/dev/null
     ok "ConfigMap $ns/certifi (certifi $(v .certifi.tag) + mkcert root CA)"

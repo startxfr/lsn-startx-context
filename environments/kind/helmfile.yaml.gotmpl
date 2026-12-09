@@ -86,3 +86,34 @@ releases:
         command: kubectl
         args: [--context, "kind-{{ .Values.cluster.name }}", -n, "{{ .Values.devBackend.namespace }}", wait, --for=condition=complete, --timeout=300s, job/drive-prereq-db, job/drive-prereq-bucket, job/drive-prereq-client]
     values: [values/drive.yaml.gotmpl]
+
+  # Messages (WP-0006): the STARTX chart of lsn-messages, by digest. Its database, bucket, Keycloak client and a small OpenSearch are made by
+  # manifests/messages-prereqs.yaml in the presync hooks (DEVELOPMENT ONLY). No LoadBalancer on kind: the inbound SMTP port is reached with a port-forward.
+{{- $messages := .Values.messages }}
+  - name: messages
+    namespace: {{ $messages.namespace }}
+    chart: {{ if $messages.chartPath }}{{ $messages.chartPath }}{{ else }}{{ $messages.startx.chart }}@{{ $messages.startx.digest }}{{ end }}
+    needs:
+      - {{ .Values.devBackend.namespace }}/keycloak
+      - {{ .Values.devBackend.namespace }}/postgresql
+      - {{ .Values.devBackend.namespace }}/redis
+      - {{ .Values.devBackend.namespace }}/minio
+    hooks:
+      - events: [presync]
+        showlogs: true
+        command: kubectl
+        args: [--context, "kind-{{ .Values.cluster.name }}", apply, -f, manifests/messages-prereqs.yaml]
+      - events: [presync]
+        showlogs: true
+        command: kubectl
+        args: [--context, "kind-{{ .Values.cluster.name }}", -n, "{{ .Values.devBackend.namespace }}", wait, --for=condition=complete, --timeout=300s, job/messages-prereq-db, job/messages-prereq-bucket, job/messages-prereq-client]
+      - events: [presync]
+        showlogs: true
+        command: kubectl
+        args: [--context, "kind-{{ .Values.cluster.name }}", -n, "{{ $messages.namespace }}", rollout, status, deploy/opensearch, --timeout=300s]
+      # the Jobs of a release cannot be patched (their pod template is immutable): the previous ones go before an upgrade
+      - events: [presync]
+        showlogs: true
+        command: kubectl
+        args: [--context, "kind-{{ .Values.cluster.name }}", -n, "{{ $messages.namespace }}", delete, job, -l, "app.kubernetes.io/instance=messages", --ignore-not-found]
+    values: [values/messages.yaml.gotmpl]

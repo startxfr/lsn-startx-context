@@ -1,0 +1,110 @@
+# What Messages needs from the dev-backend services before its release installs (WP-0006): a database, a bucket and a Keycloak client. Applied by
+# the presync hook of the `messages` release in helmfile.yaml.gotmpl, idempotent, DEVELOPMENT ONLY (the well-known credentials of the kind environment).
+apiVersion: batch/v1
+kind: Job
+metadata: {name: messages-prereq-db, namespace: dev-backend}
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: psql
+          image: postgres:16-alpine
+          env: [{name: PGPASSWORD, value: pass}]
+          command: [/bin/sh, -c]
+          args:
+            - |
+              H=postgresql-dev-backend-postgres
+              psql -h $H -U dinum -d dinum -tAc "SELECT 1 FROM pg_database WHERE datname='messages'" | grep -q 1 \
+                || psql -h $H -U dinum -d dinum -c "CREATE DATABASE messages OWNER dinum"
+              echo "database messages ready"
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: messages-prereq-bucket, namespace: dev-backend}
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: mc
+          image: pgsty/mc
+          env: [{name: MC_CONFIG_DIR, value: /tmp/mc}]
+          command: [/bin/sh, -c]
+          args:
+            - |
+              mc alias set s3 http://minio-dev-backend-minio:9000 dinum password &&
+              mc mb --ignore-existing s3/messages-storage &&
+              echo "bucket messages-storage ready"
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: messages-prereq-client, namespace: dev-backend}
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: kcadm
+          image: quay.io/keycloak/keycloak:20.0.1
+          env: [{name: HOME, value: /tmp}]
+          command: [/bin/bash, -c]
+          args:
+            - |
+              K=/opt/keycloak/bin/kcadm.sh
+              $K config credentials --server http://keycloak-dev-backend-keycloak:8080 --realm master --user admin --password pass >/dev/null
+              id=$($K get clients -r docs -q clientId=messages --fields id --format csv --noquotes)
+              if [ -z "$id" ]; then
+                $K create clients -r docs -s clientId=messages -s enabled=true -s publicClient=false -s secret=ThisIsAnExampleKeyForDevPurposeOnly \
+                  -s standardFlowEnabled=true -s directAccessGrantsEnabled=false \
+                  -s 'redirectUris=["https://messages.127.0.0.1.nip.io/api/v1.0/callback/","https://messages.127.0.0.1.nip.io/api/v1.0/logout-callback/"]' \
+                  -s 'webOrigins=["https://messages.127.0.0.1.nip.io"]' \
+                  -s 'attributes."post.logout.redirect.uris"=https://messages.127.0.0.1.nip.io/*'
+              fi
+              echo "client messages ready"
+---
+# A small OpenSearch for the search of Messages (single node, 512 MiB heap, no security plugin: it is only reachable inside the cluster). DEVELOPMENT ONLY.
+# Same image as the Messages compose stack. `discovery.type=single-node` skips the vm.max_map_count bootstrap check.
+apiVersion: v1
+kind: Namespace
+metadata: {name: messages}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: opensearch, namespace: messages}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: opensearch}}
+  template:
+    metadata: {labels: {app: opensearch}}
+    spec:
+      containers:
+        - name: opensearch
+          image: opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240
+          env:
+            - {name: discovery.type, value: single-node}
+            - {name: OPENSEARCH_JAVA_OPTS, value: "-Xms512m -Xmx512m"}
+            - {name: DISABLE_INSTALL_DEMO_CONFIG, value: "true"}
+            - {name: DISABLE_SECURITY_PLUGIN, value: "true"}
+            - {name: cluster.routing.allocation.disk.threshold_enabled, value: "false"}
+          ports: [{name: http, containerPort: 9200}]
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 30
+          resources: {requests: {cpu: 100m, memory: 1Gi}, limits: {memory: 1280Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: opensearch, namespace: messages}
+spec:
+  selector: {app: opensearch}
+  ports: [{name: http, port: 9200, targetPort: http}]

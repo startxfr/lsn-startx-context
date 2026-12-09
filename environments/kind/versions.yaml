@@ -49,6 +49,18 @@ drive:                      # the STARTX chart of lsn-drive devel, published as 
   chartPath: ""            # a path to a chart directory (lsn-drive/src/helm/drive) beats the published chart: `make up DRIVE_CHART=<absolute path>`
   namespace: drive
 
+messages:                   # the STARTX chart of lsn-messages devel, published as OCI on quay.io/startx_lsn (ADR-0015, WP-0006)
+  startx:
+    chart: oci://quay.io/startx_lsn/charts/messages   # public, anonymous pull
+    version: 0.1.0-startx.2  # <chart version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
+    digest: sha256:62642a2cc1e992d223050aab081fff4150189f6a004f812846908f0a3fefc26a   # the chart is pulled by this digest; version is the readable name
+  images:                   # every image by digest; only the backend is a STARTX build (OPENSEARCH_INDEX_PREFIX, multipart upload ids), amd64
+    backend: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.1, digest: "sha256:b932325542e7a4a8cdec5d68aff2599b627b8130b972848950e12c943a1a578b"}
+    frontend: {repository: ghcr.io/suitenumerique/messages-frontend, tag: main, digest: "sha256:8f7a73c3366cb59b111f09aae2a149aa201675bbbbff7f76d0e99ba75a8c6208"}
+    pymta: {repository: ghcr.io/suitenumerique/messages-mta-in-py, tag: main, digest: "sha256:ed0d649d1d25e780f8662bbc48978bd5ca371aa806e476e909a9a3e97e6574cf"}
+  chartPath: ""             # a path to a chart directory (lsn-messages/src/helm/messages) beats the published chart: `make up MESSAGES_CHART=<absolute path>`
+  namespace: messages
+
 certifi:
   tag: 2026.11.20           # python-certifi CA bundle, extended with the mkcert root CA
 
