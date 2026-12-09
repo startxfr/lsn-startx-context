@@ -2,8 +2,8 @@
 # The chart is installed by hand until operator v0.8, on the Secrets the Suite `messages` writes (names fixed by lsn-operator: <suite>-<app>-<connection>).
 # Images: the STARTX backend (quay.io/startx_lsn/messages-backend, OPENSEARCH_INDEX_PREFIX and the multipart upload id fix) and the upstream main frontend
 # and pymta, all by digest; the spam filter images are pinned by digest in the chart defaults.
-#   helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:00003138635cc368267ebf657a1451ee007971f271cade57eba80909049cfd81 \
-#     -n lasuite-dev-messages -f messages-overlay.yaml --set-json "pymta.service.loadBalancerSourceRanges=[\"<your address>/32\"]"   # chart 0.1.0-startx.3
+#   helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:b18a2c17e9d9cfcf267b1b29089b722cafdc19bb6691403b45c16b45f5f27c8c \
+#     -n lasuite-dev-messages -f messages-overlay.yaml --set-json "pymta.service.loadBalancerSourceRanges=[\"<your address>/32\"]"   # chart 0.1.0-startx.4
 openshift: true
 host: messages-dev.apps.lsnsno.startx.fr
 
