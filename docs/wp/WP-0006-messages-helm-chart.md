@@ -1,8 +1,8 @@
 # WP-0006: Messages Helm chart
 
-- Status: draft
+- Status: in progress (audit done 2026-12-09, chart not started)
 - Owner: Christophe Larue
-- Created: 2026-12-07 · Updated: 2026-12-07
+- Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
   [messages.md](../analysis/openshift-readiness/messages.md), fork `lsn-messages`, upstream issue
   [#630](https://github.com/suiteterritoriale/messages/issues/630)
@@ -71,3 +71,60 @@ OCP 4.22 SNO and on kind. Users can log in, receive mail on port 25 and send mai
 ## Notes
 
 The effort is estimated at about 10–14 person-days for this scope.
+
+## Audit (2026-12-09)
+
+Read on the fork `lsn-messages` at `b8602af0` (the commit audited in [messages.md](../analysis/openshift-readiness/messages.md); nothing has been synced since) plus the WP-0009 change (`7d49b314`),
+and on the `suiteterritoriale/ansible` documentation (read only: `docs/04-messages`, the `messages` role and the `st-cli` templates). Nothing was run on a cluster yet. The M1 to M14 findings of the analysis stay valid;
+this section adds what the code of the forks and the lessons of Docs and Drive ([WP-0004](WP-0004-docs-chart-openshift.md), [WP-0005](WP-0005-drive-chart-openshift.md)) change.
+
+### Images
+
+| Image | Published by upstream | Use |
+|---|---|---|
+| `ghcr.io/suitenumerique/messages-backend` | tags `0.10.0` (= `latest`) and `main`, anonymous pull works, amd64 and arm64 | backend, workers, jobs |
+| `ghcr.io/suitenumerique/messages-frontend` | same | Caddy + SPA on `:8080`, distroless, uid 65532 |
+| `ghcr.io/suitenumerique/messages-mta-in-py` | same | pymta, distroless, uid 65532, read-only rootfs |
+
+The `main` tag of the three images was built from **`b8602af`, exactly the commit of the fork** (read in the image labels on 2026-12-09; index digests backend `sha256:f4da3975…`, frontend `sha256:8f7a73c3…`,
+mta-in-py `sha256:ed0d649d…`). So the chart can be developed and tested on the SNO with the upstream images **by digest** and a code identical to the fork, **except for the `OPENSEARCH_INDEX_PREFIX` setting of WP-0009**,
+which no upstream image has. The registry is `ghcr.io/suitenumerique`, not `suiteterritoriale` (403 there).
+
+**Proposal for STARTX images (ADR-0015: "we republish an app image only when we have to rebuild it").** WP-0009 is such a case for the **backend**. A workflow `.github/workflows/startx-images-quay.yml` in `lsn-messages`,
+on `devel`, if the paths of the backend change: build the shared base `deploy/python-uv` then the `runtime-prod` target of `src/backend/Dockerfile`, **linux/amd64 only**, and push
+`quay.io/startx_lsn/messages-backend:<upstream version>-startx.<run number>` (the version of the last tag, as for the charts), with the digest in the run summary. The frontend and pymta stay on the upstream images by digest until
+a change needs a rebuild. Skew risk: the frontend and the backend must come from the same commit; the chart pins both by digest and the workflow summary names the commit.
+**Quay repositories the user has to create** (public, with the STARTX description): `quay.io/startx_lsn/messages-backend` and `quay.io/startx_lsn/charts/messages` (the chart, same way as `charts/docs` and `charts/drive`),
+and the repository variables `QUAY_USERNAME`, `QUAY_NAMESPACE` and the secret `QUAY_PASSWORD` on `startxfr/lsn-messages` (ADR-0015). Until then the chart work goes on with the upstream images and the default index name.
+
+### What the chart must handle, beyond the M findings
+
+| # | Finding | Decision |
+|---|---|---|
+| N1 | **Server-to-server calls (the D10 pattern).** pymta posts to the backend at RCPT and DATA time (`MDA_API_BASE_URL`, secret `MDA_API_SECRET`). Through the public host it would meet the self-signed router certificate on the SNO (D10), and through the backend Service the `SECURE_SSL_REDIRECT` (301, M13). The frontend Caddy sets `X-Forwarded-Proto: https` itself on `/api`, keeps the `Host`, and proxies to the backend | the door is the **frontend Service**: `MDA_API_BASE_URL=http://<fullname>-frontend/api/v1.0/`, no extra proxy. The Service host name must be in `DJANGO_ALLOWED_HOSTS` (the chart adds it). To prove on the SNO with a real inbound mail |
+| N2 | Components that do not call the backend or the frontend by a URL: the workers (database, Redis, OpenSearch, S3, rspamd Service, relay), rspamd (Redis only) | no door needed |
+| N3 | OIDC: the backend calls the provider server-side (token, JWKS, userinfo) and redirects the browser to the authorization endpoint. Same variable names as Drive (`OIDC_OP_*`, `OIDC_RP_*`) | `oidc.preset` like Drive (`keycloak`, `proconnect`, `none`) with `internalIssuer` for the server-side calls; `OIDC_CREATE_USER` is false by default and must be true for a first login (as the ansible template does); `OIDC_AUTH_REQUEST_EXTRA_PARAMS` defaults to `acr_values=eidas1`, to override with the preset (WP-0007) |
+| N4 | **Caddy trusted proxies.** `MESSAGES_FRONTEND_TRUSTED_PROXIES` is empty by default: no proxy is trusted, so behind the router the client IP is the router pod and the Django admin allowlist cannot work | `private_ranges` by default under `openshift`, values to narrow it; checked on the SNO |
+| N5 | **S3:** four storages: the media storage `AWS_S3_*` (default bucket name `st-messages-media-storage`), and `message-imports`, `message-blobs`, `message-exports` (`STORAGE_MESSAGE_*`, each with endpoint, bucket, keys, region). Only imports are touched by the browser (presigned `PUT` and multipart parts, [s3 README](../../environments/openshift/s3/README.md)); the keys of imports are `<32 hex>/<32 hex>`, so the four can share **one bucket** (`startx-lsnsno-messages` on the SNO, CORS `PUT` + `ETag` already set). Blobs offload is off by default (bodies stay in PostgreSQL); enabling it is one-way and wants `MESSAGES_BLOBS_ENCRYPT_KEYS` (a JSON dict with one `active` key, `docs/tiered-storage.md` of the fork), so the chart leaves it off | one `s3` block in the values (endpoint, region, one bucket, `existingSecret` with `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`), rendered to the four storages; no media proxy (nothing is served from S3 through the app); no bucket or CORS job on AWS (the IAM user cannot create them), those jobs stay for MinIO |
+| N6 | **Secrets and keys.** `DJANGO_SECRET_KEY`, `MDA_API_SECRET` (shared by backend and pymta), `SALT_KEY` (encrypts the DKIM keys in PostgreSQL, comma-separated for rotation, losing it loses the keys), `OIDC_RP_CLIENT_SECRET`, `DB_PASSWORD`, `MTA_OUT_RELAY_PASSWORD`, rspamd password. The settings accept `<NAME>_FILE` for the secrets on `main` but not in `0.10.0` (M14) | `existingSecret` per group with `secretKeyRef` env; none generated by the chart for `SALT_KEY` (a Helm upgrade must never change it) |
+| N7 | **Workers.** `python worker.py` reads `WORKER_CONCURRENCY`, queues `management, inbound, outbound, default, imports, reindex` in this priority; `--disable-scheduler` is accepted since 0.10.0; beat is the scheduler embedded in the worker | `worker-beat` (1 replica, `Recreate`, `--disable-scheduler` absent) and workers with `--disable-scheduler`, split by queues: `rest` (all but `imports` and `reindex`), `imports`, `reindex`; outbound optional on its own pool. Job and CronJob pods carry their own component label (D11) |
+| N8 | **Gunicorn.** `CMD gunicorn -c /app/gunicorn.conf.py` binds `0.0.0.0:8000`, 3 workers, 90 s timeout; whether it writes under `$HOME` (the `/.gunicorn` warning seen with Drive) is to check | `HOME=/tmp` and an `emptyDir` on `/tmp` under `openshift`; check the entrypoint (it creates the user in `/etc/passwd`, which is `g=u`, so any UID of the root group works) |
+| N9 | **pymta.** Env `PYMTA_SMTP_BIND_PORT=2525`, `PYMTA_SMTP_HOSTNAME` (the MX name), `PYMTA_MAX_INCOMING_EMAIL_SIZE` = backend `MAX_INCOMING_EMAIL_SIZE`, `PYMTA_MAX_CONCURRENT_DATA`; peak memory = `concurrent data × max size × 2.2 + 64 MiB` (40 × 35 MiB gives about 3.1 GiB). STARTTLS needs one PEM with **the key first, then the chain**, read at start (SIGHUP reloads). ANCT runs it behind a load balancer with the PROXY protocol, we use `externalTrafficPolicy: Local` (M2, proven for the client address with the NLB on port 8025) | memory limit from the formula (a small default, documented), cert-manager `Certificate` with the key and the chain in one file (a Secret template or an init step to check), rollout on renewal; PROXY protocol off |
+| N10 | **MPA.** The `src/mpa` image (Debian + rspamd + nginx + Ruby for the dev stack) is not published. ANCT runs stock `rspamd/rspamd` behind a Caddy with **bearer authentication** (`/checkv2`), with unbound for DNS, Valkey for rspamd state (bayes, history, persisted) and ClamAV or exav (out of the MVP). Messages bypasses the MPA if it is unreachable, so one standalone instance is enough. The backend reads `SPAM_CONFIG` (JSON): `rspamd_url` (`/checkv2` appended), `rspamd_auth` (the `Authorization` header value), `inbound_auth` (`native`, `rspamd`, `arc`...) | subchart on stock `rspamd/rspamd` + unbound + Valkey; the bearer check can be rspamd's own `Authorization`/controller password instead of a Caddy to keep it to three images (to settle by test); `SPAM_CONFIG` rendered from values with `rspamd_auth` from a Secret. A `reject` action in rspamd marks mail as spam, it is not dropped |
+| N11 | **Outbound.** MVP is `relay` (`MTA_OUT_MODE=relay`, `MTA_OUT_RELAY_HOST/USERNAME/PASSWORD`); on AWS port 25 outbound is blocked, so a relay on 587 (SES SMTP) is a separate test that needs a SES identity | `smtp.relay` values with an `existingSecret`; the real DKIM-signed send is a done criterion that needs the user's relay |
+| N12 | **Bootstrap.** migrate, `search_index_create`, bucket and CORS creation (dev only here), superuser; the `search_index_create` job needs OpenSearch reachable and its CA (`OPENSEARCH_CA_CERTS`) | Jobs as for Drive; the superuser guard of D-lessons (off by default with OIDC only) |
+| N13 | **OpenSearch on the SNO is the operator's with TLS and the security plugin** (WP-0003): `OPENSEARCH_URL` carries the credentials, `OPENSEARCH_CA_CERTS` points to `ca.crt` only (the Secret also holds `ca.key`, mount `ca.crt` alone) and the `opensearch` ServiceAccount, Role and RoleBinding for the SCC `lsn-opensearch` (ADR-0020) must exist in the **test namespace** (a user command, the permission check of the assistant session refused it last time) | the test namespace gets `rbac-per-namespace.yaml`; the exact command is prepared for the user |
+| N14 | **Probes:** backend `/__lbheartbeat__/` and `/__heartbeat__/` (the latter needs a valid Host), frontend `/__lbheartbeat__`, pymta metrics `:9100`. The Docker HEALTHCHECK sends `X-Forwarded-Proto: https` and a Host | probes with `httpHeaders` Host + `X-Forwarded-Proto` like the image HEALTHCHECK |
+
+### Test bed and order
+
+1. Namespace `lsn-messages-test` on the SNO (`environments/openshift/messages-test/`): CNPG `pg`, one Valkey with AOF, the bucket `startx-lsnsno-messages`, and the OpenSearch of the platform or a smoke cluster (to settle with lsn-main, see the questions), Keycloak realm from WP-0007.
+2. Chart, step by step like Drive: `openshift` flag and Routes, the core (frontend, backend, beat, workers), jobs, `oidc.preset`, `s3`, placement, then pymta with the LoadBalancer and the certificate, then the `mpa` subchart.
+3. Proof: login, an inbound mail through the NLB on port 8025 (the pattern of the WP-0003 test, port 25 from outside cannot be shown from the user's network), search through OpenSearch with a prefix (WP-0009), an import with a browser upload to the real bucket (the user), a mail out through a relay.
+4. Publication as `oci://quay.io/startx_lsn/charts/messages` once the Quay repository exists, then the kind pin (the kind stack gets Messages in a later step).
+
+### Questions for lsn-main and the user
+
+- OpenSearch for the SNO test bed: the smoke cluster of WP-0003 was deleted (the operator, the SCC and the Tuned profile stay). A dedicated test cluster in `lsn-messages-test` (1 node, TLS, about 2.4 GiB) or the platform one when lsn-operator creates it (v0.6)? Proposal: a dedicated one now.
+- The relay for the outbound proof: SES SMTP (needs the user's AWS), or another smarthost the user has.
+- The three Quay repositories and the CI credentials above.
