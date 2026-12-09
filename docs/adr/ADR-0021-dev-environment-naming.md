@@ -52,8 +52,8 @@ The SNO keeps only these namespaces:
 | `lasuite-operator` | The operator. |
 | `lasuite-dev` | The `SuitePlatform` `dev`, which replaces `lasuite-prod`. It holds a Red Hat build of Keycloak with one realm per app. The Keycloak is declared to the operator as an external Keycloak until operator v0.5. |
 | `lasuite-dev-docs` | A `Suite`. The operator deploys Docs. |
-| `lasuite-dev-drive` | A `Suite`. The operator provides PostgreSQL, Valkey and S3. The STARTX chart is installed by hand on the Suite's Secrets until operator v0.6. |
-| `lasuite-dev-messages` | A `Suite`, same as Drive. The chart is installed by hand until operator v0.8. |
+| `lasuite-dev-drive` | A `Suite`. The operator provides PostgreSQL, Valkey and S3. The STARTX chart is installed by hand on the Suite's Secrets until operator v0.7 (Wave 1 app resources, WP-0010). |
+| `lasuite-dev-messages` | A `Suite`, same as Drive. The chart is installed by hand until operator v0.7. |
 
 - The ad-hoc namespaces (`lsn-*-test`, `lsn-kc-test`, `lsn-kc-pg`) are removed.
 - **Hosts**: `docs-dev`, `drive-dev`, `messages-dev` and `auth-dev`, under `.apps.lsnsno.startx.fr`.
@@ -79,7 +79,7 @@ are not an environment.
 - Good: one rule for the SNO, kind and later environments. A namespace name tells its environment and its
   app.
 - Good: the dev environment runs the operator model (`SuitePlatform`, `Suite` per app) from v0.4, and
-  each app is handed over to the operator as it gains support (Docs now, Drive in v0.6, Messages in v0.8).
+  each app is handed over to the operator as it gains support (Docs now, Drive and Messages in v0.7).
 - Good: no new AWS buckets or IAM user for the gate.
 - Bad: one `Suite` per app means one realm per app in the dev Keycloak, while a real tenant has one realm
   for all its apps (ADR-0011). Cross-app features within one realm are not exercised on dev.

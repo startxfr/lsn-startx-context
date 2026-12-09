@@ -1,6 +1,6 @@
 # Messages on the dev platform (namespace `lasuite-dev-messages`)
 
-The STARTX Messages chart, installed by hand until operator v0.8, on the Secrets the `Suite` `messages` writes (names fixed by lsn-operator: `<suite>-<app>-<connection>`), host
+The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets the `Suite` `messages` writes (names fixed by lsn-operator: `<suite>-<app>-<connection>`), host
 `messages-dev.apps.lsnsno.startx.fr`. It keeps what the operator does not provide: a **dedicated OpenSearch** (installed by hand, as before), the spam filter (stock rspamd, Valkey and unbound by digest), and an
 **NLB** for inbound mail on the Service of pymta. The old chart-work lab, with the proofs of WP-0006, is in [../retired-test-beds/messages-test/](../retired-test-beds/messages-test/README.md).
 

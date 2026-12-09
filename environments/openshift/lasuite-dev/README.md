@@ -1,7 +1,7 @@
 # The dev platform of the SNO (ADR-0021)
 
 The SNO keeps one platform, `dev`, and one namespace per app ([ADR-0021](../../../docs/adr/ADR-0021-dev-environment-naming.md)). lsn-operator creates the `SuitePlatform` `dev` and one `Suite` per app
-namespace; these folders hold what is installed **by hand** around it, until the operator takes each app over (Docs now, Drive in v0.6, Messages in v0.8).
+namespace; these folders hold what is installed **by hand** around it, until the operator takes each app over (Docs now, Drive and Messages in v0.7).
 
 | Namespace | Content | Folder |
 |---|---|---|

@@ -51,7 +51,7 @@ Reconciled with the Notes on 2026-12-09: a ticked task is shown in the Progress 
 
   Proven through an AWS NLB on port 8025 (the pool annotation goes in `pymta.service.annotations`). Anti-affinity is
   available through `pymta.affinity`, with no default.
-  The rollout on renewal is partial: see "pymta certificate rollout" in the Progress section (lsn-operator owns it in `v0.8`).
+  The rollout on renewal is partial: see "pymta certificate rollout" in the Progress section (lsn-operator owns it from `v0.7`).
 - [x] Jobs: `migrate`, `search_index_create`, bucket and CORS creation, and an optional superuser.
       No bucket or CORS Job: the bucket and its CORS are prepared outside the chart (N5).
 - [x] `mpa` subchart: rspamd, Valkey and unbound, wired through `SPAM_CONFIG`.
@@ -206,7 +206,7 @@ and the repository variables `QUAY_USERNAME`, `QUAY_NAMESPACE` and the secret `Q
   The Valkey of the spam filter has **no password**: it relies on the NetworkPolicies of lsn-operator `v0.8` to keep other pods out.
 - **pymta certificate rollout (2026-12-09, `lsn-messages` `394b3a9a`, chart `0.1.0-startx.5`):** pymta reads its certificate once, at start. The pod annotation `messages.startx.fr/tls-secret` held the Secret name, which never changes, so nothing rolled the pods after a renewal.
   It now holds a hash of `tls.crt` when the Secret can be read at render time (`helm upgrade`), so the next upgrade after a renewal rolls the pods. A renewal alone still does not: use a reloader, or restart the Deployment.
-  When the chart is rendered offline (lsn-operator, GitOps), the annotation stays the Secret name, so lsn-operator must own that rollout in `v0.8`.
+  When the chart is rendered offline (lsn-operator, GitOps), the annotation stays the Secret name, so lsn-operator must own that rollout when it takes Messages over (`v0.7`).
 - **What is left in WP-0006 (2026-12-09):** the tasks list is still unticked in the file and must be reconciled by lsn-main; the open items are NetworkPolicies (lsn-operator, v0.8), CI lint of both profiles on the fork (only `tests/openshift.sh` exists, run by hand), the `identity_sync` settings (through `envVars`, untested against Keycloak), the upstream issue and pull request (WP-0011, after `v1.0.0`),
   inbound on real port 25 (unproven from the user's network), and rspamd on kind (off there). The done criteria: login (the user, SNO), inbound through the NLB (port 8025), outbound with DKIM (relay), rspamd scoring: all four shown.
 - **Backend suite on the fork (WP-0009):** 4592 passed, 14 failed on the first run with 2 xdist workers: 5 were my own tests asserting the plain index name under xdist (fixed in `6894a54d`), 9 fail identically on the untouched commit `b8602af0` in this local podman stack (admin pages need the collected static manifest, two end-to-end outbound tests need a mail catcher).

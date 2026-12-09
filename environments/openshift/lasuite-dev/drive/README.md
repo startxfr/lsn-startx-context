@@ -1,6 +1,6 @@
 # Drive on the dev platform (namespace `lasuite-dev-drive`)
 
-The STARTX Drive chart, installed by hand until operator v0.6, on the Secrets the `Suite` `drive` writes (names fixed by lsn-operator: `<suite>-<app>-<connection>`), host
+The STARTX Drive chart, installed by hand until operator v0.7, on the Secrets the `Suite` `drive` writes (names fixed by lsn-operator: `<suite>-<app>-<connection>`), host
 `drive-dev.apps.lsnsno.startx.fr`.
 
 | File | What |
