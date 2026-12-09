@@ -1,4 +1,4 @@
-# Lab findings for the v0.5 identity work (T1 and T3), 2026-12-09
+# Lab findings for the v0.5 identity work (T1, T3, T4 and the T11 proofs), 2026-12-09
 
 Read-only checks and a throwaway test on the `lasuite-dev` platform of the SNO (RHBK 26.6.9, lsn-operator v0.4.0). They feed lsn-operator
 [WP-0004](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0004-identity.md) and
@@ -110,6 +110,35 @@ Service is not in the namespace of the CNPG operator. The operator then writes a
 The `DatabaseBackup` API field of the operator (`destinationPath`, `endpointURL`, `credentialsSecretRef`, `retentionPolicy`) maps onto an `ObjectStore`, with the keys `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` of
 the Secret `lasuite-backup-s3`. To verify at `v0.8`: the plugin on `openshift-operators` (or its OLM bundle), a backup and WAL archive on a scratch cluster, a restore into a new cluster, and the retention.
 The bucket, the IAM user and the Secret stay in place, empty, for that work. Scratch objects of the spike (cluster `lsn-tmp-t4-src` and its volume) were deleted.
+
+## 5. T11 proofs: the database modes and the external Keycloak, through the operator (2026-12-09, v0.5.0)
+
+The controller tests of lsn-operator use fake CloudNativePG objects and a fake Admin API; this run is the real thing on the SNO: operator `v0.5.0`, RHBK 26.6.9, CloudNativePG 1.30.2.
+Scratch objects, all labelled `lasuite.startx.fr/temporary` and deleted afterwards: the namespaces `lasuite-proof` (a second RHBK operator, by its own OperatorGroup and Subscription on the same pinned CSV, since the `Keycloak`
+resource needs an operator that watches its namespace), `lasuite-proof-db` (the "customer's" PostgreSQL servers), `lasuite-proof-kcplat` and `lasuite-proof-app`; the `SuitePlatform`s `proof-ref`, `proof-ext` and `proof-kc`.
+The platform `dev`, its Suites and its Keycloak were not touched (`Available` and `IdentityReady` stayed `True`).
+
+| Proof | Result |
+|---|---|
+| **cnpgClusterRef, `roleManagement: Operator`** (a CNPG cluster `shared-pg` that already declared the role `someapp`) | **Passed.** `IdentityReady`: `DatabaseUnavailable` ("role proof_ref_keycloak not applied yet"), `ComponentNotReady`, `True/Reconciled` in about 35 s. The role was appended after `someapp` in `spec.managed.roles`; the `Database` `proof-ref-keycloak` was created (`retain`, applied); the role password Secret in the cluster namespace carries `cnpg.io/reload`; the credentials copy and the trust Secret (only `ca.crt`) are in the platform namespace; the `Keycloak` uses `shared-pg-rw.lasuite-proof-db.svc` with `verify-full` and the truststore; Keycloak Ready. |
+| role removed from the customer's cluster (GitOps-like) | **Not repaired without an event.** After the removal nothing re-added the role for 12 minutes: once `IdentityReady` is `True` the `SuitePlatform` controller sets no requeue and does not watch the customer's cluster, so neither the re-add nor the conflict is noticed. After a nudge (an annotation on the `SuitePlatform`) the role was back in under a second; removed again within the window and nudged, the platform reported `IdentityReady=True` with reason **`DatabaseRoleConflict`** ("Keycloak works, but another tool keeps removing the role ... its password rotation and deletion are no longer managed"). Two details: the WP text says "as `Degraded`", but `Degraded` stays `False` and the reason is on `IdentityReady`; and the role is **not dropped** from PostgreSQL (CloudNativePG stops managing it, it keeps its login), so Keycloak kept working. |
+| **cnpgClusterRef, `roleManagement: Customer`** | **Passed.** `IdentityReady=False/DatabaseRoleMissing` with the exact entry to declare (`{"ensure":"present","login":true,"name":"proof_ref_keycloak","passwordSecret":{"name":"proof-ref-keycloak-db-role"}}`); declared in the cluster, `True/Reconciled` in about 30 s. |
+| **External PostgreSQL**, a CNPG cluster as "a server with a certificate" (host `ext-pg-rw.lasuite-proof-db.svc`, `verify-full`, `caSecretRef` with `ca.crt` only) | **Passed.** A wrong password: `DatabaseUnavailable` with the server error (`password authentication failed`, no password in the text) and **no `Keycloak` resource created**; the TLS part had already passed. The right password: Ready about 1 minute later; URL `...?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory`, trust Secret with only `ca.crt`. Host changed to the Service IP: refused by the operator's own connection test (`x509: cannot validate certificate for 172.30...`), the `Keycloak` resource and its pod untouched, healed 20 s after the host was restored. |
+| password rotation of the external database | **Passed.** `ALTER ROLE` on the server, then the credentials Secret updated: about 50 s later the Keycloak pod was replaced (a new `LSN_DATABASE_HASH` in `spec.env`), Ready again, `IdentityReady` stayed `True`. |
+| **External Keycloak, `realmManagement: Managed`** (case 4) against a Keycloak of its own: `cust-kc`, made by hand on its own database, with a Route and a certificate that only the cluster CA trusts | **Passed.** With `adminSecretRef` (a copy of its initial admin Secret) and `caSecretRef` (`ca.crt` of the router CA, from the public ConfigMap `default-ingress-cert`): `IdentityReady=True` ("the lsn-operator client works") at the first look; the client `lsn-operator` exists in `master` with a service account; a `Suite` with `deletionPolicy: Delete` got its realm and its `docs` client, the Secret `<suite>-docs-oidc` has `issuer` on the external URL and **no `internalIssuer`**; deleting the Suite removed the realm. The `Suite` itself stayed `ProviderMissing` for its infrastructure (no S3 or PostgreSQL in the scratch platform), which is outside the identity. |
+| `realmManagement: None` (`ConnectionOnly`) | Already proven by `dev` before step 3 of the gate (`IdentityReady=True/ConnectionOnly`, the three Suites `Available`); not repeated. |
+| Not tested | a PostgreSQL that is not CloudNativePG (its `pg_hba` and TLS setup differ), `sslMode` `require` and `disable` through the operator, a certificate signed by a public CA, a CA rotation. |
+
+Why the dev Keycloak was not used as "the external one": its client `lsn-operator` in `master` carries the managed tag, so a second platform bootstrapping against it would realign that client and break the operator access of `dev`;
+two platforms on one Keycloak need an owner tag that names the platform (WP-0013, O1).
+
+Findings for lsn-operator (`v0.5.1`):
+
+1. **No requeue and no watch once `IdentityReady` is `True`** in modes 2 and 3: a role removed from the customer's cluster, or a drift of the database, is only seen at the next event (a spec change, a Suite event, a restart). Either requeue
+   slowly (a few minutes), or watch the customer's `Cluster`, so that the re-add and `DatabaseRoleConflict` happen without a nudge.
+2. **Document `DatabaseRoleConflict` as it is**: reason of `IdentityReady` (status `True`), `Degraded` stays `False` (WP-0004 T11 and ADR-0014 say "Degraded").
+3. **Deprecated API**: the Keycloak operator logs `Please migrate to v2beta1` at each reconcile; the `Keycloak` resource is written as `v2alpha1` (RHBK 26.6 serves `v2beta1`).
+4. A second RHBK operator per platform namespace is needed for a managed Keycloak (an OperatorGroup and a Subscription, the InstallPlan approved), as the `ProviderMissing` message says; nothing to change, worth a line in the guide.
 
 ## Cleanup
 
