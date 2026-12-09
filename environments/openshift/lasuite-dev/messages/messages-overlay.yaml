@@ -1,5 +1,5 @@
 # Overlay of the Messages chart for the dev platform of the SNO (ADR-0021): namespace lasuite-dev-messages, host messages-dev.apps.lsnsno.startx.fr.
-# The chart is installed by hand until operator v0.8, on the Secrets the Suite `messages` writes (names fixed by lsn-operator: <suite>-<app>-<connection>).
+# The chart is installed by hand until operator v0.7 (Wave 1, WP-0010), on the Secrets the Suite `messages` writes (names fixed by lsn-operator: <suite>-<app>-<connection>).
 # Images: the STARTX backend (quay.io/startx_lsn/messages-backend, OPENSEARCH_INDEX_PREFIX and the multipart upload id fix) and the upstream main frontend
 # and pymta, all by digest; the spam filter images are pinned by digest in the chart defaults.
 #   helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:33610ea8e444748dbcb6ff7cc3d8afe30e22bd0a174e329ae4c61bcd7d1ecb41 \
