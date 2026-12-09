@@ -1,5 +1,7 @@
 # The S3 bucket for the database backups (U1 of the v0.5 plan, spike T4)
 
+> **Status (2026-12-09): the bucket, the user and the Secret exist and wait for `v0.8`.** The backup of the Keycloak database was deferred with the other CloudNativePG backups (user decision); the spike findings (the in-tree Barman support is deprecated and fails with the standard image, the plugin is a prerequisite) are in [keycloak-v0.5-lab-findings.md](../../../docs/analysis/openshift-readiness/keycloak-v0.5-lab-findings.md#4-t4-the-s3-backup-of-the-keycloak-database-spike-stopped-2026-12-09).
+
 What the Keycloak database backup needs from the person with AWS access: **one private bucket, one IAM user that can use that bucket and nothing else, and its access key stored
 as a Secret in the cluster**. Nothing here is run by Claude, and Claude never handles the key ([README](README.md)). Two ways, same result: the script (a few minutes), or the AWS and OpenShift
 consoles (the GUI guide below).

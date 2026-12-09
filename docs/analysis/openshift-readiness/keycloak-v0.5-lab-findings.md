@@ -89,6 +89,28 @@ for `spec.unsupported.podTemplate` for the external database mode. The point to 
 - `sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` is what makes the driver use the JVM trust store; `sslmode=verify-full` alone still needs it (or a `sslrootcert` file).
 - The host name check still applies (section 2): the host must be in the certificate.
 
+## 4. T4: the S3 backup of the Keycloak database, spike stopped (2026-12-09)
+
+The user created the bucket `startx-lsnsno-backup`, the IAM user `lsnsno-kc-backup` and the Secret `lasuite-dev/lasuite-backup-s3` with
+[create-backup-bucket.sh](../../../environments/openshift/s3/backup-bucket.md); the check passed (public access blocked, AES256, BucketOwnerEnforced, one policy, one active key, the two key names in the Secret).
+The backup itself was **deferred to `v0.8`, with the other CloudNativePG backups (user decision, 2026-12-09)**; this is what the spike found before it stopped, so that `v0.8` starts from it.
+
+| Question | Finding |
+|---|---|
+| Does the in-tree `spec.backup.barmanObjectStore` still exist on CNPG 1.30.2 (OLM, namespace `openshift-operators`)? | The CRD still accepts it, with a warning: "Native support for Barman Cloud backups and recovery is deprecated and will be completely removed in CloudNativePG 1.32.0". |
+| Does it work with the PostgreSQL image of the operator, `ghcr.io/cloudnative-pg/postgresql:16.16-standard-trixie`? | **No.** A scratch cluster with the bucket and the Secret got `ContinuousArchiving=False`: `exec: "barman-cloud-check-wal-archive": executable file not found in $PATH`. The `standard` images carry no barman tools. Nothing reached the bucket. |
+| Is the Barman Cloud plugin available? | Latest release `v0.16.0` (2026-11-09), manifest `manifest.yaml` on GitHub. **Not installed on the SNO, and not in an OLM catalog** (only `edb-plugin-for-cnpg` matches); the release notes mention an OLM ClusterServiceVersion, not yet in the catalogs. |
+| What does its manifest hold? | The CRD `objectstores.barmancloud.cnpg.io`, ClusterRoles and bindings, a Role, a Service labelled `cnpg.io/pluginName: barman-cloud.cloudnative-pg.io`, a Deployment (`ghcr.io/cloudnative-pg/plugin-barman-cloud:v0.16.0`), cert-manager Certificates and an Issuer. cert-manager is present on the SNO. |
+| Where must it run? | **`cnpg-system` is written 12 times in the manifest, but the CNPG operator of the SNO runs in `openshift-operators`**; the plugin is found through its Service and its client and server certificates, so it must sit in the namespace of the CNPG operator, and its manifest needs that namespace substituted. |
+| Was it installed and tried? | No: applying it was refused by the permission check (a third-party controller with cluster-scoped RBAC next to the OLM operators), and the user then deferred the backup. No restore was run. |
+
+For the product (operator ADR-0014, WP-0004 T7, now `v0.8`): the plugin is a **cluster prerequisite that the operator checks and never installs**, like CloudNativePG and the Keycloak operator:
+`IdentityReady=False`, `ProviderMissing`, naming the plugin and the namespace where it must be, when `database.backup` is set and the `objectstores.barmancloud.cnpg.io` API is not served or the plugin
+Service is not in the namespace of the CNPG operator. The operator then writes an `ObjectStore` and a `Cluster` that uses `plugins: [{name: barman-cloud.cloudnative-pg.io}]`, not `barmanObjectStore`.
+The `DatabaseBackup` API field of the operator (`destinationPath`, `endpointURL`, `credentialsSecretRef`, `retentionPolicy`) maps onto an `ObjectStore`, with the keys `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` of
+the Secret `lasuite-backup-s3`. To verify at `v0.8`: the plugin on `openshift-operators` (or its OLM bundle), a backup and WAL archive on a scratch cluster, a restore into a new cluster, and the retention.
+The bucket, the IAM user and the Secret stay in place, empty, for that work. Scratch objects of the spike (cluster `lsn-tmp-t4-src` and its volume) were deleted.
+
 ## Cleanup
 
 The test objects (`kc-ext-test`, `pg-ext-test`, their Secrets and volume) were deleted: none carries the label `lasuite.startx.fr/temporary`. The realms and the Keycloak of the platform were not touched.
