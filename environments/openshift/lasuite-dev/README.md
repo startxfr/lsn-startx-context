@@ -32,7 +32,7 @@ Still open: DNS for inbound mail from the Internet (step 5, only if the lab doma
 
 The `v0.5` gate is closed ([v0.5-gate.md](v0.5-gate.md), steps 1 to 10): the three browser sign-ins as `docs1` on the realms of the operator were done, so the Drive and Messages sign-in rows above hold on the managed Keycloak.
 
-Next: `v0.5.1` (the S3 backup of the Keycloak database, when the user's bucket is ready), then `v0.6` ([WP-0010](../../../docs/wp/WP-0010-release-roadmap.md)).
+Next: `v0.6` ([WP-0010](../../../docs/wp/WP-0010-release-roadmap.md)).
 
 ## Known behaviour: API outages during certificate rotation
 
