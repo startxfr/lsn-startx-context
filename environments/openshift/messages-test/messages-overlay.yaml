@@ -1,14 +1,16 @@
 # Overlay of the Messages chart for OpenShift 4.22 under restricted-v2 (WP-0006). `openshift: true` makes the chart render a Route, restricted security
-# contexts without UID and HOME=/tmp. Images: the upstream `main` images by digest, built from b8602af, the commit of the fork lsn-messages (so no
-# OPENSEARCH_INDEX_PREFIX yet: that setting needs a STARTX image, see WP-0009). Credentials come from Secrets only.
-#   helm upgrade --install messages <path>/lsn-messages/src/helm/messages -n lsn-messages-test -f messages-overlay.yaml
+# contexts without UID and HOME=/tmp. Images: the STARTX backend (quay.io/startx_lsn/messages-backend 0.10.0-startx.1, built from d955c7e6 of lsn-messages:
+# OPENSEARCH_INDEX_PREFIX and the multipart upload id fix) and the upstream `main` frontend and pymta, built from b8602af, all by digest.
+# Credentials come from Secrets only. The published chart, by digest (anonymous pull):
+#   helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:62642a2cc1e992d223050aab081fff4150189f6a004f812846908f0a3fefc26a \
+#     -n lsn-messages-test -f messages-overlay.yaml     # chart 0.1.0-startx.2
 # S3: the REAL bucket startx-lsnsno-messages of AWS eu-north-1 (WP-0003, CORS PUT), with the Secret lasuite-s3 created by the user from their local files.
 openshift: true
 host: messages-test.apps.lsnsno.startx.fr
 
 backend:
   replicas: 1
-  image: {repository: ghcr.io/suitenumerique/messages-backend, tag: main, digest: "sha256:f4da39751639469bc49bcb932708aac6324bd13e374f17a739f77c1986ac4751"}
+  image: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.1, digest: "sha256:b932325542e7a4a8cdec5d68aff2599b627b8130b972848950e12c943a1a578b"}
 frontend:
   replicas: 1
   image: {repository: ghcr.io/suitenumerique/messages-frontend, tag: main, digest: "sha256:8f7a73c3366cb59b111f09aae2a149aa201675bbbbff7f76d0e99ba75a8c6208"}

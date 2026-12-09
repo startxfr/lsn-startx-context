@@ -1,6 +1,6 @@
 # WP-0009: Messages, configurable OpenSearch index name
 
-- Status: in progress (code and tests done on `lsn-messages` `devel`, commit `7d49b314`, 2026-12-09; image and chart use open)
+- Status: done (2026-12-09; code `7d49b314`, proven on the SNO with the STARTX image; the upstream pull request waits for WP-0011, after `v1.0.0`)
 - Owner: Christophe Larue
 - Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [WP-0006](WP-0006-messages-helm-chart.md), [messages.md](../analysis/openshift-readiness/messages.md),
@@ -54,8 +54,8 @@ OpenSearch cluster per Suite), so wave 1 is not blocked.
       Whole backend suite (2 xdist workers): 4592 passed, 6 skipped. The 9 failures left (5 admin export, 2 admin site configuration, 2 outbound end-to-end) are **known failures of the local stack, not caused by this change**: they fail the same way on the untouched upstream commit `b8602af0` (the admin pages need the collected static manifest, the outbound tests need a mail catcher), and none touches search.
 - [x] Document the variable (`docs/env.md`, `docs/search-indexation.md`, `CHANGELOG.md`).
 - [x] Commit on `devel`: `7d49b314` (local, not pushed).
-- [ ] Expose it in the chart (WP-0006) and prove two instances on the real OpenSearch of the SNO.
-- [ ] A STARTX image of the backend built from `lsn-messages` `devel`: the upstream images do not have the setting, so a SNO test of the prefix needs one (see the image proposal in WP-0006).
+- [x] Expose it in the chart (WP-0006: `opensearch.indexPrefix`) and prove two instances on the real OpenSearch of the SNO: done 2026-12-09 ([WP-0006](WP-0006-messages-helm-chart.md#progress-2026-12-09)), two prefixes, each index only holds its own data.
+- [x] A STARTX image of the backend built from `lsn-messages` `devel`: `quay.io/startx_lsn/messages-backend:0.10.0-startx.1`, published by CI after the push.
 
 ## Done criteria
 
