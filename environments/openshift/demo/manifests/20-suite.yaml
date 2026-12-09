@@ -1,0 +1,52 @@
+# The demo Suite: Docs, Drive and Messages in ONE realm (`demo`), so the single sign-on and the global logout of ADR-0022 can be shown. Its own namespace (00-platform-operators.yaml).
+# Hosts docs-demo, drive-demo and messages-demo under the router domain. The S3 buckets are the three buckets of the set `demo` (create-s3-set.sh demo), created once and never
+# deleted by `make demo-destroy`; their Secret `lasuite-s3` is in this namespace.
+apiVersion: lasuite.startx.fr/v1alpha1
+kind: Suite
+metadata:
+  name: demo
+  namespace: __SUITE_NS__
+spec:
+  platformRef: {name: demo}
+  version: "__SUITE_VERSION__"
+  domain: __DOMAIN__
+  deletionPolicy: Delete             # the demo realm goes with the Suite; nothing else, and never a bucket
+  identity:
+    mode: private
+    realm: demo
+  apps:
+    docs: {enabled: true, hostname: docs-demo.__DOMAIN__}
+    drive: {enabled: true, hostname: drive-demo.__DOMAIN__}
+    messages: {enabled: true, hostname: messages-demo.__DOMAIN__}
+  components:
+    - kind: objectStorage
+      managed: false
+      external:
+        endpoint: https://s3.__REGION__.amazonaws.com
+        credentialsSecretRef: {name: lasuite-s3}
+        settings:
+          region: __REGION__
+          bucket.docs: __PREFIX__-docs
+          bucket.drive: __PREFIX__-drive
+          bucket.messages: __PREFIX__-messages
+---
+apiVersion: lasuite.startx.fr/v1alpha1
+kind: Docs
+metadata:
+  name: docs
+  namespace: __SUITE_NS__
+spec:
+  version: "__SUITE_VERSION__"
+  hostname: docs-demo.__DOMAIN__
+  connections:
+    database: {name: demo-docs-database}
+    collaborationDatabase: {name: demo-docs-collaboration-database}
+    cache: {name: demo-docs-cache}
+    durableCache: {name: demo-docs-durable-cache}
+    objectStorage: {name: demo-docs-object-storage}
+    oidc: {name: demo-docs-oidc}
+  values:
+    backend: {replicas: 1}
+    frontend: {replicas: 1}
+    yProvider: {replicas: 1}
+    yhub: {replicas: 1}

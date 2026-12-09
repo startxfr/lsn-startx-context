@@ -1,0 +1,97 @@
+# Overlay of the Drive chart for the demo Suite (ADR-0022, WP-0013 L2): namespace __SUITE_NS__, host drive-demo.__DOMAIN__, in the ONE realm `demo` shared with Docs and Messages.
+# Installed by `make demo-deploy` (by hand until operator v0.7), on the Secrets the Suite `demo` writes (demo-drive-database, -cache, ...). Same as ../../lasuite-dev/allinone/drive-overlay.yaml.
+# The placeholders __ ... __ are filled by the script; the PIN values of the image and of the chart (scripts/demo.sh, DRIVE_CHART) must be set when they are published:
+# the script skips the chart while a PIN is left.
+openshift: true
+
+image:
+  # The STARTX backend of lsn-drive (WP-0013 C2): it reads SESSION_ENGINE, which the chart sets to cached_db with the keycloak preset (back-channel logout needs database
+  # sessions). The upstream image lasuite/drive-backend v1.2.0 ignores the variable. Pin the digest when the image is published.
+  repository: quay.io/startx_lsn/drive-backend
+  pullPolicy: IfNotPresent
+  tag: PIN-1.2.0-startx.N
+  digest: "PIN"
+
+# OIDC defaults from the preset: the realm `demo` of the Keycloak the operator manages, shared with Docs and Messages (clientId and clientSecret from the Secret demo-drive-oidc, written by the Suite); the browser goes to the public
+# host, the backend to the in-cluster Service
+oidc:
+  preset: keycloak
+  issuer: https://auth-demo.__DOMAIN__/realms/demo
+  internalIssuer: http://demo-keycloak-service.__PLATFORM_NS__.svc:8080/realms/demo
+  existingSecret: demo-drive-oidc
+
+backend:
+  replicas: 1
+  envVars:
+    DJANGO_CONFIGURATION: Feature
+    DJANGO_SETTINGS_MODULE: drive.settings
+    DJANGO_ALLOWED_HOSTS: drive-demo.__DOMAIN__
+    DJANGO_CSRF_TRUSTED_ORIGINS: https://drive-demo.__DOMAIN__
+    DJANGO_SECRET_KEY: {secretKeyRef: {name: drive-secrets, key: django-secret-key}}
+    DJANGO_SERVER_TO_SERVER_API_TOKENS: {secretKeyRef: {name: drive-secrets, key: server-to-server-token}}
+    STORAGES_STATICFILES_BACKEND: django.contrib.staticfiles.storage.StaticFilesStorage
+    LOGGING_LEVEL_LOGGERS_ROOT: INFO
+    LOGGING_LEVEL_LOGGERS_APP: INFO
+    # PostgreSQL of the Suite: TLS verified against the CA of the cluster (libpq reads PGSSLMODE and PGSSLROOTCERT from the environment)
+    DB_HOST: {secretKeyRef: {name: demo-drive-database, key: host}}
+    DB_PORT: {secretKeyRef: {name: demo-drive-database, key: port}}
+    DB_NAME: {secretKeyRef: {name: demo-drive-database, key: dbname}}
+    DB_USER: {secretKeyRef: {name: demo-drive-database, key: username}}
+    DB_PASSWORD: {secretKeyRef: {name: demo-drive-database, key: password}}
+    PGSSLMODE: verify-full
+    PGSSLROOTCERT: /etc/db-ca/ca.crt
+    # Valkey of the Suite: the cache and the sessions on one instance, the Celery broker on the durable one (append-only file)
+    REDIS_URL: {secretKeyRef: {name: demo-drive-cache, key: url}}
+    DJANGO_CELERY_BROKER_URL: {secretKeyRef: {name: demo-drive-durable-cache, key: url}}
+    # S3: the real AWS bucket, from the Secret the Suite writes
+    AWS_S3_ENDPOINT_URL: {secretKeyRef: {name: demo-drive-object-storage, key: endpoint}}
+    AWS_S3_REGION_NAME: {secretKeyRef: {name: demo-drive-object-storage, key: region}}
+    AWS_STORAGE_BUCKET_NAME: {secretKeyRef: {name: demo-drive-object-storage, key: bucket}}
+    AWS_S3_SIGNATURE_VERSION: s3v4
+    AWS_S3_ACCESS_KEY_ID: {secretKeyRef: {name: demo-drive-object-storage, key: AWS_ACCESS_KEY_ID}}
+    AWS_S3_SECRET_ACCESS_KEY: {secretKeyRef: {name: demo-drive-object-storage, key: AWS_SECRET_ACCESS_KEY}}
+    MEDIA_BASE_URL: https://drive-demo.__DOMAIN__
+    LOGIN_REDIRECT_URL: https://drive-demo.__DOMAIN__
+    LOGIN_REDIRECT_URL_FAILURE: https://drive-demo.__DOMAIN__
+    LOGOUT_REDIRECT_URL: https://drive-demo.__DOMAIN__
+  # the CA of the CNPG cluster of the Suite, from its Secret; the chart (startx.3) renders a secret extra volume in every Job and CronJob too
+  extraVolumes:
+    - {name: db-ca, secret: {secretName: demo-drive-database, items: [{key: ca.crt, path: ca.crt}]}}
+  extraVolumeMounts:
+    - {name: db-ca, mountPath: /etc/db-ca, readOnly: true}
+  migrate:
+    restartPolicy: Never
+  createsuperuser:
+    restartPolicy: Never
+
+frontend:
+  replicas: 1
+  image:
+    repository: lasuite/drive-frontend
+    pullPolicy: IfNotPresent
+    tag: v1.2.0
+
+# One Route per enabled ingress (host and path come from these blocks), the media ones go to the media proxy
+ingress:
+  enabled: true
+  host: drive-demo.__DOMAIN__
+ingressAdmin:
+  enabled: true
+  host: drive-demo.__DOMAIN__
+ingressMedia:
+  enabled: true
+  host: drive-demo.__DOMAIN__
+ingressMediaPreview:
+  enabled: true
+  host: drive-demo.__DOMAIN__
+# The proxy reads the real bucket: the backend signs path-style on https://s3.__REGION__.amazonaws.com (checked, see WP-0005)
+mediaProxy:
+  s3:
+    scheme: https
+    host: s3.__REGION__.amazonaws.com
+    port: 443
+    bucket: __PREFIX__-drive
+    addressing: path
+posthog:
+  ingress: {enabled: false}
+  ingressAssets: {enabled: false}

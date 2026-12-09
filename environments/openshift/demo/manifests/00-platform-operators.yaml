@@ -1,0 +1,33 @@
+# The platform namespace, the namespace of the Suite, and the Red Hat build of Keycloak operator it needs (lsn-operator checks it and never installs it; ADR-0010, ADR-0011), pinned like the dev platform
+# (../../subscriptions/rhbk.yaml): an OwnNamespace OperatorGroup and a Subscription with Manual approval and the tested CSV. `make demo-deploy` approves the one InstallPlan of that CSV.
+# No lasuite.startx.fr/* label on the namespace: lsn-operator adds lasuite.startx.fr/platform=<SuitePlatform name> itself.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: __PLATFORM_NS__
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: __SUITE_NS__
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: rhbk-operator
+  namespace: __PLATFORM_NS__
+spec:
+  targetNamespaces: [__PLATFORM_NS__]
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: rhbk-operator
+  namespace: __PLATFORM_NS__
+spec:
+  channel: stable-v26.6
+  name: rhbk-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Manual
+  startingCSV: __RHBK_CSV__

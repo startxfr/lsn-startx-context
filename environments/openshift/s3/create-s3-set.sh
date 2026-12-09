@@ -18,7 +18,7 @@
 #         CORS (PUT) for https://drive-aio.<DOMAIN> and https://messages-aio.<DOMAIN>; Secret `lasuite-s3` in `lasuite-dev-allinone`, COPIED
 #         from the one of `lasuite-dev-docs` (the same user, so the same key); with --new-key a new key of the user is created instead.
 #   demo  buckets startx-lsnsno-demo-{docs,drive,messages}; its own IAM user `lsnsno-s3-demo` (created) with the managed policy
-#         startx-lsnsno-demo-access; CORS for https://drive-demo.<DOMAIN> and https://messages-demo.<DOMAIN>; Secret `lasuite-s3` in `lasuite-demo`
+#         startx-lsnsno-demo-access; CORS for https://drive-demo.<DOMAIN> and https://messages-demo.<DOMAIN>; Secret `lasuite-s3` in `lasuite-demo-suite`
 #         with a NEW key of that user.
 # Environment (defaults in brackets): REGION [eu-north-1]  DOMAIN [apps.lsnsno.startx.fr]  KUBECONFIG [~/.kube/lsnsno.kubeconfig, never ~/.kube/config]
 #   PREFIX, IAMUSER, NAMESPACE, COPY_FROM (namespace to copy the aio Secret from, [lasuite-dev-docs]) can be overridden.
@@ -35,7 +35,7 @@ for a in "$@"; do
 done
 case $SET in
   aio)  PREFIX=${PREFIX:-startx-lsnsno-aio};  IAMUSER=${IAMUSER:-lsnsno-s3};      CREATEUSER=0; NAMESPACE=${NAMESPACE:-lasuite-dev-allinone}; HOSTSUFFIX=aio ;;
-  demo) PREFIX=${PREFIX:-startx-lsnsno-demo}; IAMUSER=${IAMUSER:-lsnsno-s3-demo}; CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-demo};         HOSTSUFFIX=demo ;;
+  demo) PREFIX=${PREFIX:-startx-lsnsno-demo}; IAMUSER=${IAMUSER:-lsnsno-s3-demo}; CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-demo-suite};   HOSTSUFFIX=demo ;;
   *) echo "usage: $0 aio|demo [--check|--dry-run|--secret-only|--no-secret|--rotate|--new-key]" >&2; exit 2 ;;
 esac
 REGION=${REGION:-eu-north-1}; DOMAIN=${DOMAIN:-apps.lsnsno.startx.fr}; COPY_FROM=${COPY_FROM:-lasuite-dev-docs}

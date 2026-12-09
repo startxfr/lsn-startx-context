@@ -1,0 +1,72 @@
+# Overlay of the Messages chart for the demo Suite (ADR-0022, WP-0013 L2): namespace __SUITE_NS__, host messages-demo.__DOMAIN__, in the ONE realm `demo` shared with Docs and Drive.
+# Installed by `make demo-deploy` (by hand until operator v0.7), on the Secrets the Suite `demo` writes. No inbound mail, no spam filter, its own dedicated OpenSearch (30-opensearch.yaml).
+# The placeholders __ ... __ are filled by the script; the PIN values of the image and of the chart (scripts/demo.sh, MESSAGES_CHART) must be set when they are published:
+# the script skips the chart while a PIN is left.
+openshift: true
+host: messages-demo.__DOMAIN__
+
+backend:
+  replicas: 1
+  # The STARTX backend (WP-0013 C3): SESSION_ENGINE configurable, print_sessions follows it. Pin the digest when the image of the new chart is published.
+  image: {repository: quay.io/startx_lsn/messages-backend, tag: PIN-0.10.0-startx.N, digest: "PIN"}
+  extraVolumes:
+    # the CA of the CNPG cluster of the Suite, from its Secret, read by libpq on every pod of the backend image (the chart renders a secret volume in the Jobs too)
+    - {name: db-ca, secret: {secretName: demo-messages-database, items: [{key: ca.crt, path: ca.crt}]}}
+  extraVolumeMounts:
+    - {name: db-ca, mountPath: /etc/db-ca, readOnly: true}
+frontend:
+  replicas: 1
+  image: {repository: ghcr.io/suitenumerique/messages-frontend, tag: main, digest: "sha256:8f7a73c3366cb59b111f09aae2a149aa201675bbbbff7f76d0e99ba75a8c6208"}
+workers:
+  pools:
+    default: {replicas: 1, queues: "management,inbound,outbound,default", concurrency: 2, resources: {}}
+    imports: {replicas: 1, queues: imports, concurrency: 1, resources: {}}
+    reindex: {replicas: 1, queues: reindex, concurrency: 1, resources: {}}
+
+# every pod of the backend image: libpq reads the TLS settings from the environment, the password and the user come from the Secret below
+envVars:
+  PGSSLMODE: verify-full
+  PGSSLROOTCERT: /etc/db-ca/ca.crt
+
+config:
+  technicalDomain: mail-demo.__DOMAIN__
+
+secrets: {existingSecret: messages-secrets}
+database:
+  host: demo-postgresql-rw.__SUITE_NS__.svc
+  name: messages
+  existingSecret: demo-messages-database
+  userKey: username
+  passwordKey: password
+redis:
+  existingSecret: demo-messages-cache          # cache and sessions, db 3, no persistence
+  urlKey: url
+celery:
+  broker:
+    existingSecret: demo-messages-durable-cache   # tasks, db 3, append-only file
+    urlKey: url
+# The dedicated OpenSearch of this namespace (30-opensearch.yaml); the URL with the admin credentials is in the Secret messages-opensearch, made by the script
+opensearch:
+  enabled: true
+  existingSecret: messages-opensearch
+  caSecret: opensearch-ca        # only ca.crt is mounted, never the CA key that sits in the same Secret
+s3:
+  endpoint: https://s3.__REGION__.amazonaws.com
+  region: __REGION__
+  bucket: __PREFIX__-messages
+  existingSecret: lasuite-s3
+
+oidc:
+  preset: keycloak
+  issuer: https://auth-demo.__DOMAIN__/realms/demo
+  internalIssuer: http://demo-keycloak-service.__PLATFORM_NS__.svc:8080/realms/demo
+  existingSecret: demo-messages-oidc
+
+ingress:
+  enabled: true
+
+# No inbound mail in the demo: no NLB, no port. Without the SMTP server there is nothing to filter.
+pymta:
+  enabled: false
+mpa:
+  enabled: false

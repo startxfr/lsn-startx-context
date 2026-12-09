@@ -1,0 +1,58 @@
+# A dedicated single-node OpenSearch for the demo Messages (as ../../lasuite-dev/messages/10-opensearch.yaml): the OpenSearch operator, the SCC `lsn-opensearch`
+# (ADR-0020), the Tuned profile and the node label are cluster prerequisites. The ServiceAccount `opensearch` and its Role and RoleBinding for the SCC come from
+# ../../opensearch/rbac-per-namespace.yaml, applied by `make demo-deploy` BEFORE this file (applied after, the operator never creates its bootstrap pod).
+# The admin Secret `opensearch-admin` is made by the script, at random, through a pipe.
+apiVersion: opensearch.org/v1
+kind: OpenSearchCluster
+metadata:
+  name: opensearch
+  namespace: __SUITE_NS__
+spec:
+  general:
+    serviceName: opensearch
+    version: 2.19.2
+    httpPort: 9200
+    setVMMaxMapCount: false
+    serviceAccount: opensearch
+    podSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      runAsNonRoot: true
+      seccompProfile: {type: RuntimeDefault}
+    drainDataNodes: false
+  dashboards:
+    enable: false
+  nodePools:
+    - component: nodes
+      replicas: 1
+      roles: ["cluster_manager", "data", "ingest"]
+      diskSize: "20Gi"
+      jvm: "-Xms1g -Xmx1g"
+      resources:
+        requests: {cpu: "1", memory: 2Gi}
+        limits: {memory: 2Gi}
+      persistence:
+        pvc:
+          accessModes: ["ReadWriteOnce"]
+  security:
+    tls:
+      transport: {generate: true}
+      http: {generate: true}
+    config:
+      adminCredentialsSecret: {name: opensearch-admin}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opensearch-in-cluster-only
+  namespace: __SUITE_NS__
+spec:
+  podSelector: {matchLabels: {opster.io/opensearch-cluster: opensearch}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: opensearch-operator

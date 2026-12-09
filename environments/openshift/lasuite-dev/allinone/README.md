@@ -15,6 +15,8 @@ separate dev `Suite`s cannot show: Keycloak keeps one session per realm, and a `
 | [drive-overlay.yaml](drive-overlay.yaml) | the Drive chart, by hand until `v0.7`, in this namespace |
 | [messages-overlay.yaml](messages-overlay.yaml) | the Messages chart, by hand until `v0.7`: no inbound mail, no spam filter, the shared OpenSearch with its own prefix |
 
+*The OpenSearch of this Messages is the one of `lasuite-dev-messages`, with its own user and role, for now. It moves to the shared OpenSearch of the platform once lsn-operator's `v0.6` work lands: the Messages of the all-in-one `Suite` will then read the operator's `<suite>-messages-search` Secret, and `opensearch-access.*` goes away.*
+
 ## Before applying (the checklist)
 
 1. **The S3 set `aio`**, by the person with AWS access: `environments/openshift/s3/create-s3-set.sh aio` (the buckets `startx-lsnsno-aio-docs`, `-drive`, `-messages`, their CORS for the `*-aio` hosts,
