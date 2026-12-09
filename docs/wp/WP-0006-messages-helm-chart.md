@@ -1,6 +1,6 @@
 # WP-0006: Messages Helm chart
 
-- Status: in progress (audit done 2026-12-09, chart not started)
+- Status: in progress (audit and chart written 2026-12-09, core running on the SNO under `restricted-v2`; pymta, OpenSearch, S3 and the login still to prove)
 - Owner: Christophe Larue
 - Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
@@ -101,7 +101,7 @@ and the repository variables `QUAY_USERNAME`, `QUAY_NAMESPACE` and the secret `Q
 
 | # | Finding | Decision |
 |---|---|---|
-| N1 | **Server-to-server calls (the D10 pattern).** pymta posts to the backend at RCPT and DATA time (`MDA_API_BASE_URL`, secret `MDA_API_SECRET`). Through the public host it would meet the self-signed router certificate on the SNO (D10), and through the backend Service the `SECURE_SSL_REDIRECT` (301, M13). The frontend Caddy sets `X-Forwarded-Proto: https` itself on `/api`, keeps the `Host`, and proxies to the backend | the door is the **frontend Service**: `MDA_API_BASE_URL=http://<fullname>-frontend/api/v1.0/`, no extra proxy. The Service host name must be in `DJANGO_ALLOWED_HOSTS` (the chart adds it). To prove on the SNO with a real inbound mail |
+| N1 | **Server-to-server calls (the D10 pattern).** pymta posts to the backend at RCPT and DATA time (`MDA_API_BASE_URL`, secret `MDA_API_SECRET`). Through the public host it would meet the self-signed router certificate on the SNO (D10). **Correction after reading the settings:** the Production configuration exempts `^api/v1.0/inbound/mta/` and `^api/v1.0/mta/` (and the heartbeats) from `SECURE_SSL_REDIRECT`, so a plain-HTTP call to the backend Service is not redirected. The frontend Caddy also sets `X-Forwarded-Proto: https` on `/api` and keeps the `Host` | **no door needed**: `MDA_API_BASE_URL=http://<backend Service>:80/api/v1.0/`, the Service host name is in `DJANGO_ALLOWED_HOSTS` (the chart adds it). Nothing else calls the backend by URL. To prove with a real inbound mail |
 | N2 | Components that do not call the backend or the frontend by a URL: the workers (database, Redis, OpenSearch, S3, rspamd Service, relay), rspamd (Redis only) | no door needed |
 | N3 | OIDC: the backend calls the provider server-side (token, JWKS, userinfo) and redirects the browser to the authorization endpoint. Same variable names as Drive (`OIDC_OP_*`, `OIDC_RP_*`) | `oidc.preset` like Drive (`keycloak`, `proconnect`, `none`) with `internalIssuer` for the server-side calls; `OIDC_CREATE_USER` is false by default and must be true for a first login (as the ansible template does); `OIDC_AUTH_REQUEST_EXTRA_PARAMS` defaults to `acr_values=eidas1`, to override with the preset (WP-0007) |
 | N4 | **Caddy trusted proxies.** `MESSAGES_FRONTEND_TRUSTED_PROXIES` is empty by default: no proxy is trusted, so behind the router the client IP is the router pod and the Django admin allowlist cannot work | `private_ranges` by default under `openshift`, values to narrow it; checked on the SNO |
@@ -128,3 +128,21 @@ and the repository variables `QUAY_USERNAME`, `QUAY_NAMESPACE` and the secret `Q
 - OpenSearch for the SNO test bed: the smoke cluster of WP-0003 was deleted (the operator, the SCC and the Tuned profile stay). A dedicated test cluster in `lsn-messages-test` (1 node, TLS, about 2.4 GiB) or the platform one when lsn-operator creates it (v0.6)? Proposal: a dedicated one now.
 - The relay for the outbound proof: SES SMTP (needs the user's AWS), or another smarthost the user has.
 - The three Quay repositories and the CI credentials above.
+
+## Progress (2026-12-09)
+
+- **Chart** `src/helm/messages` in `lsn-messages` `devel` (local commits `2f59d87b`, `b9237e70`): frontend, backend, `worker-beat` (one replica, `Recreate`), three worker pools with the scheduler disabled (`default`, `imports`, `reindex`),
+  the `migrate` and `search-index` Jobs, an optional superuser Job (off), pymta with a `LoadBalancer` Service (`externalTrafficPolicy: Local`), a metrics Service of its own, a cert-manager `Certificate` (cert and key as two files)
+  and a rollout annotation, an optional stock rspamd, Route under `openshift` (an Ingress elsewhere), `oidc.preset`, placement keys on every component, `existingSecret` for every secret, `OPENSEARCH_INDEX_PREFIX`,
+  `HOME=/tmp` and Caddy trusted proxies under `openshift`. `tests/openshift.sh`: 53 checks with `helm template` only, `helm lint` clean, a server-side dry run of every object on kind.
+  Not done yet: NetworkPolicies, a CronJob list, the `identity_sync` settings (they go through `envVars`), a Valkey subchart (the connection is a URL).
+- **Decision:** the `mpa` is written as templates of the chart (`mpa.enabled`), not as a subchart of its own: nothing to package, and the chart stays one OCI artifact.
+- **Workflows** in `lsn-messages` (`a9231a49`): `startx-chart-oci.yml` (the chart) and `startx-images-quay.yml` (the backend image, `quay.io/startx_lsn/messages-backend:<appVersion>-startx.<run>`, amd64, `runtime-prod`). They need the Quay repositories
+  `messages-backend` and `charts/messages` to exist before the first push of `devel`.
+- **SNO test bed** `lsn-messages-test` (`environments/openshift/messages-test/`): CNPG, Valkey, the Secrets, the Keycloak client secret reset. First install with the search and S3 off and pymta off, upstream `main` images by digest:
+  all pods **Running under `restricted-v2`** with an assigned UID (`1000800000`, group `root`), gunicorn works with `HOME=/tmp`, the migrate Job runs, `/`, `/api/v1.0/config/` and `/admin/login/` answer 200 through the Route,
+  and `/api/v1.0/authenticate/` redirects to the lab realm with the client `messages`.
+  Two findings fixed on the way: the backend has **no `/__lbheartbeat__/`** (404): `/__heartbeat__/` checks the database, so it is readiness and startup only and the liveness probe is a TCP one;
+  and the OpenSearch CA volume must only be mounted when the search is on.
+- **Waiting for the user:** the SCC grant for the OpenSearch ServiceAccount and the S3 Secret in `lsn-messages-test` (README of the test bed), then OpenSearch, S3, pymta and a real login.
+- **Backend suite on the fork (WP-0009):** 4592 passed, 14 failed on the first run with 2 xdist workers: 5 were my own tests asserting the plain index name under xdist (fixed in `6894a54d`), 9 fail identically on the untouched commit `b8602af0` in this local podman stack (admin pages need the collected static manifest, two end-to-end outbound tests need a mail catcher).
