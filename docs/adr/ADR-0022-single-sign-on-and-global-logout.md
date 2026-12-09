@@ -74,5 +74,9 @@ User decisions of 2026-12-09, all for `v0.6`:
 - Bad: until the `sid` fix, signing out on one device signs the user out on all their devices, in every app of the `Suite`.
 - Bad: no SSO between `Suite`s, by design; the dev lab shows SSO only in its all-in-one `Suite`.
 - Bad: a logout started at ProConnect does not reach Keycloak unless ProConnect calls it back; out of scope here (WP-0007, `v0.8`).
+- Bad, handled (found 2026-12-09 while writing the e2e): the back-channel logout needs Keycloak to trust the certificate of each app, which it calls at its
+  public host. A managed Keycloak trusts the CA of the OpenShift router (copied from `openshift-config-managed/default-ingress-cert`) and, through
+  `network.tls.trustedCASecretRef`, any other private CA; a public CA needs nothing. An external Keycloak must be given the CA of the apps by its owner
+  (lsn-operator `35c51a8`).
 - Follow-up: [WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md); an amendment of ADR-0021 for `lasuite-dev-allinone` and `lasuite-demo`; the operator tasks
   recorded in lsn-operator WP-0004 when `v0.6` starts; the WP-0010 `v0.6` row.
