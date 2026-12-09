@@ -104,9 +104,9 @@ script. Run `make help` for the list, for example
    for non-trivial changes, tests and linters passing, and pinging the product
    manager before a significant feature.
 3. If upstream keeps ADRs (Docs: `documentation/adr/ADR-NNNN-YYYYMMDD-slug.md`),
-   add or complete one in that format inside the feature branch.
-4. Merge the feature branch into `devel` (`lsn-merge`), promote `devel` to `main`
-   (`lsn-promote`), and open the PR by hand from the fork's `main` with the URL
+   add or complete one in that format on `devel`.
+4. Push `devel` once reviewed, promote it to `main` (`lsn-promote`; merge an optional
+   experiment branch first with `lsn-merge`), and open the PR by hand from the fork's `main` with the URL
    it prints. Check that the PR only carries what the team decided to contribute.
 5. Link the PR in the Work Package and track its review there.
 
