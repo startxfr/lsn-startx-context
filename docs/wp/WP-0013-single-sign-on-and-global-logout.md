@@ -32,7 +32,7 @@ all of them within seconds. An app added outside the `Suite` can join both. Prov
 Decisions and records:
 
 - [ ] The user reviews and accepts [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md).
-- [ ] Amend [ADR-0021](../adr/ADR-0021-dev-environment-naming.md):
+- [x] Amend [ADR-0021](../adr/ADR-0021-dev-environment-naming.md):
   - `lasuite-dev-allinone` (`Suite` `allinone` on platform `dev`; hosts `docs-aio`, `drive-aio`, `messages-aio` under `.apps.lsnsno.startx.fr`);
   - `lasuite-demo` (platform `demo`), the demo use case.
 - [x] Add SSO and global logout to the `v0.6` row of [WP-0010](WP-0010-release-roadmap.md).

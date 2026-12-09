@@ -1,9 +1,9 @@
 # ADR-0021: Naming of the dev environments (SNO and kind)
 
-- Status: accepted
+- Status: accepted, amended 2026-12-09 by [WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md) and [ADR-0022](ADR-0022-single-sign-on-and-global-logout.md) (an all-in-one `Suite` and a demo environment)
 - Date: 2026-12-09
 - Deciders: STARTX La Suite numérique team (user decision of 2026-12-09)
-- Related: [ADR-0010](ADR-0010-infrastructure-providers.md), [WP-0003](../wp/WP-0003-openshift-platform-baseline.md),
+- Related: [ADR-0010](ADR-0010-infrastructure-providers.md), [ADR-0022](ADR-0022-single-sign-on-and-global-logout.md), [WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md), [WP-0003](../wp/WP-0003-openshift-platform-baseline.md),
   [WP-0010](../wp/WP-0010-release-roadmap.md), the S3 package of the SNO (`environments/openshift`),
   lsn-operator ADR-0004 (SuitePlatform, Suite and app resources), ADR-0014 (Keycloak database modes and
   external levels) and ADR-0015 (infrastructure implementation for v0.4)
@@ -38,7 +38,7 @@ rejected because the dev environment must exercise the operator.
 An environment `<env>` is a `SuitePlatform` with:
 
 - a platform namespace, `lasuite-<env>`;
-- one `Suite` namespace per app, `lasuite-<env>-<app>`.
+- one `Suite` namespace per app, `lasuite-<env>-<app>` (the all-in-one `Suite` of the [amendment](#amendment-of-2026-12-09-an-all-in-one-suite-and-a-demo-environment) is the one exception).
 
 The operator itself runs in `lasuite-operator`. A future environment (`prod` or another) follows the same
 rule.
@@ -54,6 +54,7 @@ The SNO keeps only these namespaces:
 | `lasuite-dev-docs` | A `Suite`. The operator deploys Docs. |
 | `lasuite-dev-drive` | A `Suite`. The operator provides PostgreSQL, Valkey and S3. The STARTX chart is installed by hand on the Suite's Secrets until operator v0.7 (Wave 1 app resources, WP-0010). |
 | `lasuite-dev-messages` | A `Suite`, same as Drive. The chart is installed by hand until operator v0.7. |
+| `lasuite-dev-allinone` | Added 2026-12-09: a `Suite` that serves the three apps in one realm, see the [amendment](#amendment-of-2026-12-09-an-all-in-one-suite-and-a-demo-environment). |
 
 - The ad-hoc namespaces (`lsn-*-test`, `lsn-kc-test`, `lsn-kc-pg`) are removed.
 - **Hosts**: `docs-dev`, `drive-dev`, `messages-dev` and `auth-dev`, under `.apps.lsnsno.startx.fr`.
@@ -74,6 +75,19 @@ kind uses the same scheme:
 The operator's end-to-end namespaces keep the `lsn-e2e-*` names. They live on throwaway CI clusters and
 are not an environment.
 
+## Amendment of 2026-12-09: an all-in-one Suite and a demo environment
+
+Single sign-on and global logout hold between the apps of one `Suite`, one realm per `Suite` (ADR-0022, WP-0013). The `lasuite-dev` lab, with one `Suite` per app,
+cannot show them. Decided on 2026-12-09, in addition to the rules above, which do not change:
+
+- **`lasuite-dev-allinone`**: the `Suite` `allinone` on the platform `dev`, with the three apps in one realm.
+  - Hosts `docs-aio`, `drive-aio` and `messages-aio`, under `.apps.lsnsno.startx.fr`.
+  - Messages has no public inbound mail there: the inbound Service stays on `lasuite-dev-messages`.
+- **`lasuite-demo`**: the platform `demo`, with its own managed Keycloak and database, and one `Suite` with the three apps. It is deployed with
+  `make demo-deploy` and removed with `make demo-destroy` (WP-0013, L2). It is a use case to show and to try, not a lab environment of the team.
+
+The one-`Suite`-per-app namespaces of the table above stay, and keep their hosts.
+
 ## Consequences
 
 - Good: one rule for the SNO, kind and later environments. A namespace name tells its environment and its
@@ -82,7 +96,8 @@ are not an environment.
   each app is handed over to the operator as it gains support (Docs now, Drive and Messages in v0.7).
 - Good: no new AWS buckets or IAM user for the gate.
 - Bad: one `Suite` per app means one realm per app in the dev Keycloak, while a real tenant has one realm
-  for all its apps (ADR-0011). Cross-app features within one realm are not exercised on dev.
+  for all its apps (ADR-0011). Since the amendment of 2026-12-09, cross-app features within one realm are
+  exercised in the all-in-one `Suite` and in the demo, not in the per-app `Suite`s.
 - Bad: the gate shares buckets with the dev apps, so a test can leave objects behind in them.
 - Bad: the test beds, their READMEs and the WPs that name the old namespaces must be updated.
 - Follow-up:
