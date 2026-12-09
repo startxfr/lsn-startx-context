@@ -2,7 +2,7 @@
 
 - Status: ready
 - Owner: lsn-main (Claude session, coordination)
-- Created: 2026-12-07 · Updated: 2026-12-07
+- Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
   [WP-0001](WP-0001-local-kind-environment.md), [WP-0003](WP-0003-openshift-platform-baseline.md),
   [WP-0004](WP-0004-docs-chart-openshift.md) to [WP-0009](WP-0009-messages-configurable-search-index.md),
@@ -36,7 +36,7 @@ Operator releases, 2026–2027. Rules and gates: [ADR-0017](../adr/ADR-0017-rele
 | `v0.1` | Fri 2026-12-11 | | Scaffold and API types, no reconciliation: `operator-sdk init`; the six `v1alpha1` kinds (`SuitePlatform`, `Suite`, `Docs`, `Drive`, `Messages`, `FileScanner`) and their shared structs, with CEL validation; empty `SuitePlatform` and `Suite` controllers; Makefile, CI, kind e2e (operator WP-0001). Git tag only, no image published | WP-0001 (kind) starts; WP-0003 starts, SNO lab ordered | CI, kind |
 | `v0.2` | Fri 2026-12-18 | | Controllers and conditions, e2e on kind; automated release (tag, build, changelog) of the linux/amd64 image (other architectures on demand), the OLM bundle and the FBC catalog image (channel `candidate-v0`) on `quay.io/startx_lsn`; operator WP-0001 done | | CI, kind |
 | `v0.3` | Wed 2026-12-23 | | Chart engine (operator WP-0002): suite release (OCI, calendar version), render, server-side apply, inventory and prune, `pre`/main/`post` Job phases, drift correction; Docs on kind with hand-written Secrets, chart pulled by digest from `quay.io/startx_lsn/charts/docs` (delivered 2026-12-08); identity API: Keycloak database modes and external Keycloak levels, identity user guide (operator ADR-0014, added 2026-12-08; controller in `v0.5`) | Docs chart from `lsn-docs` `devel` on kind (WP-0004) | CI, kind |
-| `v0.4` | Wed 2026-12-30 | | Infrastructure components: CNPG, Valkey, external S3 (ObjectBucketClaim postponed, user decision of 2026-12-09, operator ADR-0015) (operator WP-0003) | SNO lab up, baseline on SNO (WP-0003) | CI, kind, **SNO** (from the STARTX catalog, upgrade from the previous minor) |
+| `v0.4` | Wed 2026-12-30 | **Released 2026-12-09** | Infrastructure components: CNPG, Valkey, external S3 (ObjectBucketClaim postponed, user decision of 2026-12-09, operator ADR-0015) (operator WP-0003). Done, see the notes. | SNO lab up, baseline on SNO (WP-0003); dev environment of [ADR-0021](../adr/ADR-0021-dev-environment-naming.md) | CI, kind, **SNO** (from the STARTX catalog, upgrade from the previous minor) |
 | `v0.5` | Fri 2027-01-08 | | Identity: Keycloak, realms, clients (operator WP-0004) | Realm template (WP-0007); Docs on SNO | CI, kind, SNO |
 | `v0.6` | Fri 2027-01-15 | **W0 done**, operator MVP | OpenSearch shared per platform (operator WP-0003 done); prerequisite checks as `SuitePlatform` conditions (LoadBalancer available, cert-manager or router certificate) | W0 platform complete on SNO: AWS NLB for inbound TCP (MetalLB L2 cannot work on AWS, it is tested on the compact cluster, gate 2027-02-15), user workload monitoring (WP-0003); Drive chart (WP-0005) | CI, kind, SNO |
 | `v0.7` | Fri 2027-01-29 | | Wave 1 app resources, `Suite` composition, cross-app wiring (operator WP-0005) | Messages chart and search index (WP-0006, WP-0009) | CI, kind, SNO |
@@ -117,6 +117,7 @@ and the pull requests are opened by hand (rule R5).
 - The operator MVP has about five weeks, two of them holidays. `v0.3` and `v0.4` can slip by
   a week around Christmas and New Year. This is accepted.
 - The SNO lab is needed from `v0.4`. If it is late, minors from `v0.4` wait for their gate.
+  (The lab was up in time: the `v0.4.0` gate passed on 2026-12-09.)
 - The compact cluster and OKD are needed by 2027-02-15. If they are late, `v1.0.0` moves.
 - The ADR on LiveKit exposure must be accepted before `v1.1`, or wave 2 starts late.
 - No conversion webhook is needed as long as `v1beta1` keeps the `v1alpha1` schema. Breaking
@@ -145,5 +146,27 @@ and the pull requests are opened by hand (rule R5).
     `lsn-operator-catalog@sha256:d464fa34…`. SNO lab upgraded `v0.3.0-rc.1` → `v0.3.0` (InstallPlan
     `install-jgk9k`): CSV Succeeded, `SuitePlatform` `prod` Available. The operator does not deploy Docs
     on the lab yet; the Docs chart itself runs there (WP-0004).
+  - `v0.4.0-rc.1`: tagged 2026-12-09 (pre-release). SNO lab upgraded `v0.3.0` → `v0.4.0-rc.1` through OLM
+    (InstallPlan `install-fcnpk`).
+  - `v0.4.0`: released 2026-12-09, 21 days ahead of plan (due 2026-12-30). Signed tag `v0.4.0` on
+    lsn-operator `266e3ad`; release run 48259570129, attempt 2 (attempt 1 failed on a GitHub API 502).
+    [GitHub release](https://github.com/startxfr/lsn-operator/releases/tag/v0.4.0) with `install.yaml`,
+    `catalog.yaml` and three SBOMs. Images on `quay.io/startx_lsn`, signed with cosign (keyless):
+    `lsn-operator@sha256:525c33af…`, `lsn-operator-bundle@sha256:236adbd2…`,
+    `lsn-operator-catalog@sha256:dd8d43d7…`.
+    - Content (lsn-operator ADR-0015): a `Suite` provides PostgreSQL (CloudNativePG, `verify-full`),
+      Valkey (cache and durable) and external S3 (`HeadBucket`, `ListBucket` and `GetBucketCORS` checks),
+      and writes the connection Secrets `<suite>-<app>-<connection>`. `InfrastructureReady` gates
+      `Available`. OpenSearch is only reported; it comes in `v0.6`.
+    - SNO gate: OLM upgrade `v0.4.0-rc.1` → `v0.4.0` (InstallPlan `install-fhvr2`, channel `candidate-v0`).
+      The `lasuite-dev` environment of [ADR-0021](../adr/ADR-0021-dev-environment-naming.md) is up:
+      `SuitePlatform` `dev` and the `Suite`s `docs`, `drive` and `messages`, all Available. The operator
+      deploys Docs. Drive (chart `1.2.0-startx.3`) and Messages (chart `0.1.0-startx.6`) are installed by hand
+      on the Secrets of their `Suite` until `v0.7`. The user signed in for real on the three apps, and
+      the Messages search works.
+    - kind: CI e2e green, with Docs deployed on the infrastructure of a `Suite`.
+    - lsn-operator WP-0003 step 9 is ticked; that WP stays in progress for the `v0.6` part.
+  - The lab names of the `v0.2` and `v0.3` entries (`SuitePlatform` `prod`, `lasuite-prod`) are those of the
+    time. [ADR-0021](../adr/ADR-0021-dev-environment-naming.md) replaces them with `lasuite-dev`.
 - Waves are milestones, not OLM channels (see [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md)).
 - The content of the minors is a plan. Adjust it in this WP as the work shows what fits.
