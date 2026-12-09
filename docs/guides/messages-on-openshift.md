@@ -21,6 +21,9 @@ The chart installs these components:
 
 The chart does **not** install PostgreSQL, Valkey, OpenSearch, the S3 bucket or the identity provider. You
 provide them first, then give their connection details to the chart through values and existing Secrets.
+Where lsn-operator manages the platform, it provides PostgreSQL, Valkey and the S3 Secret per `Suite`: the
+SNO dev platform works that way ([environments/openshift/lasuite-dev/messages](../../environments/openshift/lasuite-dev/messages/README.md)),
+and steps 1, 2 and 4 below then become "read the Secrets of the Suite". The values blocks stay the same.
 
 ## Before you start
 
@@ -30,7 +33,7 @@ provide them first, then give their connection details to the chart through valu
 | cert-manager | For the STARTTLS certificate of pymta. |
 | A `LoadBalancer` implementation | A cloud load balancer, or MetalLB on bare metal, for inbound mail on port 25. |
 | DNS you control | The public host of the application, the MX name, and later the DKIM, SPF and DMARC records. |
-| An authenticated SMTP relay | For outbound mail: `host:port` (587 with STARTTLS), a user name and a password. Direct delivery is not supported by the chart. |
+| An authenticated SMTP relay | For outbound mail: `host:port` (587 with STARTTLS), a user name and a password. The chart only configures `relay` mode. Without a relay, the application falls back to its own default, direct delivery to the recipients' mail servers, which needs outbound port 25 and addresses with a good reputation and which the chart neither configures nor supports. |
 | A Keycloak realm | Red Hat build of Keycloak or Keycloak, with a confidential client for Messages (step 5). |
 
 Use one namespace for the release and its data services. This guide calls it `messages`; on the lab it is
@@ -42,8 +45,11 @@ oc new-project messages
 
 ## 1. PostgreSQL
 
-Any PostgreSQL works. On the lab it is a CloudNativePG cluster named `pg`, which creates the Secret `pg-app`
-with the keys `username` and `password`. The chart reads:
+Any PostgreSQL works. In the examples it is a CloudNativePG cluster named `pg`, which creates the Secret `pg-app`
+with the keys `username` and `password`. (On the dev platform of the SNO the cluster belongs to the `Suite`: the
+Secret is `messages-messages-database`, with `host`, `port`, `dbname`, `username`, `password`, `sslmode` and `ca.crt`,
+and the connection is checked with `PGSSLMODE=verify-full` and `PGSSLROOTCERT` on the mounted `ca.crt`, set in
+the top-level `envVars`.) The chart reads:
 
 ```yaml
 database:
@@ -57,7 +63,10 @@ database:
 ## 2. Valkey
 
 One Valkey (or Redis) instance serves the cache, the sessions and the Celery broker. Turn on append-only
-persistence (AOF) so that queued tasks survive a restart:
+persistence (AOF) so that queued tasks survive a restart. (The `Suite` of the SNO dev platform has two: one
+without persistence for the cache and the sessions, `messages-messages-cache`, and one with the append-only
+file for the tasks, `messages-messages-durable-cache`; the chart takes them through `redis.existingSecret` and
+`celery.broker.existingSecret`, each with the key `url`.)
 
 ```yaml
 redis:
@@ -84,8 +93,8 @@ Helm (it has no OLM package). The OpenSearch plan is in
 
    ```bash
    sed 's/__NAMESPACE__/messages/g' rbac-per-namespace.yaml | oc apply -f -
-   oc auth can-i use scc/lsn-opensearch --as=system:serviceaccount:messages:opensearch   # yes
-   oc auth can-i use scc/lsn-opensearch --as=system:serviceaccount:messages:default      # no
+   oc auth can-i use securitycontextconstraints/lsn-opensearch -n messages --as=system:serviceaccount:messages:opensearch   # yes
+   oc auth can-i use securitycontextconstraints/lsn-opensearch -n messages --as=system:serviceaccount:messages:default      # no
    ```
 
 4. **Cluster.** Create an `OpenSearchCluster` with TLS and an admin Secret, as in
@@ -200,8 +209,10 @@ through `envVars` instead, pymta does not get it (see [Traps](#traps)).
 
 ## 7. pymta certificate
 
-pymta offers STARTTLS with a certificate from cert-manager. It reads the certificate at start, and the chart
-rolls the pods when the certificate is renewed. Point `pymta.tls.issuerRef` at an `Issuer` or
+pymta offers STARTTLS with a certificate from cert-manager. It reads the certificate **once, at start**: after a
+renewal it keeps the old one until it restarts. The chart puts a hash of the certificate in a pod annotation, so
+the next `helm upgrade` after a renewal rolls the pods; a renewal alone does not. Restart the Deployment, or use a
+reloader, if you cannot wait for the next upgrade. Point `pymta.tls.issuerRef` at an `Issuer` or
 `ClusterIssuer` that can sign the MX name. A real MX needs a certificate from a public CA. The lab used a
 self-signed `Issuer` ([20-issuer.yaml](../../environments/openshift/lasuite-dev/messages/20-issuer.yaml)), which is
 for tests only.
@@ -212,7 +223,7 @@ Pin the chart and the images **by digest**. The frontend and the backend must co
 
 | Artifact | Where |
 |---|---|
-| Chart | `oci://quay.io/startx_lsn/charts/messages`, published as `<appVersion>-startx.<n>` |
+| Chart | `oci://quay.io/startx_lsn/charts/messages`, published as `<chart version>-startx.<n>` (for example `0.1.0-startx.4`; the chart version is not the application version) |
 | Backend | `quay.io/startx_lsn/messages-backend`, which adds the OpenSearch index prefix and the multipart upload fix (see [Traps](#traps)) |
 | Frontend and pymta | the upstream `ghcr.io/suitenumerique/messages-frontend` and `messages-mta-in-py` images |
 
@@ -297,7 +308,8 @@ workstation filters outbound port 25. Port 25 itself still has to be checked fro
 
 ## 10. Outbound mail through a relay
 
-The chart supports `relay` mode only. Put the three relay settings in one Secret, so that no values file
+The chart configures `relay` mode only: with no relay set it sets no outbound variable, and the application
+uses its own default, direct delivery, which the chart does not support (see "Before you start"). Put the three relay settings in one Secret, so that no values file
 names the relay:
 
 ```bash
