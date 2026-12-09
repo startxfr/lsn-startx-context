@@ -4,7 +4,7 @@
     {
       "Sid": "ListTheBucket",
       "Effect": "Allow",
-      "Action": ["s3:ListBucket", "s3:GetBucketLocation", "s3:ListBucketMultipartUploads"],
+      "Action": ["s3:ListBucket", "s3:GetBucketLocation", "s3:ListBucketMultipartUploads", "s3:GetBucketCORS"],
       "Resource": "arn:aws:s3:::__BUCKET__"
     },
     {

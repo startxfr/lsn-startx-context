@@ -9,7 +9,7 @@ Files (drafts, for review by lsn-main before they go to the user):
 
 | File | What it is |
 |---|---|
-| `iam-policy.json` | identity policy of the one IAM user, for one bucket (one inline policy per bucket) |
+| `iam-policy.json` | identity policy of the one IAM user, for one bucket (one inline policy per bucket). `s3:GetBucketCORS` is in the bucket-level statement: it is read-only, and lsn-operator reads the CORS of the Drive and Messages buckets to check them (HeadBucket is covered by `s3:ListBucket`) |
 | `bucket-policy.json` | denies plain HTTP and TLS older than 1.2 |
 | `cors.json` | CORS for browser uploads from the SNO apps domain (Drive and Messages buckets only) |
 | `encryption.json` | default encryption SSE-S3 (AES256) |
