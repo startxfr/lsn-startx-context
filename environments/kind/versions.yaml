@@ -52,8 +52,8 @@ drive:                      # the STARTX chart of lsn-drive devel, published as 
 messages:                   # the STARTX chart of lsn-messages devel, published as OCI on quay.io/startx_lsn (ADR-0015, WP-0006)
   startx:
     chart: oci://quay.io/startx_lsn/charts/messages   # public, anonymous pull
-    version: 0.1.0-startx.4  # <chart version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
-    digest: sha256:b18a2c17e9d9cfcf267b1b29089b722cafdc19bb6691403b45c16b45f5f27c8c   # the chart is pulled by this digest; version is the readable name
+    version: 0.1.0-startx.5  # <chart version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
+    digest: sha256:9bc41c4799062a84b9ffc755c2fca2555ca4c9566ca99ceb7616907ffb19e4db   # the chart is pulled by this digest; version is the readable name
   images:                   # every image by digest; only the backend is a STARTX build (OPENSEARCH_INDEX_PREFIX, multipart upload ids), amd64
     backend: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.1, digest: "sha256:b932325542e7a4a8cdec5d68aff2599b627b8130b972848950e12c943a1a578b"}
     frontend: {repository: ghcr.io/suitenumerique/messages-frontend, tag: main, digest: "sha256:8f7a73c3366cb59b111f09aae2a149aa201675bbbbff7f76d0e99ba75a8c6208"}
