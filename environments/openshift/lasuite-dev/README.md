@@ -30,6 +30,8 @@ old lab namespaces are deleted: the SNO holds `lasuite-operator`, `lasuite-dev` 
 Still open: DNS for inbound mail from the Internet (step 5, only if the lab domain must receive real mail), NetworkPolicies (lsn-operator v0.8), and two points found on the morning of 2026-12-09, see
 [messages/README.md](messages/README.md#pitfalls-found-on-the-dev-platform): the OpenSearch operator never creates its bootstrap pod when the ServiceAccount is missing at the first reconcile, and the Celery beat dies silently when it starts before the `migrate` Job.
 
+Next: the operator `v0.5` gate replaces the hand-made Keycloak, realms and clients; the steps are in [v0.5-gate.md](v0.5-gate.md).
+
 ## Known behaviour: API outages during certificate rotation
 
 On a single-node cluster, every new revision of the `kube-apiserver` static pod stops the API for 40 s to a few minutes, so the controllers lose their leader lease and restart
