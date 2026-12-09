@@ -63,12 +63,20 @@ Reconciled with the Notes on 2026-12-09: a ticked task is shown in the Progress 
 - [x] Workaround for the hard-coded `SECURE_SSL_REDIRECT`: in-cluster callers go through the frontend Service.
       Not needed (N1): the backend exempts the MTA routes from the redirect, and pymta calls the backend Service directly.
 - [ ] CI: lint and template both profiles.
-      Only `tests/openshift.sh` exists, run by hand.
+      Written 2026-12-09, `lsn-messages` `d90d9dc0` (`.github/workflows/startx-chart-test.yml`): `helm lint --strict` and `helm template` in the kubernetes and
+      OpenShift profiles, then `tests/openshift.sh` (82 checks, all `ok` locally), on pushes to `devel` and pull requests towards `devel` that touch the chart. Tick this
+      once its first run on GitHub is green (after the push of `devel`); it does not gate the publication workflow.
 - [ ] End-to-end test on kind and on SNO.
       SNO: the four done criteria are shown. kind: login, inbound mail, search and imports are shown; outbound mail and
       rspamd are not (rspamd is off on kind).
+      Since the `v0.5` gate (2026-12-09) the SNO run also covers the sign-in on the realm that lsn-operator manages. The lab user needs a mailbox to get past
+      "No access" (made by hand, [messages/README.md](../../environments/openshift/lasuite-dev/messages/README.md)); the chart does not create one.
 - [ ] NetworkPolicies (lsn-operator, v0.8).
-- [ ] `identity_sync` settings against Keycloak (they go through `envVars`, untested).
+- [x] `identity_sync` settings against Keycloak (they go through `envVars`).
+      Tested on 2026-12-09 against the real realm `messages` and its `serviceaccount-messages` ([findings](../analysis/openshift-readiness/keycloak-v0.5-lab-findings.md), section 1): the
+      environment `IDENTITY_PROVIDER`, `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` and `KEYCLOAK_GROUP_PATH_PREFIX` (prefix `/`) created the group, the user
+      and their attributes, and `identity list-users` and `resync-all` worked, with the four `realm-management` roles. Still open: a prefix other than `/`, the TOTP role, and the chart
+      wiring: the operator now writes the Secret `<suite>-messages-identity-sync` (`url`, `realm`, `clientId`, `clientSecret`), and the overlay does not enable `identity_sync` yet.
 - [ ] Inbound mail on the real port 25 from outside (proven on port 8025 only).
 - [ ] Upstream issue and pull request ([WP-0011](WP-0011-upstream-contributions.md), after `v1.0.0`).
 
