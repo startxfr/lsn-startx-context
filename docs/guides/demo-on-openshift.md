@@ -163,23 +163,31 @@ Run it **yourself**, with an AWS profile that may create buckets and IAM users:
 ```bash
 cd ../s3
 export AWS_PROFILE=<a profile that may create buckets and IAM users>
-export PREFIX=<your own prefix>     # S3 bucket names are global: the default startx-lsnsno-demo is taken
+export PREFIX=<your own prefix>     # S3 bucket names are global to AWS: take a name nobody else uses
 export REGION=<your region>         # for example eu-west-3
 export DOMAIN=<your router domain>  # for the CORS origins, for example apps.example.com
-export KUBECONFIG=~/.kube/demo.kubeconfig   # the script defaults to the STARTX lab if you leave it out
+export KUBECONFIG=~/.kube/demo.kubeconfig   # the cluster that receives the Secret
 ./create-s3-set.sh demo --dry-run   # prints what it would do
-./create-s3-set.sh demo             # buckets, CORS, IAM user and policy, and the Secret if the namespace exists
+./create-s3-set.sh demo             # prints the plan and asks for 'yes'; then buckets, CORS, IAM user and policy, and the Secret if the namespace exists
 ./create-s3-set.sh demo --check     # read only report
 ```
 
+For the set `demo`, the script **requires** `PREFIX`, `DOMAIN` and `KUBECONFIG` and stops with an example if one is
+missing. The STARTX lab values (the prefix `startx-lsnsno-demo`, its domain and kubeconfig) are used only when
+`KUBECONFIG` points at the STARTX lab cluster; on any other cluster nothing is taken by default. Before it creates
+anything, the script prints the buckets, the CORS origins, the IAM user and the cluster that receives the Secret, and
+asks you to type `yes` (`CONFIRM=yes` skips the question).
+
 Use the **same `PREFIX` and `REGION`** when you run `make demo-deploy` below: it builds the bucket names
-from them. If the namespace `lasuite-demo-suite` does not exist yet, the script stops after the buckets
+from them, and `S3_ENDPOINT` names the S3 service (default `https://s3.<REGION>.amazonaws.com`; set it for another
+S3-compatible service). If the namespace `lasuite-demo-suite` does not exist yet, the script stops after the buckets
 and tells you so; the first `make demo-deploy` creates the namespace, and then you run
 `NAMESPACE=lasuite-demo-suite ./create-s3-set.sh demo --secret-only` (see [Deploy](#deploy)). The key goes from
 `aws` into `oc` through a pipe: it is never printed or written to a file.
 
-For a bucket service other than AWS S3, the buckets, CORS and key are the same; the endpoint is written in
-the `Suite` manifest (see [Known limits](#known-limits)).
+For an S3 service other than AWS, the buckets, CORS and key are the same: create them yourself (the script uses the
+AWS CLI, see [Known limits](#known-limits)), make the Secret `lasuite-s3` with the keys `AWS_ACCESS_KEY_ID` and
+`AWS_SECRET_ACCESS_KEY`, and export `S3_ENDPOINT` for `make demo-deploy`.
 
 #### The charts of Drive and Messages
 
@@ -201,7 +209,9 @@ shape and the values the lab runs). The digest of a chart version is that of its
 ## Deploy
 
 All commands run in `environments/openshift/demo` (`cd` back there if you came from the S3 section), with
-`KUBECONFIG` set, and with the same `PREFIX`, `REGION` and chart variables exported.
+`KUBECONFIG` set, and with the same `PREFIX`, `REGION` and chart variables exported (and `S3_ENDPOINT` if you do not
+use AWS S3). The `make` targets are `demo-preflight`, `demo-deploy`, `demo-status`, `demo-mailbox` and
+`demo-destroy`; `make help` lists them.
 
 **1. Check the prerequisites.** Read only; it lists what is missing:
 
@@ -236,7 +246,8 @@ In order, it:
    Messages and the OpenSearch cluster, then waits for the realm and its clients, for Docs (`Available`) and for
    OpenSearch;
 5. installs the Drive and Messages charts, when pinned;
-6. creates the user `demo` in the realm, and the Messages mailbox of that user.
+6. creates the user `demo` in the realm. The Messages mailbox of that user cannot exist yet (see below): the
+   script ends with a **NEXT** block that tells you the one step left by hand.
 
 Each wait lasts up to 15 minutes (`TIMEOUT`, in seconds). A first run pulls images and creates volumes, so
 expect several minutes.
@@ -273,16 +284,17 @@ Use one browser profile, and open the apps in separate tabs.
 2. **Open the other apps: no prompt.** In new tabs, open `https://drive-demo.<domain>` and
    `https://messages-demo.<domain>`. Each opens signed in, with no password and no click on a sign-in button:
    the apps ask Keycloak silently, and Keycloak already knows your session (this is the silent login).
-3. **Give the user a mailbox in Messages.** Messages shows *No access* until the user has a mailbox, and the
-   user does not exist in Messages before the first sign-in, so the script could not make it earlier. Now that
-   you have opened Messages once, run the script again; it creates the mailbox `demo@demo.example.com` and
-   gives you access:
+3. **Give the user a mailbox in Messages.** When you opened Messages in step 2, it showed *No access*: this is
+   expected. Messages creates its user at the first sign-in, and the mailbox needs that user, so the script
+   could not make the mailbox earlier (the **NEXT** block at the end of `make demo-deploy` says the same). Now that
+   the user exists, create the mailbox `demo@demo.example.com` and give the user access:
 
    ```bash
-   CONFIRM=yes make demo-deploy
+   make demo-mailbox                 # idempotent
    ```
 
-   Reload Messages: the mailbox appears.
+   or run `CONFIRM=yes make demo-deploy` again, which ends with the same step. Reload Messages: the mailbox
+   appears.
 4. **Sign out of one app.** In Drive, sign out.
 5. **The others ask again.** Within seconds, switch to the Docs and Messages tabs and act (reload, or
    open a document): both send you back to the sign-in page. Keycloak told each app, one by one, that the session
@@ -338,9 +350,9 @@ From the README of the demo, "Not tested yet", and from the scripts:
   pod (`demo-keycloak-0`) that the script uses to create the user.
 - **OpenShift only, not OKD.** The RHBK operator comes from the Red Hat catalog. OKD has no equivalent in the
   demo.
-- **AWS S3 only, as written.** The `Suite` manifest names the endpoint `https://s3.<REGION>.amazonaws.com`,
-  and `create-s3-set.sh` uses the AWS CLI. For another S3 service, edit the endpoint in
-  `manifests/20-suite.yaml` and create the buckets, CORS and Secret yourself.
+- **The S3 helper is for AWS.** `create-s3-set.sh` uses the AWS CLI. The demo itself takes any S3-compatible
+  endpoint through `S3_ENDPOINT`, but for another service you create the buckets, their CORS, the key and the
+  Secret `lasuite-s3` yourself.
 - **Drive and Messages are installed by the script**, from charts you pin, until lsn-operator `v0.7`. Without
   the pins they are skipped.
 - **Messages has no inbound mail** in the demo: the SMTP server and the spam filter are off in the overlay, so
