@@ -62,10 +62,10 @@ Reconciled with the Notes on 2026-12-09: a ticked task is shown in the Progress 
 - [x] `openshift` flag, Routes and `oidc.preset`, following the common contract.
 - [x] Workaround for the hard-coded `SECURE_SSL_REDIRECT`: in-cluster callers go through the frontend Service.
       Not needed (N1): the backend exempts the MTA routes from the redirect, and pymta calls the backend Service directly.
-- [ ] CI: lint and template both profiles.
+- [x] CI: lint and template both profiles.
       Written 2026-12-09, `lsn-messages` `d90d9dc0` (`.github/workflows/startx-chart-test.yml`): `helm lint --strict` and `helm template` in the kubernetes and
-      OpenShift profiles, then `tests/openshift.sh` (82 checks, all `ok` locally), on pushes to `devel` and pull requests towards `devel` that touch the chart. Tick this
-      once its first run on GitHub is green (after the push of `devel`); it does not gate the publication workflow.
+      OpenShift profiles, then `tests/openshift.sh` (82 checks, all `ok` locally), on pushes to `devel` and pull requests towards `devel` that touch the chart. First run green on 2026-12-09 (run 48385195369, all steps `success`);
+      it does not gate the publication workflow.
 - [ ] End-to-end test on kind and on SNO.
       SNO: the four done criteria are shown. kind: login, inbound mail, search and imports are shown; outbound mail and
       rspamd are not (rspamd is off on kind).
