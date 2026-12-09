@@ -125,7 +125,7 @@ Classified by popularity, product maturity, Helm maturity and OpenShift effort (
 
 | Wave | Content | Gate |
 |---|---|---|
-| **W0, platform** | CNPG, Valkey, RHBK, S3 (ODF OBC or external), OpenSearch, cert-manager, MetalLB, user workload monitoring | Platform baseline on SNO and compact ([WP-0003](../../wp/WP-0003-openshift-platform-baseline.md)) |
+| **W0, platform** | CNPG, Valkey, RHBK, S3 (ODF OBC or external), OpenSearch, cert-manager, MetalLB, user workload monitoring | Platform baseline on SNO ([WP-0003](../../wp/WP-0003-openshift-platform-baseline.md)), compact and OKD ([WP-0012](../../wp/WP-0012-openshift-baseline-compact-okd.md)) |
 | **W1, MVP** | **docs, drive (no WOPI), messages (relay out, MetalLB in, rspamd without antivirus), file-scanner** | Charts patched in forks; Messages chart written |
 | W2 | people, menshen + find, meet + LiveKit | LiveKit exposure ADR; People claims |
 | W3 | conversations, dictaphone, meet-whisperx (GPU), transfers, projects, calendars, contacts, Collabora, ClamAV for Messages | LLM/GPU platform; charts to write; SCC exceptions |

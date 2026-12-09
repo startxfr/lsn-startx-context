@@ -43,4 +43,4 @@ Chosen option 3.
 - Good: SNO keeps the test cluster cheap.
 - Bad: OKD has no Red Hat operators, so every Red Hat building block needs a community equivalent
   ([ADR-0010](ADR-0010-infrastructure-providers.md)).
-- Follow-up: [WP-0003](../wp/WP-0003-openshift-platform-baseline.md) builds the SNO and compact baselines.
+- Follow-up: [WP-0003](../wp/WP-0003-openshift-platform-baseline.md) builds the SNO baseline, [WP-0012](../wp/WP-0012-openshift-baseline-compact-okd.md) the compact and OKD ones.

@@ -70,8 +70,8 @@ Exit status: 0 when there is no FAIL (warnings allowed).
 ## 3. Decisions of 2026-12-08 (lsn-main) and open points
 
 1. **MetalLB L2 cannot work on AWS.** A VPC does not forward ARP and gives no spare IPs in the node
-   subnet, and the preflight says so on any cloud platform. Decided: the port 25 task of WP-0003 tests the
-   **AWS NLB** on the SNO, as a write, only after `lsn-main` has validated the preflight output:
+   subnet, and the preflight says so on any cloud platform. Decided: the port 25 test on the SNO (WP-0003) uses the
+   **AWS NLB**; the MetalLB L2 test is in [WP-0012](../../docs/wp/WP-0012-openshift-baseline-compact-okd.md). The NLB test is a write, applied only after `lsn-main` has validated the preflight output:
    - a `Service` of type `LoadBalancer` with `service.beta.kubernetes.io/aws-load-balancer-type: nlb` and
      `externalTrafficPolicy: Local`, `port: 25`, `targetPort: 2525` (a non-root pod cannot bind 25), in front of
      a throwaway TCP echo pod in its own namespace;
@@ -79,7 +79,7 @@ Exit status: 0 when there is no FAIL (warnings allowed).
      sees the client address; then the namespace is deleted;
    - outbound port 25 is blocked by default on EC2: the SMTP relay on 587 (SES) is a separate test.
 2. **Where does the compact lab run?** Not decided by the user. To settle before the `v1.0.0-rc.1` gate
-   (2027-02-15). MetalLB L2 needs a bare-metal or vSphere lab; AWS cannot provide one. Recorded in WP-0003.
+   (2027-02-15). MetalLB L2 needs a bare-metal or vSphere lab; AWS cannot provide one. Recorded in [WP-0012](../../docs/wp/WP-0012-openshift-baseline-compact-okd.md).
 3. **The default router** on an IPI install on AWS publishes through a Classic ELB unless the IngressController
    asks for an NLB: the preflight shows `awsLB`. No change, to be aware of.
 4. **RHBK placement** (answer of lsn-operator, its ADR-0005, ADR-0007, ADR-0010): the Keycloak CR lives in the
