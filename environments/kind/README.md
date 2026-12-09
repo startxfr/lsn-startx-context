@@ -37,6 +37,41 @@ make down        # delete everything
 
 `KIND_CLUSTER` (default `lsn`) changes the cluster name; the kubectl context is `kind-<name>`.
 
+## Start from scratch
+
+```bash
+cd environments/kind
+make down          # delete the cluster and the registry
+make doctor        # read-only: memory, ports, cgroups
+make up            # or make up-bare
+```
+
+`make down` removes:
+
+- the kind cluster `KIND_CLUSTER` (default `lsn`): its node container `lsn-control-plane`, with every
+  pod, volume and Secret in it, and the kubectl context `kind-lsn` from `~/.kube/config` (kind does it);
+- the container `kind-registry`, so **the images pushed to `localhost:5001` are gone**: the next `make up`
+  pulls the chart images again, and an image you built and pushed there must be pushed again. The anonymous
+  volume of the registry stays behind, usually empty (`podman volume ls`; remove it by name, and do not run
+  `podman volume prune` when other stacks keep data in volumes).
+
+It keeps, on purpose or by limit:
+
+- `.tls/`, the mkcert certificate (git-ignored): delete the folder to get a new one;
+- the mkcert root CA in your trust stores, the Helm repositories of your user configuration, and the images
+  that podman already pulled (`kindest/node`, `registry`), which make the next start faster;
+- everything that is not this environment: the cluster `lsn-operator-e2e` (the operator's e2e tests create
+  and delete it themselves), the containers of other stacks, and the kubeconfigs of other clusters.
+
+Check the result:
+
+```bash
+kind get clusters                                  # no lsn
+podman ps -a --format '{{.Names}}\t{{.Status}}'    # no lsn-control-plane, no kind-registry
+kubectl config get-contexts -o name | grep kind-lsn   # nothing
+free -h                                            # memory released
+```
+
 ## What you get
 
 | Service | Address | Login |
@@ -139,7 +174,7 @@ Backends in namespace `lasuite-dev` (the platform namespace of the dev layout, [
 - ingress-nginx is reached through NodePorts 30080/30443 mapped to host ports 80/443, not through
   `hostPort` as in the upstream kind guide: with rootless podman, the `hostPort` rule for port 443 also
   caught pod traffic to the API server service (`10.96.0.1:443`), and the controller never started.
-- Start again from scratch: `make down && make up`.
+- Start again from scratch: [Start from scratch](#start-from-scratch).
 - Helm repositories are added to your user Helm configuration by helmfile
   (`ingress-nginx`, `dev-backend`, `docs`).
 
