@@ -120,6 +120,7 @@ script. Run `make help` for the list, for example
 | [startxfr/lsn-people](https://github.com/startxfr/lsn-people) | [suitenumerique/people](https://github.com/suitenumerique/people) |
 | [startxfr/lsn-conversations](https://github.com/startxfr/lsn-conversations) | [suitenumerique/conversations](https://github.com/suitenumerique/conversations) |
 | [startxfr/lsn-messages](https://github.com/startxfr/lsn-messages) | [suiteterritoriale/messages](https://github.com/suiteterritoriale/messages) |
+| [startxfr/lsn-django-lasuite](https://github.com/startxfr/lsn-django-lasuite) | [suitenumerique/django-lasuite](https://github.com/suitenumerique/django-lasuite) |
 
 The source of truth is [`forks.tsv`](../forks.tsv); update this table when a fork is added.
 
