@@ -178,6 +178,13 @@ and the pull requests are opened by hand (rule R5).
       about 60 s); an e2e test that uninstalls and reinstalls CloudNativePG under a `Suite`.
     - SNO: OLM upgrade `v0.4.0` → `v0.4.1` (InstallPlan `install-gbkjd`). `SuitePlatform` `dev`, the three
       `Suite`s and Docs stayed `Available`.
+  - `v0.5`, progress on 2026-12-09 (not a release): tasks T5 to T10 of lsn-operator
+    [WP-0004](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0004-identity.md) are done on
+    lsn-operator `devel`: the gocloak client (lsn-operator ADR-0016, accepted), the managed Keycloak with its
+    CloudNativePG database, the bootstrap, the realms, the clients and the Docs rollout. Left: T11 (the other
+    identity modes), T12 (the kind e2e, in progress), the S3 backup (waiting for the user's bucket), then
+    `v0.5.0-rc.1` and the SNO gate, run by the
+    [v0.5 gate runbook](../../environments/openshift/lasuite-dev/v0.5-gate.md).
   - The lab names of the `v0.2` and `v0.3` entries (`SuitePlatform` `prod`, `lasuite-prod`) are those of the
     time. [ADR-0021](../adr/ADR-0021-dev-environment-naming.md) replaces them with `lasuite-dev`.
 - Waves are milestones, not OLM channels (see [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md)).

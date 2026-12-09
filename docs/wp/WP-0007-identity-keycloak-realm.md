@@ -62,11 +62,22 @@ is the ceiling.
 - [x] First-login flow: import `usual_name` into `lastName`, and the `siret` and role attributes.
       Keep "detect existing user" on, since `sub` is pairwise and links depend on the client.
       Done on a fake upstream 2026-12-08 (`lastName` and `siret` filled, an existing account detected); the role attribute (`proconnect:roles`) is not defined yet. To repeat with the real ProConnect.
-- [ ] T1 (lsn-assist): check every app with `oidc.preset: keycloak`. For `v0.5` in private mode; the
+- [x] T1 (lsn-assist): check every app with `oidc.preset: keycloak`. For `v0.5` in private mode; the
       public-sector mode follows with ProConnect in `v0.6`.
       For Messages: run `identity_sync` with `FEATURE_MAILDOMAIN_MANAGE_TOTP` off.
-- [ ] T2 (lsn-assist): a reference dump of the hand-made realms `docs`, `drive` and `messages` of
+      Done 2026-12-09, see [keycloak-v0.5-lab-findings.md](../analysis/openshift-readiness/keycloak-v0.5-lab-findings.md):
+      the three apps work with `oidc.preset: keycloak` in private mode; the Messages full-name gap was
+      fixed in chart `0.1.0-startx.7`; `identity_sync` works with TOTP management off.
+- [x] T2 (lsn-assist): a reference dump of the hand-made realms `docs`, `drive` and `messages` of
       `lasuite-dev`, to compare with what the operator creates at the `v0.5` gate.
+      Done 2026-12-09, see [keycloak-realm-reference.md](../analysis/openshift-readiness/keycloak-realm-reference.md):
+      the authenticator configurations came out empty from the import, so the operator sets them through the
+      Admin API and reads them back.
+- [ ] The operator does what the template did: lsn-operator
+      [WP-0004](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0004-identity.md) T6 to T10
+      (managed Keycloak, bootstrap, realms, clients, Docs rollout) are pushed on lsn-operator `devel` (2026-12-09),
+      not released yet. Gate runbook: [v0.5-gate.md](../../environments/openshift/lasuite-dev/v0.5-gate.md).
+      The user chose option A on 2026-12-09: the managed Keycloak replaces the hand-made one at the gate.
 
 Moved to `v0.6` (user decision, 2026-12-09):
 
