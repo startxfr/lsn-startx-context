@@ -200,6 +200,22 @@ and the pull requests are opened by hand (rule R5).
       clients; a client deleted in the console came back with a new secret and Docs rolled; a setting changed by
       hand was set back; `ProviderMissing` checked without the RHBK Subscription. The user signed in as `docs1` on
       the three apps (Messages needed a lab mailbox, created by lsn-assist).
+    - T11 lab proofs (after the release, on `v0.5.0`): every database mode and external level of the `v0.5`
+      done criteria now has an e2e or a lab proof. All the modes passed on the SNO through the operator, see
+      [keycloak-v0.5-lab-findings.md](../analysis/openshift-readiness/keycloak-v0.5-lab-findings.md#5-t11-proofs-the-database-modes-and-the-external-keycloak-through-the-operator-2026-12-09-v050).
+      They led to `v0.5.1`.
+  - `v0.5.1`: released 2026-12-09, a patch after the lab proofs of the T11 modes, not a pre-release. Signed
+    tag `v0.5.1` on lsn-operator `a3d3d7b`; release run 48387719831.
+    [GitHub release](https://github.com/startxfr/lsn-operator/releases/tag/v0.5.1) with five assets. Images on
+    `quay.io/startx_lsn`, signed with cosign (keyless): `lsn-operator@sha256:042e7572…`,
+    `lsn-operator-bundle@sha256:6d06523f…`, `lsn-operator-catalog@sha256:095622b0…`.
+    - Content: a managed Keycloak is rechecked every three minutes, so a role removed from the customer's
+      CloudNativePG cluster comes back; the `Keycloak` resource is written as `v2beta1`, which both RHBK
+      26.6.9 and the community operator 26.6.4 store; `make changelog` only prepends; the docs are refreshed
+      for `v0.5`; the notes correct the backup wording: the S3 backup comes in `v0.8`, with the Barman Cloud
+      plugin.
+    - SNO: OLM upgrade `v0.5.0` → `v0.5.1` (InstallPlan `install-8qntn`). Keycloak did not restart, and the
+      `Suite`s and Docs stayed `Available`.
   - The lab names of the `v0.2` and `v0.3` entries (`SuitePlatform` `prod`, `lasuite-prod`) are those of the
     time. [ADR-0021](../adr/ADR-0021-dev-environment-naming.md) replaces them with `lasuite-dev`.
 - Waves are milestones, not OLM channels (see [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md)).
