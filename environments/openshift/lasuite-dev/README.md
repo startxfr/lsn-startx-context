@@ -15,21 +15,22 @@ Hosts are under `apps.lsnsno.startx.fr`. S3: the three lab buckets and the IAM u
 `retired-test-beds/` is the record of the old lab (`lsn-docs-test`, `lsn-drive-test`, `lsn-messages-test`, `lsn-kc-test`, `lsn-kc-pg`, `lasuite-prod`): the scripts there name namespaces that no longer exist.
 `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell of the work only, never `~/.kube/config`.
 
-## State (2026-12-09, night)
+## State (2026-12-09, morning)
 
-lsn-operator v0.4.0-rc.1 runs on the SNO: `SuitePlatform` `dev`, and the `Suite`s `docs`, `drive` and `messages` have written their Secrets. The old `SuitePlatform` `prod` is deleted.
+lsn-operator v0.4.0-rc.1 runs on the SNO: `SuitePlatform` `dev`, and the `Suite`s `docs`, `drive` and `messages` are all `Available` (no `Degraded` condition) since the IAM policies were fixed. The old `SuitePlatform` `prod` and the
+old lab namespaces are deleted: the SNO holds `lasuite-operator`, `lasuite-dev` and `lasuite-dev-{docs,drive,messages}`.
 
-| App | Proven on the dev platform (night of 2026-12-09) | Not proven |
-|---|---|---|
-| Keycloak | Ready at https://auth-dev.apps.lsnsno.startx.fr; realms `docs`, `drive`, `messages`; the three apps redirect to their realm | a real sign-in (needs the lab user's password, a step for the user) |
-| Docs (operator) | `/` and `/api/v1.0/config/` 200; attachment through the media proxy 200 with a session, 403 without, one `nosniff`; the collaboration WebSocket answers 101 | sign-in |
-| Drive (chart by hand) | chart `1.2.0-startx.3`; PostgreSQL verified (`PGSSLMODE=verify-full`) and migrated; media 200 with a session, 403 without, on the real bucket; upload 200 | sign-in; the Suite stays `Degraded` until the S3 policy is fixed |
-| Messages (chart by hand) | chart `0.1.0-startx.5`, STARTX backend image; PostgreSQL verified; the Suite Secrets; inbound mail through the NLB on port 8025 delivered; a GTUBE mail stored as spam and a clean one not (rspamd, Valkey and unbound under `restricted-v2`); import `PUT` and multipart (AWS upload id with a dot) on the real bucket, CORS preflight from `messages-dev` | search (OpenSearch waits for the SCC grant), sign-in, the `search-index` Job |
+| App | Proven on the dev platform (2026-12-09) |
+|---|---|
+| Keycloak | Ready at https://auth-dev.apps.lsnsno.startx.fr; realms `docs`, `drive`, `messages`; **a real sign-in as `docs1` on each of the three apps, done by the user** |
+| Docs (operator) | sign-in; `/` and `/api/v1.0/config/` 200; attachment through the media proxy 200 with a session, 403 without, one `nosniff`; the collaboration WebSocket answers 101 |
+| Drive (chart by hand) | chart `1.2.0-startx.3`; sign-in; PostgreSQL verified (`PGSSLMODE=verify-full`) and migrated; media 200 with a session, 403 without, on the real bucket; upload 200; Suite `Available` |
+| Messages (chart by hand) | chart `0.1.0-startx.5`, STARTX backend image; sign-in; PostgreSQL verified; the Suite Secrets; inbound mail through the NLB on port 8025 delivered; a GTUBE mail stored as spam and a clean one not (rspamd, Valkey and unbound under `restricted-v2`); import `PUT` and multipart (AWS upload id with a dot) on the real bucket, CORS preflight from `messages-dev`; **search**: the `search-index` Job created the index `messages` on the dedicated OpenSearch (TLS, CA from the Secret), a mail delivered through the NLB is found by the API search within 30 s (periodic reindex) and an unknown word finds nothing; Suite `Available` |
 
-Waiting: the two steps for the user below; then re-run the `search-index` Job and the search proof for Messages. The namespaces `lasuite-prod`, `lsn-docs-test`, `lsn-drive-test`, `lsn-messages-test`, `lsn-kc-test` and `lsn-kc-pg`
-still exist: the permission check of the assistant's session refused to delete them (destructive), so the user does it (step 3).
+Still open: DNS for inbound mail from the Internet (step 5, only if the lab domain must receive real mail), NetworkPolicies (lsn-operator v0.8), and two points found on the morning of 2026-12-09, see
+[messages/README.md](messages/README.md#pitfalls-found-on-the-dev-platform): the OpenSearch operator never creates its bootstrap pod when the ServiceAccount is missing at the first reconcile, and the Celery beat dies silently when it starts before the `migrate` Job.
 
-## Morning checklist for the person with AWS and cluster-admin access
+## Morning checklist for the person with AWS and cluster-admin access (steps 1 to 4 done on 2026-12-09, kept as the record of what was needed)
 
 1. **AWS, once** (the profile that created the buckets): give `lsnsno-s3` the right to read the CORS of the buckets, which lsn-operator checks. Today `s3:GetBucketCORS` is denied on the three buckets:
 
@@ -51,7 +52,7 @@ still exist: the permission check of the assistant's session refused to delete t
    oc auth can-i use securitycontextconstraints/lsn-opensearch -n lasuite-dev-messages --as=system:serviceaccount:lasuite-dev-messages:opensearch   # yes
    ```
 
-   The OpenSearch cluster is already applied: its pods start as soon as the ServiceAccount exists.
+   Apply this **before** the OpenSearch cluster: applied after, the cluster stays without its bootstrap pod and must be deleted and applied again (see [messages/README.md](messages/README.md#pitfalls-found-on-the-dev-platform)).
 
 3. **Delete the retired namespaces** (the assistant's session may not; everything in them is a throwaway lab, and the dev apps above replace it). `lasuite-prod` holds only the unused RHBK operator and the first copy of `lasuite-s3` (the three dev namespaces have their own):
 

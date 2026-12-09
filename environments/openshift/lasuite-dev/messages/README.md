@@ -13,10 +13,21 @@ The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets
 
 ## Order
 
-1. `oc apply -f 20-issuer.yaml -f 10-opensearch.yaml` and `./secrets.sh` (done on 2026-12-09). The OpenSearch pods wait for the ServiceAccount `opensearch`: the user grants it the SCC (step 2 of the
-   morning checklist in [../README.md](../README.md)).
+1. The user grants the SCC to the ServiceAccount `opensearch` (step 2 of the checklist in [../README.md](../README.md)), **then** `oc apply -f 20-issuer.yaml -f 10-opensearch.yaml` and `./secrets.sh`
+   (done on 2026-12-09, in the wrong order: see the first pitfall below).
 2. `messages-oidc` comes from `../keycloak/realms.sh`; `lasuite-s3` is copied by the user; the Suite writes `messages-messages-database` (`host`, `port`, `dbname`, `username`, `password`, `sslmode`, `ca.crt`),
    `messages-messages-cache` and `messages-messages-durable-cache` (`url`), `messages-messages-object-storage`.
 3. Install the chart: the command at the top of `messages-overlay.yaml`, with the source range of the NLB set to the address you test from (never committed).
 4. The checks: sign-in through the realm `messages`; an inbound mail through the NLB on port 8025 (a mailbox must exist: create the mail domain and a mailbox in a Django shell or in the admin), found by the
    search; an import `PUT` to the bucket and a multipart upload; a GTUBE mail stored as spam and a clean one not (rspamd).
+
+## Pitfalls found on the dev platform
+
+- **The OpenSearch operator (3.0.0) creates the bootstrap pod `opensearch-bootstrap-0` only at the first reconcile.** The cluster was applied before the ServiceAccount `opensearch` and its SCC grant existed:
+  the StatefulSet could not create its pod, the bootstrap pod was never created afterwards, and `opensearch-nodes-0` waited for ever for the cluster manager `opensearch-bootstrap-0` ("cluster-manager not
+  discovered yet", then a failed startup probe). Nothing in the status says so. The way out, while the cluster holds no data: `oc delete opensearchcluster opensearch`, delete the PVC
+  `data-opensearch-nodes-0` and the Pending `opensearch-bootstrap-data`, apply `10-opensearch.yaml` again (pods Ready in about four minutes). Grant the SCC first, then apply.
+- **The Celery beat dies silently when it starts before the schema exists.** In the chart the beat is a worker with the embedded scheduler (`python worker.py --queues=management`), started at the same time as
+  the `migrate` Job. On a first install the scheduler process failed on `django_celery_beat_crontabschedule` (`UndefinedTable`), the worker around it stayed `Running` and Ready, and no periodic task ran (no
+  `process-pending-reindex`, so a delivered mail was never indexed). `oc rollout restart deploy/messages-worker-beat` after the `migrate` Job fixes it. A chart fix (an init container waiting for
+  `migrate --check`) is proposed to lsn-main, not made.
