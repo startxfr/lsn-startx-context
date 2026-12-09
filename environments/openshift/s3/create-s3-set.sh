@@ -25,7 +25,8 @@
 #   The lab defaults (PREFIX startx-lsnsno-demo, DOMAIN apps.lsnsno.startx.fr, KUBECONFIG) are for the STARTX lab only. S3 bucket names are global to AWS: for `demo` on any other
 #   cluster, PREFIX (a name nobody else uses), DOMAIN (the router wildcard domain of the cluster) and KUBECONFIG must be set explicitly, and the script prints them and asks for
 #   confirmation (CONFIRM=yes to skip). `demo` uses the lab defaults only when KUBECONFIG points at the lab cluster (https://api.lsnsno.startx.fr:6443).
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "FAILED (exit $?) at line $LINENO: $BASH_COMMAND" >&2' ERR
 
 SET=${1:-}; [ $# -gt 0 ] && shift || true
 CHECK=0 DRY=0 SECRETONLY=0 NOSECRET=0 ROTATE=0 NEWKEY=0
@@ -69,6 +70,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 say() { printf '\033[1m== %s\033[0m\n' "$*"; }
 ok()  { printf '   ok: %s\n' "$*"; }
 run() { if [ "$DRY" = 1 ]; then printf '   [dry-run] %s\n' "$*"; else "$@"; fi; }
+done_ok() { [ "$DRY" = 1 ] || ok "$*"; }
 runq() { if [ "$DRY" = 1 ]; then printf '   [dry-run] %s\n' "$*"; else "$@" >/dev/null; fi; }
 need() { command -v "$1" >/dev/null || { echo "missing command: $1" >&2; exit 1; }; }
 bucket() { echo "$PREFIX-$1"; }
@@ -121,18 +123,21 @@ if [ "$SECRETONLY" = 0 ]; then
   say "1. Buckets: private, ACLs disabled, encrypted, TLS 1.2 only, abandoned multipart uploads aborted; CORS on drive and messages"
   for a in "${APPS[@]}"; do b=$(bucket $a)
     if bucket_exists "$b"; then ok "$b already exists, settings applied again"
-    else runq aws s3api create-bucket --bucket "$b" --region "$REGION" --create-bucket-configuration "LocationConstraint=$REGION"; fi
+    else runq aws s3api create-bucket --bucket "$b" --region "$REGION" --create-bucket-configuration "LocationConstraint=$REGION"; done_ok "created bucket $b ($REGION)"; fi
     run aws s3api put-public-access-block --bucket "$b" --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
     run aws s3api put-bucket-ownership-controls --bucket "$b" --ownership-controls 'Rules=[{ObjectOwnership=BucketOwnerEnforced}]'
     run aws s3api put-bucket-policy --bucket "$b" --policy "$(fill "$b" bucket-policy.json)"
     run aws s3api put-bucket-encryption --bucket "$b" --server-side-encryption-configuration "file://$HERE/encryption.json"
     runq aws s3api put-bucket-lifecycle-configuration --bucket "$b" --lifecycle-configuration "file://$HERE/lifecycle.json"
-    if [ "$a" != docs ]; then run aws s3api put-bucket-cors --bucket "$b" --cors-configuration "$(cors_for "$a")"; fi
+    done_ok "$b: public access blocked, ACLs disabled, TLS-only policy, SSE-S3, lifecycle"
+    if [ "$a" != docs ]; then run aws s3api put-bucket-cors --bucket "$b" --cors-configuration "$(cors_for "$a")"; done_ok "$b: CORS (PUT) for https://$a-$HOSTSUFFIX.$DOMAIN"; fi
+    # read back: a bucket that is not there is a failure, not a silence
+    [ "$DRY" = 1 ] || bucket_exists "$b" || { echo "   the bucket $b does not answer after its creation: stop" >&2; exit 1; }
   done
 
   say "2. IAM: one managed policy for the three buckets, attached to $IAMUSER"
   if user_exists; then ok "user $IAMUSER exists"
-  elif [ "$CREATEUSER" = 1 ]; then runq aws iam create-user --user-name "$IAMUSER"
+  elif [ "$CREATEUSER" = 1 ]; then runq aws iam create-user --user-name "$IAMUSER"; done_ok "created IAM user $IAMUSER"
   elif [ "$DRY" = 1 ]; then echo "   [dry-run] the IAM user $IAMUSER must exist (it holds the dev buckets)"
   else echo "   the IAM user $IAMUSER must exist (it holds the dev buckets): stop" >&2; exit 1; fi
   ARN="arn:aws:iam::$ACCOUNT:policy/$POLICY"
@@ -142,11 +147,16 @@ if [ "$SECRETONLY" = 0 ]; then
       n=$(aws iam list-policy-versions --policy-arn "$ARN" --query 'length(Versions)' --output text)
       if [ "$n" -ge 5 ]; then aws iam delete-policy-version --policy-arn "$ARN" --version-id "$(aws iam list-policy-versions --policy-arn "$ARN" --query 'sort_by(Versions[?!IsDefaultVersion],&CreateDate)[0].VersionId' --output text)"; fi
     fi
-    runq aws iam create-policy-version --policy-arn "$ARN" --policy-document "$(policy_doc)" --set-as-default
+    runq aws iam create-policy-version --policy-arn "$ARN" --policy-document "$(policy_doc)" --set-as-default; done_ok "policy $POLICY: new default version"
   else
-    runq aws iam create-policy --policy-name "$POLICY" --policy-document "$(policy_doc)"
+    runq aws iam create-policy --policy-name "$POLICY" --policy-document "$(policy_doc)"; done_ok "created managed policy $POLICY"
   fi
   run aws iam attach-user-policy --user-name "$IAMUSER" --policy-arn "$ARN"
+  if [ "$DRY" = 0 ]; then
+    aws iam list-attached-user-policies --user-name "$IAMUSER" --query 'AttachedPolicies[].PolicyArn' --output text | tr '\t' '\n' | grep -qx "$ARN" \
+      || { echo "   the policy $POLICY is not attached to $IAMUSER after the attach: stop" >&2; exit 1; }
+    ok "policy $POLICY attached to $IAMUSER (read back)"
+  fi
 fi
 
 if [ "$NOSECRET" = 1 ]; then say "3. Secret skipped (--no-secret)"; exit 0; fi
