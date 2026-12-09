@@ -19,7 +19,7 @@ Never reuse them elsewhere, never expose this cluster.
 ```bash
 cd environments/kind
 make doctor      # read-only: tells you what is missing and the exact fix
-make up          # cluster, registry, ingress-nginx, mkcert TLS, dev-backend, Docs, Drive
+make up          # cluster, registry, ingress-nginx, mkcert TLS, dev-backend, Docs, Drive, Messages
 make urls        # addresses and logins
 make down        # delete everything
 ```
@@ -27,7 +27,7 @@ make down        # delete everything
 | Target | What it does |
 |---|---|
 | `make doctor` | Checks tools, resources, ports and cgroups. Changes nothing. `DOCTOR_ARGS=--bare` for `up-bare` |
-| `make up` | Full environment (about 6 GB of RAM) |
+| `make up` | Full environment: Docs, Drive and Messages. The kind node takes about **9 GB** of RAM (measured 2026-12-09: 6.3 GB with Docs and Drive, 8.9 GB with Messages and its OpenSearch); keep **16 GB** of RAM on the machine, `make doctor` warns below 10 GB available |
 | `make up-bare` | Cluster and local registry only: no ingress, no TLS, no ports 80/443, about 2 GB. For operator e2e tests |
 | `make tls` | Re-create the mkcert certificate, its Secret and the `certifi` ConfigMap |
 | `make status` | Nodes and pods that are not completed |

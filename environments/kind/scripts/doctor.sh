@@ -97,9 +97,9 @@ fi
 
 echo "== resources"
 avail_mb="$(awk '/MemAvailable/ {printf "%d", $2/1024}' /proc/meminfo)"
-need_mb=$((bare ? 2000 : 6000))
+need_mb=$((bare ? 2000 : 10000))
 if ((avail_mb >= need_mb)); then pass "memory available: ${avail_mb} MB (>= ${need_mb} MB)"
-else warning "only ${avail_mb} MB of memory available, ${need_mb} MB recommended" "close applications; the Docs stack (PostgreSQL x2, Redis, MinIO, Keycloak, 5 Docs pods) needs about 6 GB"; fi
+else warning "only ${avail_mb} MB of memory available, ${need_mb} MB recommended" "close applications; the full stack (dev-backend, Docs, Drive, Messages with its OpenSearch) needs about 9 GB for the kind node (measured 2026-12-09), so a machine with 16 GB of RAM; Docs alone needs about 6 GB"; fi
 swap_total="$(awk '/SwapTotal/ {print $2}' /proc/meminfo)"; swap_free="$(awk '/SwapFree/ {print $2}' /proc/meminfo)"
 if ((swap_total > 0 && swap_free * 10 < swap_total)); then warning "swap is almost full" "free memory before starting, or the machine may freeze"; fi
 free_gb="$(df -BG --output=avail "${HOME}" | tail -1 | tr -dc 0-9)"
