@@ -1,6 +1,6 @@
 # WP-0006: Messages Helm chart
 
-- Status: in progress (audit and chart written 2026-12-09, core running on the SNO under `restricted-v2`; pymta, OpenSearch, S3 and the login still to prove)
+- Status: in progress (chart published and proven on the SNO 2026-12-09: all four done criteria shown; CI lint, NetworkPolicies, identity_sync, real port 25 and the upstream contribution left)
 - Owner: Christophe Larue
 - Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
