@@ -59,5 +59,8 @@ This WP is the upstream contribution. Targets: `suitenumerique/docs`, `suitenume
 - Messages candidates: the chart itself ([WP-0006](WP-0006-messages-helm-chart.md); an issue first, [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md)), and
   `OPENSEARCH_INDEX_PREFIX` ([WP-0009](WP-0009-messages-configurable-search-index.md)): small, backward compatible, with its tests and docs, so a good first Messages pull request.
   The user decided on 2026-12-09 that it waits for this WP, after `v1.0.0`.
+- Small bug fixes with a test, each independent of OpenShift (Docs chart, found by lsn-operator, 2026-12-09): a `secret` extra volume became an `emptyDir` in the migrate, superuser and custom Jobs and in the CronJobs
+  (`lsn-docs` `f5980b67`, the Deployments and the yhub init Job already had the branch). Messages: multipart imports answered 404 for the upload ids of AWS S3, which hold dots (`lsn-messages` `484aa5d7`).
+  The Drive chart has no `secret` branch in any of its `extraVolumes` loops (Deployments included): same bug class, not fixed yet.
 - First candidate on its own: the fix of finding D11 in WP-0004 (Job pods matching the Service selectors), a small
   bug fix with a clear failure case, independent of OpenShift.
