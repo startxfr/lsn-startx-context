@@ -54,6 +54,10 @@ branch, promoted to `main` (`1523130`, 2026-12-07). Its decisions:
 | [ADR-0008](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0008-platforms-and-exposure.md) | OpenShift and Kubernetes (kind e2e); explicit `openshift` value passed to the charts |
 | [ADR-0009](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0009-olm-distribution-and-capability-roadmap.md) | `registry+v1` bundle, AllNamespaces, no OLM dependencies, community publication at level II after W1 |
 | [ADR-0010](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0010-environments-and-workload-placement.md) | Several environments on one cluster; placement inherited from platform to component |
+| [ADR-0011](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0011-api-versioning-and-conversion.md) | API versioning: `v1alpha1` to `v1beta1` with the same schema and no conversion webhook |
+| [ADR-0012](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0012-lighter-placement-below-suite.md) | Lighter placement below the `Suite` level, to keep the CRDs small |
+| [ADR-0013](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0013-chart-engine-implementation.md) | Chart engine implementation for `v0.3`: OCI suite releases, Helm render, phased server-side apply, inventory and prune |
+| [ADR-0015](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0015-infrastructure-implementation-v0-4.md) | Infrastructure components for `v0.4`: Valkey 8.1 and PostgreSQL 16 pinned, one CNPG cluster per `Suite`, external S3 only (OBC postponed), backups from `v0.8` (decided 2026-12-09) |
 
 Registry for every STARTX artifact: [ADR-0015](ADR-0015-startx-artifact-registry.md).
 
