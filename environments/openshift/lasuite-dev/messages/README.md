@@ -29,5 +29,5 @@ The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets
   `data-opensearch-nodes-0` and the Pending `opensearch-bootstrap-data`, apply `10-opensearch.yaml` again (pods Ready in about four minutes). Grant the SCC first, then apply.
 - **The Celery beat dies silently when it starts before the schema exists.** In the chart the beat is a worker with the embedded scheduler (`python worker.py --queues=management`), started at the same time as
   the `migrate` Job. On a first install the scheduler process failed on `django_celery_beat_crontabschedule` (`UndefinedTable`), the worker around it stayed `Running` and Ready, and no periodic task ran (no
-  `process-pending-reindex`, so a delivered mail was never indexed). `oc rollout restart deploy/messages-worker-beat` after the `migrate` Job fixes it. A chart fix (an init container waiting for
-  `migrate --check`) is proposed to lsn-main, not made.
+  `process-pending-reindex`, so a delivered mail was never indexed). `oc rollout restart deploy/messages-worker-beat` after the `migrate` Job fixes it. Chart `0.1.0-startx.6` fixes it: the beat has an init container
+  `wait-for-migrations` that waits for `manage.py migrate --check` (`lsn-messages` `d54f45eb`). With startx.5, restart the beat by hand after the first install.
