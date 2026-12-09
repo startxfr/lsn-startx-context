@@ -1,29 +1,32 @@
-# WP-0003: OpenShift platform baseline (wave 0)
+# WP-0003: OpenShift platform baseline on SNO (wave 0)
 
-- Status: in progress (SNO baseline applied and verified 2026-12-08; compact cluster, OKD, MetalLB and router points open)
+- Status: done (2026-12-09). The SNO baseline was applied and verified on 2026-12-08, the router points are answered by the WP-0004 findings; the compact cluster, MetalLB L2 and OKD moved to [WP-0012](WP-0012-openshift-baseline-compact-okd.md)
 - Owner: lsn-assist (Claude session, coordinated by lsn-main)
-- Created: 2026-12-07 · Updated: 2026-12-08
+- Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0009](../adr/ADR-0009-openshift-target-platforms.md), [ADR-0010](../adr/ADR-0010-infrastructure-providers.md),
+  [WP-0012](WP-0012-openshift-baseline-compact-okd.md) (compact cluster and OKD, split from this WP),
+  [WP-0004](WP-0004-docs-chart-openshift.md) (router findings), [WP-0010](WP-0010-release-roadmap.md),
   [platform building blocks](../analysis/openshift-readiness/platform-building-blocks.md)
 
 ## Objective
 
 A documented, repeatable baseline of the infrastructure operators that the suite needs, installed and
-tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD differences noted.
+tested on an OCP 4.22 SNO cluster. The compact 3-node cluster and OKD are in
+[WP-0012](WP-0012-openshift-baseline-compact-okd.md) (split on 2026-12-09, so that this WP can be closed on what was proven).
 
 ## Scope
 
 - **In:**
-  - CloudNativePG, Valkey, the RHBK operator, S3 (an ODF OBC on the compact cluster, an external S3 on SNO),
-    the OpenSearch operator, cert-manager, MetalLB L2 and user workload monitoring.
+  - CloudNativePG, Valkey, the RHBK operator, S3 (an external S3 on SNO), the OpenSearch operator, cert-manager,
+    the inbound TCP path (AWS NLB on SNO) and user workload monitoring.
   - Node Tuning for `vm.max_map_count`.
   - Assets in `environments/openshift/` (same pattern as `environments/kind/`).
-- **Out:** the apps (WP-0004 to WP-0008), production hardening (backups, HA sizing), GPU, OpenShift AI.
+- **Out:** the apps (WP-0004 to WP-0008), production hardening (backups, HA sizing), GPU, OpenShift AI; the compact cluster, MetalLB L2, OKD and the multi-environment cluster ([WP-0012](WP-0012-openshift-baseline-compact-okd.md)).
 
 ## Tasks
 
 - [x] Provision a SNO 4.22 lab. Done 2026-12-08 (AWS, OpenShift 4.22.24). Access to the labs is kept by the user outside any repository, in local files (mode 600, in a directory such as `~/.config/lsn/secrets/` with mode 700); no shared vault yet: to decide when more people join; never in this repository, never in a chat.
-- [ ] Provision or obtain a compact 3-node 4.22 lab (location undecided, see the open question below; ready by 2027-02-15, the gate of `v1.0.0-rc.1` in [WP-0010](WP-0010-release-roadmap.md)).
+- [x] Compact 3-node lab: moved to [WP-0012](WP-0012-openshift-baseline-compact-okd.md) (2026-12-09).
 - [x] Install the operators from OperatorHub (Subscriptions as YAML) and pin their channels and versions.
       Record the tested RHBK version (the CSV) here: lsn-operator WP-0004 pins against it.
       Tested RHBK CSV: `rhbk-operator.v26.6.9-opr.2` (channel `stable-v26.6`, 4.22.24 catalog), installed and `Succeeded`
@@ -38,38 +41,37 @@ tested on an OCP 4.22 SNO cluster and on a compact 3-node cluster, with the OKD 
       `startx-lsnsno-messages`, CORS on drive and messages only; lsn-main never saw the key. lsn-assist has no AWS access and did not check
       them itself. The first end-to-end proof is an upload from a browser in Drive and Messages
       ([WP-0005](WP-0005-drive-chart-openshift.md), [WP-0006](WP-0006-messages-helm-chart.md)), and `AWS_S3_UPLOAD_ACL=default` for Drive
-      is still to confirm there.
+      was to be confirmed there.
       **First proof done 2026-12-09 with Drive on the real bucket** ([WP-0005](WP-0005-drive-chart-openshift.md#s3-on-the-real-aws-bucket-2026-12-09)): presigned PUT 200 with the default
       ACL `private` (so `AWS_S3_UPLOAD_ACL=default` is **not** needed on this bucket), reads signed path-style on `https://s3.eu-north-1.amazonaws.com` 200, anonymous read 403, CORS preflight
-      allowed from the app origin and refused from another; no `AWS_S3_DOMAIN_REPLACE` needed. The browser upload itself is still to confirm.
-- [ ] Set up a MetalLB `IPAddressPool` and an `L2Advertisement` **on the compact cluster**. Test a TCP LoadBalancer Service on port 25 with `externalTrafficPolicy: Local`.
-      MetalLB L2 cannot work on AWS, so it moves to the compact cluster (bare metal or vSphere), as [WP-0010](WP-0010-release-roadmap.md) says.
-      On the SNO the AWS NLB replaced it: inbound TCP proven on port 8025, port 25 itself not proven from this workstation (outbound 25 is blocked);
-      proposal and decision in [environments/openshift/README.md](../../environments/openshift/README.md#3-open-decisions-for-lsn-main).
+      allowed from the app origin and refused from another; no `AWS_S3_DOMAIN_REPLACE` needed. The user reported on 2026-12-09 that the Drive browser tests on the SNO work (steps not detailed).
+- [x] MetalLB L2 and the port 25 test: moved to [WP-0012](WP-0012-openshift-baseline-compact-okd.md) (MetalLB L2 cannot work on AWS). On the SNO the AWS NLB replaced it: inbound
+      TCP proven on port 8025 with the client address preserved, port 25 itself not proven from this workstation (outbound 25 is blocked), see the
+      [NLB test](#nlb-test-for-inbound-port-25-instead-of-metallb-l2-1255-to-1300-utc) and
+      [environments/openshift/README.md](../../environments/openshift/README.md#3-decisions-of-2026-12-08-lsn-main-and-open-points).
 - [x] Run OpenSearch with `setVMMaxMapCount: false` plus a Tuned profile (done 2026-12-08, see the install log; SCC per [ADR-0020](../adr/ADR-0020-opensearch-dedicated-scc.md)).
 - [x] Enable user workload monitoring and check that a ServiceMonitor is scraped (done 2026-12-08, see the install log).
-- [ ] List the community equivalents on OKD 4.22 and test at least Keycloak and cert-manager there.
-- [ ] Verify the open router points:
-  - ExternalName backends;
-  - Ingress-to-Route without a TLS secret;
-  - `timeout-tunnel` on WebSockets.
+- [x] OKD 4.22 community equivalents (Keycloak and cert-manager at least): moved to [WP-0012](WP-0012-openshift-baseline-compact-okd.md) (2026-12-09).
+- [x] Verify the open router points, answered on the SNO by the Docs chart work ([WP-0004](WP-0004-docs-chart-openshift.md), 2026-12-08):
+  - ExternalName backends: **not converted** by the Ingress-to-Route controller (finding D3, `No valid target port for backend service`, the router answers 404 on `/media/`,
+    [overlay results](WP-0004-docs-chart-openshift.md#overlay-results-2026-12-08)). Resolved by the in-chart media proxy, whose Route points to a real Service
+    ([media proxy results](WP-0004-docs-chart-openshift.md#media-proxy-results-2026-12-08)); media 200 with a session, 403 without, on the SNO.
+  - Ingress-to-Route without a TLS secret: works **only if** `className: ""`, `tls.enabled: false` on every Ingress (otherwise `Invalid or missing TLS secret` and no Route) and the
+    annotation `route.openshift.io/termination: edge` (finding D4, same section). The chart's own Routes (`openshift` flag) no longer depend on the controller.
+  - `timeout-tunnel` on WebSockets: kept on the WebSocket Route (finding D5, same section). The WebSocket upgrade answers 101 through the Route and the user edited a document in a browser
+    on the SNO ([D10 resolved](WP-0004-docs-chart-openshift.md#d10-resolved-by-option-1-user-decision-2026-12-08), [browser check](WP-0004-docs-chart-openshift.md#browser-check-on-the-sno-2026-12-08));
+    the value of the tunnel timeout itself (an idle connection cut after it) was not measured.
 
-### Optional: multi-environment cluster
+### Moved to WP-0012 (2026-12-09)
 
-lsn-operator ADR-0010 runs dev and prod on one cluster, on tainted node pools. This only
-applies to multi-node clusters (compact or production), not to SNO, and is not a done
-criterion of this WP.
-
-- [ ] OLM Subscriptions: set `spec.config` (`nodeSelector`, `tolerations`) so the operators
-      run on the intended pool.
-- [ ] MetalLB: add speaker tolerations for the tainted pools.
-- [ ] Node Tuning: apply the `vm.max_map_count` Tuned profile to the tainted pools too, if
-      OpenSearch runs there.
+The compact cluster, MetalLB L2 with the port 25 test, the OKD equivalents and the "multi-environment cluster" tasks (OLM `spec.config`, MetalLB speaker tolerations, Tuned on
+tainted pools) are in [WP-0012](WP-0012-openshift-baseline-compact-okd.md), with the open question on the location of the compact lab.
 
 ## Done criteria
 
-- One command (or a documented sequence) installs the baseline on an empty SNO and on a compact cluster.
-- Each building block has a smoke test.
+- A documented sequence installs the baseline on an empty SNO: the Subscriptions, the install log, the test beds and `environments/openshift/` (the compact cluster is WP-0012).
+- Each building block of the SNO has a smoke test or a result in the install log: cert-manager, CloudNativePG, RHBK (also with a running Keycloak, [WP-0007](WP-0007-identity-keycloak-realm.md)),
+  OpenSearch, user workload monitoring, the NLB, S3 (Drive on the real bucket, [WP-0005](WP-0005-drive-chart-openshift.md)).
 
 ## Upstream contribution
 
@@ -150,10 +152,7 @@ install: the first certificate rotation happens then.
 
 ## Open question: where does the compact lab run?
 
-Not decided by the user (2026-12-08). To be decided before the `v1.0.0-rc.1` gate (2027-02-15,
-[WP-0010](WP-0010-release-roadmap.md)). MetalLB L2 needs a bare-metal or vSphere lab: a public cloud, AWS
-included, cannot provide one (no ARP, no spare IPs in the node subnet). If the compact lab runs on AWS,
-MetalLB is not tested on any current lab and the cloud load balancer (AWS NLB) is tested instead.
+Moved to [WP-0012](WP-0012-openshift-baseline-compact-okd.md#open-question-where-does-the-compact-lab-run) (2026-12-09).
 
 ## Notes
 
