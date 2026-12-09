@@ -10,6 +10,8 @@ OIDC through the RHBK lab realm of `lsn-kc-test` (client `messages` of the realm
 | `10-opensearch.yaml` | the OpenSearch cluster and the NetworkPolicy that limits it to its namespace and the operator |
 | `secrets.sh` | the random Secrets `messages-secrets`, `opensearch-admin`, `messages-opensearch` (URL with the credentials) and `messages-oidc` (the Keycloak client secret is set to the same value by `oidc-client-secret.yaml`) |
 | `oidc-client-secret.yaml` | a `kcadm` Job in `lsn-kc-test` setting the secret of the client `messages` |
+| `20-issuer.yaml` | a self-signed cert-manager Issuer for the STARTTLS certificate of pymta (test only) |
+| `messages-relay.yaml` | the outbound relay: an authenticated SMTP relay on 587 with STARTTLS, read from the Secret `messages-smtp-relay` (keys `host`, `username`, `password`) |
 | `messages-overlay.yaml` | the overlay of the chart: `openshift: true`, the upstream `main` images by digest, the real bucket, the lab realm |
 
 ## Order
@@ -51,5 +53,17 @@ MYIP="$(curl -s https://checkip.amazonaws.com)/32"
 helm upgrade --install messages <path>/lsn-messages/src/helm/messages -n lsn-messages-test -f messages-overlay.yaml \
   --set-json "pymta.service.loadBalancerSourceRanges=[\"$MYIP\"]"
 ```
+
+**5. Outbound mail (optional).** The user creates the relay settings as one Secret, from their local files, with the same prompt method (the host is in the Secret too, so that nothing in this
+repository names the relay):
+
+```bash
+read -rp 'relay host:port (587, STARTTLS): ' RH; read -rp 'username: ' RU; read -rsp 'password: ' RP; echo
+oc create secret generic messages-smtp-relay -n lsn-messages-test --from-env-file=<(printf 'host=%s\nusername=%s\npassword=%s\n' "$RH" "$RU" "$RP")
+unset RH RU RP
+```
+
+then `-f messages-relay.yaml` on the `helm upgrade` of step 4. The mail domain of the test mailbox needs its DKIM record published (`stmessages._domainkey.<domain>`, the value is printed by
+`MailDomain.get_expected_dns_records()` in a Django shell) and the sender domain verified on the relay side.
 
 Remove everything with `oc delete namespace lsn-messages-test`.

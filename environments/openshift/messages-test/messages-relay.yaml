@@ -1,0 +1,12 @@
+# Outbound mail through an authenticated SMTP relay on 587 with STARTTLS (WP-0006). Added to the overlay once the Secret exists; the Secret is created by the user
+# and holds the three settings, so that no file of this repository names the relay:
+#   host (`host:587`), username, password
+#   helm upgrade --install messages <path>/lsn-messages/src/helm/messages -n lsn-messages-test -f messages-overlay.yaml -f messages-relay.yaml ...
+smtp:
+  mode: relay
+  tlsSecurityLevel: secure       # mandatory STARTTLS, certificate chain and host name checked
+  relay:
+    existingSecret: messages-smtp-relay
+    hostKey: host
+    usernameKey: username
+    passwordKey: password
