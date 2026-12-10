@@ -88,8 +88,9 @@ Roadmap tasks:
       strategy `None`, storage migration at operator start-up, `v1alpha1` removed in `v1.1` or later.
 - [ ] ADR on Meet/LiveKit exposure (MetalLB vs `hostnetwork-v2`), accepted before the Meet and LiveKit
       work of `v1.2` starts (after `v1.1`, 2027-06-25).
-- [ ] GitHub milestones: create `v0.9` to `v0.12` and `v1.1` to `v1.3`, and move the due dates of the
+- [x] GitHub milestones: create `v0.9` to `v0.12` and `v1.1` to `v1.3`, and move the due dates of the
       existing `v0.7`, `v0.8`, `v1.0.0-rc.1` and `v1.0.0` to this calendar (lsn-main, with the user's OK).
+      Done 2026-12-10 on `startxfr/lsn-operator`; the milestones of the released `v0.4` to `v0.6` are closed.
 - [ ] After `v1.0.0` (2027-03-26): decide, topic by topic, which chart changes go upstream (rule R6).
 - [ ] After `v1.0.0`: the user opens the `community-operators-prod` pull request by hand.
 - [ ] Review the calendar at each minor ([ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md)); record changes in this WP.
