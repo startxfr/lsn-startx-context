@@ -1,6 +1,6 @@
 # WP-0011: Upstream contributions of the chart work
 
-- Status: draft (work starts after `v1.0.0`, 2027-03-05)
+- Status: draft (work starts after `v1.0.0`, 2027-03-26)
 - Owner: Christophe Larue; coordinated by lsn-main
 - Created: 2026-12-08 · Updated: 2026-12-08
 - Related: [WP-0004](WP-0004-docs-chart-openshift.md) (Docs, its upstream split analysis),

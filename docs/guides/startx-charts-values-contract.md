@@ -127,7 +127,7 @@ Known limits, kept on purpose (details in ADR-0022):
   default is `false` in the three apps. Do not set it to `true`, and do not add the middleware to `MIDDLEWARE`,
   in a `Suite` that wants the global logout. This is read from the code, not tried on the lab.
 - A logout started at ProConnect does not reach Keycloak ([WP-0007](../wp/WP-0007-identity-keycloak-realm.md),
-  `v0.8`), and there is no single sign-on between two `Suite`s: one realm per `Suite`.
+  `v0.11`), and there is no single sign-on between two `Suite`s: one realm per `Suite`.
 
 ## `mediaProxy.*`
 

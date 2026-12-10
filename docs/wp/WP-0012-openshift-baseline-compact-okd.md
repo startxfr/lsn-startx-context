@@ -1,6 +1,6 @@
 # WP-0012: OpenShift baseline on the compact cluster and OKD
 
-- Status: draft (target `v0.9`, 2027-02-19, proposed; user decision of 2026-12-09)
+- Status: draft (target `v0.12`, 2027-03-05; user decision of 2026-12-09, moved from `v0.9` by the replan of 2026-12-10)
 - Owner: Christophe Larue; work by lsn-assist
 - Created: 2026-12-09 · Updated: 2026-12-09
 - Related: [WP-0003](WP-0003-openshift-platform-baseline.md) (the SNO baseline, from which this WP was split), [WP-0010](WP-0010-release-roadmap.md),
@@ -9,7 +9,7 @@
 ## Objective
 
 The infrastructure baseline of [WP-0003](WP-0003-openshift-platform-baseline.md) is installed and tested on a compact 3-node OCP 4.22 cluster (with MetalLB L2 and the inbound
-port 25 test), and the OKD 4.22 equivalents are listed and tested, so that `v0.9` of [WP-0010](WP-0010-release-roadmap.md) (2027-02-19, proposed) and then the bench gate of `v1.0.0-rc.1` (compact and OKD) can pass. Decision of 2026-12-09: OKD is a single node on AWS, like the SNO; the compact 3-node cluster is set up in January 2027, without urgency.
+port 25 test), and the OKD 4.22 equivalents are listed and tested, so that `v0.12` of [WP-0010](WP-0010-release-roadmap.md) (2027-03-05) and then the bench gate of `v1.0.0-rc.1` (compact and OKD) can pass. Decision of 2026-12-09: OKD is a single node on AWS, like the SNO; the compact 3-node cluster is set up in January 2027, without urgency.
 
 ## Scope
 
@@ -24,7 +24,7 @@ port 25 test), and the OKD 4.22 equivalents are listed and tested, so that `v0.9
 
 ## Tasks
 
-- [ ] Provision or obtain a compact 3-node 4.22 lab (location undecided, see the open question below; set up in January 2027, ready for `v0.9` in [WP-0010](WP-0010-release-roadmap.md)).
+- [ ] Provision or obtain a compact 3-node 4.22 lab (location undecided, see the open question below; set up in January 2027, ready for `v0.12` in [WP-0010](WP-0010-release-roadmap.md)).
 - [ ] Provision OKD 4.22 as a single node on AWS, like the SNO, and run the OKD checks of the last task on it.
 - [ ] Install the baseline on it (operators from OperatorHub with the same pinned Subscriptions, OpenSearch with Helm and its SCC and Tuned profile, user workload monitoring) and note
       what differs from the SNO.
@@ -34,7 +34,7 @@ port 25 test), and the OKD 4.22 equivalents are listed and tested, so that `v0.9
       proposal and decision in [environments/openshift/README.md](../../environments/openshift/README.md#3-decisions-of-2026-12-08-lsn-main-and-open-points).
       Result of the SNO test: [WP-0003 install log](WP-0003-openshift-platform-baseline.md#nlb-test-for-inbound-port-25-instead-of-metallb-l2-1255-to-1300-utc).
 - [ ] List the community equivalents on OKD 4.22 and test at least Keycloak and cert-manager there.
-- [ ] Managed S3 through an ODF `ObjectBucketClaim` (lsn-operator ADR-0010 and ADR-0015) follows the compact cluster, once it runs ODF, and lands before `v1.0` (WP-0010 proposes `v0.9`).
+- [ ] Managed S3 through an ODF `ObjectBucketClaim` (lsn-operator ADR-0010 and ADR-0015) follows the compact cluster, once it runs ODF, and lands before `v1.0` (WP-0010 places it in `v0.12`).
 
 ### Optional: multi-environment cluster
 
@@ -61,12 +61,12 @@ None.
 ## Open question: where does the compact lab run?
 
 Answered in part by the user on 2026-12-09: **OKD is a single node on AWS, like the SNO.** The **compact 3-node
-cluster comes in January 2027, with its location still to be decided**, before `v0.9` ([WP-0010](WP-0010-release-roadmap.md),
-2027-02-19, proposed). MetalLB L2 needs a bare-metal or vSphere lab: a public cloud, AWS included, cannot provide one (no ARP,
+cluster comes in January 2027, with its location still to be decided**, before `v0.12` ([WP-0010](WP-0010-release-roadmap.md),
+2027-03-05). MetalLB L2 needs a bare-metal or vSphere lab: a public cloud, AWS included, cannot provide one (no ARP,
 no spare IPs in the node subnet), so its test needs the 3-node cluster or another network. If the compact lab runs on AWS,
 MetalLB is not tested on any current lab and the cloud load balancer (AWS NLB) is tested instead.
 
 ## Notes
 
-- Moved here from WP-0003 on 2026-12-09 (user decision), so that WP-0003 can be closed on the SNO baseline that was proven. The `v0.9` and `v1.0.0-rc.1` rows of WP-0010 link this WP (the `v0.8` row did until 2026-12-09, when the user created `v0.9` for it).
+- Moved here from WP-0003 on 2026-12-09 (user decision), so that WP-0003 can be closed on the SNO baseline that was proven. The `v0.12` and `v1.0.0-rc.1` rows of WP-0010 link this WP (`v0.9` until the replan of 2026-12-10) (the `v0.8` row did until 2026-12-09, when the user created `v0.9` for it).
 - ODF is not available on SNO (LVM Storage provides block volumes there); a compact cluster can run ODF, which is where the OBC option of ADR-0010 is tested.

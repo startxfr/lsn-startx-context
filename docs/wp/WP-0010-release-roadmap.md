@@ -1,9 +1,9 @@
-# WP-0010: Release roadmap, December 2026 to September 2027
+# WP-0010: Release roadmap, December 2026 to December 2027
 
 - Status: ready
 - Owner: lsn-main (Claude session, coordination)
 - Created: 2026-12-07 · Updated: 2026-12-10
-- Related: [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
+- Related: [ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md), [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
   [WP-0001](WP-0001-local-kind-environment.md), [WP-0003](WP-0003-openshift-platform-baseline.md),
   [WP-0004](WP-0004-docs-chart-openshift.md) to [WP-0009](WP-0009-messages-configurable-search-index.md),
   lsn-operator [WP-0001 to WP-0006](https://github.com/startxfr/lsn-operator/tree/main/docs/wp)
@@ -12,7 +12,7 @@
 
 One calendar ties the chart work in the forks, the operator, the CI/CD and publication chain
 and the test benches (kind, OCP SNO, OCP compact, OKD). It gives the date, the content and the
-gates of every release up to `v2.0.0`, and places waves W0 to W3 in it.
+gates of every release up to `v1.3` (and `v2.0.0`, only if an incompatible API change is needed), and places waves W0 to W3 in it.
 
 ## Scope
 
@@ -23,35 +23,36 @@ gates of every release up to `v2.0.0`, and places waves W0 to W3 in it.
 
 ## Calendar
 
-Operator releases, 2026–2027. Rules and gates: [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md).
+Operator releases, 2026–2027. Cadence and gates: [ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md); versioning schemes: [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md). Replanned on 2026-12-10, see the notes.
 
 | Phase | Period | Rhythm |
 |---|---|---|
-| A. Foundations, operator MVP | 2026-12-07 to 2027-01-15 | 2 patches + 1 minor per week |
-| B. Application MVP to v1.0 | 2027-01-18 to 2027-03-05 | 1 patch per week, 1 minor every 2 weeks |
-| C. Next waves | 2027-03-08 to 2027-09-03 | 1 patch per week, 1 minor per month |
+| A. Operator MVP | 2026-12-07 to 2026-12-18 | minors as fast as the gates pass |
+| B. Platform to v1.0 | 2026-12-21 to 2027-03-26 | 1 minor every 2 weeks, patches on demand |
+| C. v1 quarterly | 2027-03-29 to 2027-12-31 | 1 minor every 3 months, patches on demand |
 
 | Release | Date | Milestone | Operator | Charts and platform | Bench gate |
 |---|---|---|---|---|---|
-| `v0.1` | Fri 2026-12-11 | | Scaffold and API types, no reconciliation: `operator-sdk init`; the six `v1alpha1` kinds (`SuitePlatform`, `Suite`, `Docs`, `Drive`, `Messages`, `FileScanner`) and their shared structs, with CEL validation; empty `SuitePlatform` and `Suite` controllers; Makefile, CI, kind e2e (operator WP-0001). Git tag only, no image published | WP-0001 (kind) starts; WP-0003 starts, SNO lab ordered | CI, kind |
-| `v0.2` | Fri 2026-12-18 | | Controllers and conditions, e2e on kind; automated release (tag, build, changelog) of the linux/amd64 image (other architectures on demand), the OLM bundle and the FBC catalog image (channel `candidate-v0`) on `quay.io/startx_lsn`; operator WP-0001 done | | CI, kind |
-| `v0.3` | Wed 2026-12-23 | | Chart engine (operator WP-0002): suite release (OCI, calendar version), render, server-side apply, inventory and prune, `pre`/main/`post` Job phases, drift correction; Docs on kind with hand-written Secrets, chart pulled by digest from `quay.io/startx_lsn/charts/docs` (delivered 2026-12-08); identity API: Keycloak database modes and external Keycloak levels, identity user guide (operator ADR-0014, added 2026-12-08; controller in `v0.5`) | Docs chart from `lsn-docs` `devel` on kind (WP-0004) | CI, kind |
+| `v0.1` | Fri 2026-12-11 | Released 2026-12-08 | Scaffold and API types, no reconciliation: `operator-sdk init`; the six `v1alpha1` kinds (`SuitePlatform`, `Suite`, `Docs`, `Drive`, `Messages`, `FileScanner`) and their shared structs, with CEL validation; empty `SuitePlatform` and `Suite` controllers; Makefile, CI, kind e2e (operator WP-0001). Git tag only, no image published | WP-0001 (kind) starts; WP-0003 starts, SNO lab ordered | CI, kind |
+| `v0.2` | Fri 2026-12-18 | Released 2026-12-08 | Controllers and conditions, e2e on kind; automated release (tag, build, changelog) of the linux/amd64 image (other architectures on demand), the OLM bundle and the FBC catalog image (channel `candidate-v0`) on `quay.io/startx_lsn`; operator WP-0001 done | | CI, kind |
+| `v0.3` | Wed 2026-12-23 | Released 2026-12-08 | Chart engine (operator WP-0002): suite release (OCI, calendar version), render, server-side apply, inventory and prune, `pre`/main/`post` Job phases, drift correction; Docs on kind with hand-written Secrets, chart pulled by digest from `quay.io/startx_lsn/charts/docs` (delivered 2026-12-08); identity API: Keycloak database modes and external Keycloak levels, identity user guide (operator ADR-0014, added 2026-12-08; controller in `v0.5`) | Docs chart from `lsn-docs` `devel` on kind (WP-0004) | CI, kind |
 | `v0.4` | Wed 2026-12-30 | **Released 2026-12-09** | Infrastructure components: CNPG, Valkey, external S3 (ObjectBucketClaim postponed, user decision of 2026-12-09, operator ADR-0015) (operator WP-0003). Done, see the notes. | SNO lab up, baseline on SNO (WP-0003); dev environment of [ADR-0021](../adr/ADR-0021-dev-environment-naming.md) | CI, kind, **SNO** (from the STARTX catalog, upgrade from the previous minor) |
 | `v0.5` | Fri 2027-01-08 | **Released 2026-12-09** | Identity: Keycloak, realms, clients (operator WP-0004). Done, see the notes. ProConnect moved to `v0.6`, then to `v0.8` (user decisions, 2026-12-09): `v0.5` ships in private mode (local accounts). The hand-made realms of `lasuite-dev` are recreated by the operator at the `v0.5` gate. The S3 backup of the Keycloak database moved to `v0.8` (user decision, 2026-12-09), with the other CloudNativePG backups; it needs the Barman Cloud plugin as a cluster prerequisite. Target was as early as possible, 2027-01-08 was the ceiling | Realm template (WP-0007); Docs on SNO | CI, kind, SNO |
-| `v0.6` | Fri 2027-01-15 | **Released 2026-12-10** (five weeks early), W0 done, operator MVP | Single sign-on and global logout across the apps of a `Suite` ([WP-0013](WP-0013-single-sign-on-and-global-logout.md), [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md)); OpenSearch shared per platform (operator WP-0003 done); prerequisite checks as `SuitePlatform` conditions (cert-manager, and the issuer for the TLS of the Keycloak Ingress, done in lsn-operator `eb8e273`; the LoadBalancer check moved to `v0.8`). Done, see the notes. Known limitation: one sign-out ends **all** the sessions of the user in an app, not only the one that signed out (C5, the `sid` of django-lasuite; the fix is in a fork and in no image, ADR-0022). Drive and Messages are still rendered by hand from their charts until `v0.7` | W0 platform complete on SNO: AWS NLB for inbound TCP (MetalLB L2 cannot work on AWS, it is tested on the compact cluster, from `v0.9`), user workload monitoring (WP-0003); Drive chart (WP-0005) | CI, kind, SNO |
-| `v0.7` | Fri 2027-01-29 | **Plan approved 2026-12-10** (operator WP-0005 S0–S7, [operator ADR-0017](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0017-suite-composition.md)) | Wave 1 app resources, `Suite` composition, cross-app wiring (operator WP-0005) | Messages chart and search index (WP-0006, WP-0009) | CI, kind, SNO |
-| `v0.8` | Fri 2027-02-12 | | ProConnect brokering (moved from `v0.5` to `v0.6` and then to `v0.8`, user decisions of 2026-12-09; operator WP-0004, [WP-0007](WP-0007-identity-keycloak-realm.md): the identity provider, the nonce, the DataPass procedure and the integration test account); file-scanner; Messages inbound through the platform LoadBalancer, with the `SuitePlatform` check that a LoadBalancer is available (moved from `v0.6`, lsn-main decision of 2026-12-09; no API says that a cluster has a LoadBalancer implementation, so the signal is the address that the inbound `Service` gets); NetworkPolicies for `Suite` namespaces (operator WP-0005); release upgrade gate (`upgradeFrom`, minimum operator version, downgrade refusal); the S3 backup of the managed Keycloak database, with the other CloudNativePG backups (operator WP-0004 T7; needs the Barman Cloud plugin as a cluster prerequisite); pre-upgrade CNPG backup and ordered app upgrades (operator WP-0007) | MVP integration (WP-0008) | CI, kind, SNO |
-| `v0.9` | Fri 2027-02-19 (proposed) | | Managed object storage through `ObjectBucketClaim` (ODF), postponed from `v0.4` and possible once the compact cluster runs ODF (operator ADR-0015; place proposed, it must land before `v1.0`) | The OpenShift baseline ([WP-0012](WP-0012-openshift-baseline-compact-okd.md)) on OKD 4.22 as a single node on AWS, and on a compact 3-node OpenShift cluster, which is set up in January 2027 (user decision, 2026-12-09); the compact cluster and OKD are ready for this release; the chart-engine follow-ups moved from `v0.7` (`spec.chart` overrides, HTTP chart repositories, watches on Routes and monitors; operator WP-0005) | CI, kind, SNO, compact, OKD |
-| `v1.0.0-rc.1` | Fri 2027-02-26 | | API `v1beta1` (same schema as `v1alpha1`, no webhook), channel `stable`, bundle validation and scorecard in CI, community pull request content ready (operator WP-0006) | Baseline on the compact cluster and OKD (WP-0012), from `v0.9` | CI, kind, SNO, compact, OKD |
-| `v1.0.0` | Fri 2027-03-05 | **W1 done** | Published in the STARTX catalog (`quay.io/startx_lsn/lsn-operator-catalog`, channel `stable-v1`), capability level II | | all |
-| `v1.1` | Fri 2027-04-02 | W2 starts | People and Keycloak claims; scheduled CNPG backups and restore into a new `Suite` (level III starts) | | all |
-| `v1.2` | Fri 2027-05-07 | | menshen and find on OpenShift; Keycloak day-2 changes and scaling (level III done) | | all |
-| `v1.3` | Fri 2027-06-04 | **W2 done** | Meet and LiveKit; operator metrics, `ServiceMonitor` and `PrometheusRule` per app (level IV starts) | | all |
-| `v1.4` | Fri 2027-07-02 | W3 starts | Conversations, Dictaphone; alerts and dashboards (level IV) | | all |
-| `v1.5` | Fri 2027-08-06 | | Collabora (dedicated SCC), ClamAV for Messages | | all |
-| `v2.0.0` | Fri 2027-09-03 | **W3 done** | API `v1` | | all |
+| `v0.6` | Fri 2027-01-15 | **Released 2026-12-10** (five weeks early), W0 done, operator MVP | Single sign-on and global logout across the apps of a `Suite` ([WP-0013](WP-0013-single-sign-on-and-global-logout.md), [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md)); OpenSearch shared per platform (operator WP-0003 done); prerequisite checks as `SuitePlatform` conditions (cert-manager, and the issuer for the TLS of the Keycloak Ingress, done in lsn-operator `eb8e273`; the LoadBalancer check moved to `v0.8`). Done, see the notes. Known limitation: one sign-out ends **all** the sessions of the user in an app, not only the one that signed out (C5, the `sid` of django-lasuite; the fix is in a fork and in no image, ADR-0022). Drive and Messages are still rendered by hand from their charts until `v0.7` | W0 platform complete on SNO: AWS NLB for inbound TCP (MetalLB L2 cannot work on AWS, it is tested on the compact cluster, from `v0.12`), user workload monitoring (WP-0003); Drive chart (WP-0005) | CI, kind, SNO |
+| `v0.7` | Fri 2026-12-18 | **Plan approved 2026-12-10** (operator WP-0005 S0–S7, [operator ADR-0017](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0017-suite-composition.md)) | Suite composition, Drive and Messages managed by the `Suite`, cross-app wiring (operator WP-0005 S0–S7) | Messages chart and search index (WP-0006, WP-0009) | CI, kind, SNO |
+| `v0.8` | Fri 2027-01-08 | | FileScanner; NetworkPolicies for the `Suite` namespaces; wave 1 apps complete (operator WP-0005) | | CI, kind, SNO |
+| `v0.9` | Fri 2027-01-22 | | Messages inbound through the platform LoadBalancer, with the `SuitePlatform` check that a LoadBalancer is available (moved from `v0.6`, lsn-main decision of 2026-12-09; no API says that a cluster has a LoadBalancer implementation, so the signal is the address that the inbound `Service` gets), the pymta TLS restart, relay and `technicalDomain` (operator WP-0005) | Messages chart, inbound part (WP-0006) | CI, kind, SNO |
+| `v0.10` | Fri 2027-02-05 | | Safe upgrades: `upgradeFrom` and `minOperatorVersion` enforced, downgrade refused; CloudNativePG backups with the Barman Cloud plugin, which is a cluster prerequisite (the Keycloak database included, moved from `v0.5`); backup before an upgrade; ordered app upgrades (operator WP-0007, operator WP-0004) | | CI, kind, SNO |
+| `v0.11` | Fri 2027-02-19 | | ProConnect brokering (moved from `v0.5` to `v0.6`, `v0.8` and now `v0.11`; operator WP-0004): the identity provider, the nonce and the integration test account, with the DataPass procedure started early | [WP-0007](WP-0007-identity-keycloak-realm.md) | CI, kind, SNO |
+| `v0.12` | Fri 2027-03-05 | | Managed object storage through `ObjectBucketClaim` (ODF), postponed from `v0.4` (operator ADR-0015); the chart-engine follow-ups (`spec.chart` overrides, HTTP chart repositories, watches on Routes and monitors); the "before `v1.0`" hardening: Keycloak resources, operator to Keycloak TLS, admin console, initial admin lifecycle, CA rotations (operator WP-0003, operator WP-0004, operator WP-0005) | The OpenShift baseline ([WP-0012](WP-0012-openshift-baseline-compact-okd.md)) on OKD 4.22 as a single node on AWS and on a compact 3-node OpenShift cluster (set up in January 2027, user decision of 2026-12-09); MVP integration ([WP-0008](WP-0008-mvp-integration-openshift.md)) | CI, kind, SNO, compact, OKD |
+| `v1.0.0-rc.1` | Fri 2027-03-19 | | API `v1beta1` (same schema as `v1alpha1`, no webhook), channel `stable`, bundle validation and scorecard in CI, community pull request content ready (operator WP-0006) | Baseline on the compact cluster and OKD (WP-0012), from `v0.12` | CI, kind, SNO, compact, OKD |
+| `v1.0.0` | Fri 2027-03-26 | **W1 done** | Published in the STARTX catalog (`quay.io/startx_lsn/lsn-operator-catalog`, channel `stable-v1`), capability level II | | all |
+| `v1.1` | Fri 2027-06-25 | W2 starts | People and Keycloak claims; menshen and find on OpenShift; scheduled CloudNativePG backups and restore into a new `Suite`; Keycloak day-2 changes and scaling (level III) | | all |
+| `v1.2` | Fri 2027-09-24 | **W2 done** | Meet and LiveKit (the exposure ADR comes first); operator metrics, `ServiceMonitor`, alerts and dashboards (level IV) | | all |
+| `v1.3` | Fri 2027-12-17 | W3 | Conversations, Dictaphone, Collabora (dedicated SCC), ClamAV for Messages | | all |
+| `v2.0.0` | no date | Only if needed | API `v1`, only for an incompatible API change; an ADR decides it ([ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md), lsn-operator ADR-0011) | | all |
 
-Patches carry fixes and small changes between minors. Channels are `candidate-v0` up to `v0.x`, then `stable-v1` (opm semver template, lsn-operator ADR-0009).
+Patches (`0.y.x`, `1.y.z`) carry fixes, a new suite release, chart and image bumps and evolutions of existing apps, with no API change and no user action ([ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md)). They are cut on demand, have no release candidate and are not in this table. Channels are `candidate-v0` up to `v0.x`, then `stable-v1` (opm semver template, lsn-operator ADR-0009).
 
 ## Tasks
 
@@ -81,15 +82,17 @@ Roadmap tasks:
       [docs/compatibility.md](https://github.com/startxfr/lsn-operator/blob/devel/docs/compatibility.md)
       (user decision of 2026-12-08), updated in the release-prep commit of each release; rows for
       `v0.1.0` and `v0.2.0` added on 2026-12-08. Stays open as a recurring task.
-- [ ] Compact cluster and OKD 4.22 ready for `v0.9` (2027-02-19, proposed; moved from the 2027-02-15 gate of `v1.0.0-rc.1`, which keeps them in its bench gate). User decision of 2026-12-09: OKD is a single node on AWS, the compact 3-node cluster is set up in January 2027, no urgency.
-- [ ] Decide the `v1alpha1` to `v1beta1` conversion in lsn-operator ADR-0011, during `v0.7` at
-      the latest. Direction: same schema, both versions served, `v1beta1` stored, conversion
+- [ ] Compact cluster and OKD 4.22 ready for `v0.12` (2027-03-05; `v1.0.0-rc.1` keeps them in its bench gate). User decision of 2026-12-09: OKD is a single node on AWS, the compact 3-node cluster is set up in January 2027, no urgency.
+- [ ] Decide the `v1alpha1` to `v1beta1` conversion in lsn-operator ADR-0011, before `v1.0.0-rc.1`
+      (2027-03-19). Direction: same schema, both versions served, `v1beta1` stored, conversion
       strategy `None`, storage migration at operator start-up, `v1alpha1` removed in `v1.1` or later.
-- [ ] ADR on Meet/LiveKit exposure (MetalLB vs `hostnetwork-v2`), accepted before wave 2 starts,
-      target 2027-03-19, before `v1.1`.
-- [ ] After `v1.0.0`: decide, topic by topic, which chart changes go upstream (rule R6).
+- [ ] ADR on Meet/LiveKit exposure (MetalLB vs `hostnetwork-v2`), accepted before the Meet and LiveKit
+      work of `v1.2` starts (after `v1.1`, 2027-06-25).
+- [ ] GitHub milestones: create `v0.9` to `v0.12` and `v1.1` to `v1.3`, and move the due dates of the
+      existing `v0.7`, `v0.8`, `v1.0.0-rc.1` and `v1.0.0` to this calendar (lsn-main, with the user's OK).
+- [ ] After `v1.0.0` (2027-03-26): decide, topic by topic, which chart changes go upstream (rule R6).
 - [ ] After `v1.0.0`: the user opens the `community-operators-prod` pull request by hand.
-- [ ] Review the calendar at `v0.6` (2027-01-15) and at `v1.0.0`; record changes in this WP.
+- [ ] Review the calendar at each minor ([ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md)); record changes in this WP.
 
 ## Workstreams
 
@@ -104,7 +107,7 @@ Who drives each one. Owners of the WPs are set in the WPs, not here.
 
 ## Done criteria
 
-- `v1.0.0` is released on 2027-03-05, within a week, with all its gates passed.
+- `v1.0.0` is released on 2027-03-26, within a week, with all its gates passed.
 - Every release in the table has its date, its gates and its milestone recorded in GitHub.
 - The calendar in this WP matches the releases actually cut.
 
@@ -119,8 +122,9 @@ and the pull requests are opened by hand (rule R5).
   a week around Christmas and New Year. This is accepted.
 - The SNO lab is needed from `v0.4`. If it is late, minors from `v0.4` wait for their gate.
   (The lab was up in time: the `v0.4.0` gate passed on 2026-12-09.)
-- The compact cluster and OKD are needed by `v0.9` (2027-02-19, proposed) and stay in the bench gate of `v1.0.0-rc.1`. If they are late, `v1.0.0` moves. The location of the compact cluster is still open ([WP-0012](WP-0012-openshift-baseline-compact-okd.md)); MetalLB L2 needs it off AWS.
-- The ADR on LiveKit exposure must be accepted before `v1.1`, or wave 2 starts late.
+- The compact cluster and OKD are needed by `v0.12` (2027-03-05) and stay in the bench gate of `v1.0.0-rc.1`. If they are late, `v1.0.0` moves. The location of the compact cluster is still open ([WP-0012](WP-0012-openshift-baseline-compact-okd.md)); MetalLB L2 needs it off AWS.
+- The ADR on LiveKit exposure must be accepted before the work of `v1.2` starts, or Meet and LiveKit start late.
+- ProConnect (`v0.11`) depends on the DataPass procedure, whose delay is not under our control; it is started early so that the review does not hold `v0.11`.
 - No conversion webhook is needed as long as `v1beta1` keeps the `v1alpha1` schema. Breaking
   field changes must therefore land during `0.x`; a webhook is only considered for API `v1`.
 - The `community-operators-prod` review is external and its delay is not under our control.
@@ -238,10 +242,21 @@ and the pull requests are opened by hand (rule R5).
     `Suite` values, app values, then the values the operator owns (connections, hosts, platform), which always win. The effective values are
     written in the Secret `<app>-values`.
   - The chart-engine follow-ups of lsn-operator WP-0005 (`spec.chart` overrides, HTTP chart repositories, watches on Routes and monitors) move to
-    `v0.9`. The merge of user `extraVolumes` stays in `v0.7` only if Drive or Messages need it.
+    `v0.9` (then to `v0.12` by the replan of 2026-12-10). The merge of user `extraVolumes` stays in `v0.7` only if Drive or Messages need it.
   - On the SNO lab, the `lasuite-dev` `Suite`s `docs`, `drive` and `messages` are recreated under the operator at the `v0.7` gate, not migrated.
     The hand-installed Drive and Messages go away, and the loss of lab data is accepted. A namespace deletion or `helm uninstall` refused by the
     guardrails goes through the user. Then `allinone` and `demo` also move under operator management.
   - The E2E CI is split into one job per `Ordered` container, with the images pulled first, before the new specs of `v0.7`.
+- Replanned 2026-12-10 (user decisions, [ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md)). Reasons: `v0.6.0` came five weeks early,
+  so the calendar of ADR-0017 was obsolete; `v0.8` and `v0.9` held too many topics; the team wants more `0.y` minors, patches for the
+  evolutions of existing apps, and `v1.0` in March 2027.
+  - Rhythm: one `0.y` minor every 2 weeks on Friday from `v0.7`, then one `v1.y` every 3 months; patches on demand; no date for a major.
+  - The old `v0.8` content is split: FileScanner and the NetworkPolicies stay in `v0.8`; the inbound LoadBalancer moves to `v0.9`; the release
+    upgrade gate and the CloudNativePG backups to `v0.10`; ProConnect to `v0.11`.
+  - Managed object storage, the compact cluster and OKD, the chart-engine follow-ups and the MVP integration (WP-0008) move to `v0.12`, with the
+    "before `v1.0`" hardening. `v1.0.0-rc.1` is 2027-03-19 and `v1.0.0` 2027-03-26, three weeks later than the plan of ADR-0017 (2027-03-05).
+  - After `v1.0.0` the old `v1.1` to `v1.5` and `v2.0.0` rows are folded into `v1.1` to `v1.3`: Keycloak day-2 changes join `v1.1`, the dashboards join
+    `v1.2`, Conversations, Dictaphone, Collabora and ClamAV for Messages form `v1.3`. `v2.0.0` has no date.
+  - The phases A to C of the first table were rewritten to this calendar; `scripts/lsn-progress-html.py` reads them and reads no row without a date.
 - Waves are milestones, not OLM channels (see [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md)).
 - The content of the minors is a plan. Adjust it in this WP as the work shows what fits.

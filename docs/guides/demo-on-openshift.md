@@ -387,7 +387,7 @@ From the README of the demo, "Not tested yet", and from the scripts:
   stays `false`: do not turn it on in the demo, or the walk-through above stops working for that app. See
   [the values contract](startx-charts-values-contract.md#single-sign-on-and-global-logout).
 - **A logout started at ProConnect** does not reach Keycloak: ProConnect is not part of the demo
-  (`v0.8`, [WP-0007](../wp/WP-0007-identity-keycloak-realm.md)).
+  (`v0.11`, [WP-0007](../wp/WP-0007-identity-keycloak-realm.md)).
 
 ## Where to go next
 

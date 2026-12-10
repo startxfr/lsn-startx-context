@@ -67,7 +67,7 @@ W2 starts.
 - Bad: the MVP has no office editing, no cross-app search, no video and no mail antivirus.
 - The operator capability levels follow these waves (lsn-operator ADR-0009): I basic install
   in W1 (automates the install of [WP-0008](../wp/WP-0008-mvp-integration-openshift.md)),
-  II seamless upgrades and first community catalog publication by the end of W1, III full
+  II seamless upgrades and first community catalog publication by the end of W1 (the publication is not a `v1.0` criterion: its review is external and starts after `v1.0.0`, [ADR-0017](ADR-0017-release-cadence-and-versioning.md) prevails), III full
   lifecycle (backup and restore, day-2 changes) in W2, IV deep insights in W2–W3, V not planned.
 - Follow-up: [WP-0003](../wp/WP-0003-openshift-platform-baseline.md) to
   [WP-0008](../wp/WP-0008-mvp-integration-openshift.md). W2 and later WPs are listed as planned

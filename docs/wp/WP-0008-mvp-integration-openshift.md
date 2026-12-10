@@ -2,7 +2,8 @@
 
 - Status: draft
 - Owner: Christophe Larue
-- Created: 2026-12-07 · Updated: 2026-12-07
+- Created: 2026-12-07 · Updated: 2026-12-10
+- Target: `v0.12` (2027-03-05), see [WP-0010](WP-0010-release-roadmap.md)
 - Related: [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md), [WP-0003](WP-0003-openshift-platform-baseline.md) to
   [WP-0007](WP-0007-identity-keycloak-realm.md)
 

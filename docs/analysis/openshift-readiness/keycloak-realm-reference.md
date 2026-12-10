@@ -66,7 +66,7 @@ adds two users, `docs1` and `docs2`, in each realm (not part of the template).
    attached to the second use of Create User If Unique in the nested flows.
 2. **`serviceaccount-messages` has the attribute `post.logout.redirect.uris` `+`**, added by Keycloak (the template declares none for this client). It is harmless; a strict comparison must ignore it.
 3. **The realm still points to the built-in `first broker login`.** The template defines `lsn first broker login` but does not bind it at realm level, and no identity provider uses it yet. When the ProConnect
-   provider arrives (v0.8) it must name `lsn first broker login` as its first-login flow; whether to bind it at realm level too is a decision for the reconciler.
+   provider arrives (v0.11) it must name `lsn first broker login` as its first-login flow; whether to bind it at realm level too is a decision for the reconciler.
 4. **Defaults the template does not mention** (section 1, "default") are present and must not count as drift.
 5. **Hosts are explicit.** The template writes `https://<host>` for each client; in the live realms the hosts are the `lasuite-dev` ones. The operator derives them from the Suite domain and the app names
    (ADR-0021 naming). It names the realm `<namespace>-<name>` by default, but the dev Suites already set `spec.identity.realm` (`docs`, `drive`, `messages`), which is

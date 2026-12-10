@@ -68,14 +68,14 @@ User decisions of 2026-12-09, all for `v0.6`:
 ## Consequences
 
 - Good: SSO comes from Keycloak itself; the operator only keeps every app of a tenant in one realm and declares the logout URL. No new component.
-- Good: back-channel logout is the OIDC standard and already in django-lasuite; ProConnect brokering (`v0.8`) keeps working, since the apps only talk to Keycloak.
+- Good: back-channel logout is the OIDC standard and already in django-lasuite; ProConnect brokering (`v0.11`) keeps working, since the apps only talk to Keycloak.
 - Good: the owner tag closes the shared-realm hole found in `v0.5`.
 - Bad: database sessions add a write per session change and need `clearsessions` on a schedule; Drive and Messages carry a fork change until upstream takes it.
 - Bad: until the `sid` fix, signing out on one device signs the user out on all their devices, in every app of the `Suite`. **Proven on 2026-12-10** on Drive with two sessions of one user: the logout token
   has a `sid`, but `oidc_sid` is `None` in every session (the library reads it from the token endpoint response; it is a claim of the ID token). The fix is ready in the fork `lsn-django-lasuite`
   (commit `eea37d1`), proposed upstream through WP-0011, and is in **no image**: the gap is accepted in `v0.6`, as decided above.
 - Bad: no SSO between `Suite`s, by design; the dev lab shows SSO only in its all-in-one `Suite`.
-- Bad: a logout started at ProConnect does not reach Keycloak unless ProConnect calls it back; out of scope here (WP-0007, `v0.8`).
+- Bad: a logout started at ProConnect does not reach Keycloak unless ProConnect calls it back; out of scope here (WP-0007, `v0.11`).
 - Bad, handled (found 2026-12-09 while writing the e2e): the back-channel logout needs Keycloak to trust the certificate of each app, which it calls at its
   public host. A managed Keycloak trusts the CA of the OpenShift router (copied from `openshift-config-managed/default-ingress-cert`) and, through
   `network.tls.trustedCASecretRef`, any other private CA; a public CA needs nothing. An external Keycloak must be given the CA of the apps by its owner

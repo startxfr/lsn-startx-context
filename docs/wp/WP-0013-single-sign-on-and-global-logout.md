@@ -24,7 +24,7 @@ all of them within seconds. An app added outside the `Suite` can join both. Prov
 - Out:
   - SSO between `Suite`s (ADR-0022: one realm per `Suite`, strict);
   - front-channel logout;
-  - a logout started at ProConnect ([WP-0007](WP-0007-identity-keycloak-realm.md), `v0.8`);
+  - a logout started at ProConnect ([WP-0007](WP-0007-identity-keycloak-realm.md), `v0.11`);
   - the upstream pull requests themselves ([WP-0011](WP-0011-upstream-contributions.md), after `v1.0.0`, opened by a person).
 
 ## Tasks
