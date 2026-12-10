@@ -121,8 +121,12 @@ script. Run `make help` for the list, for example
 | [startxfr/lsn-conversations](https://github.com/startxfr/lsn-conversations) | [suitenumerique/conversations](https://github.com/suitenumerique/conversations) |
 | [startxfr/lsn-messages](https://github.com/startxfr/lsn-messages) | [suiteterritoriale/messages](https://github.com/suiteterritoriale/messages) |
 | [startxfr/lsn-django-lasuite](https://github.com/startxfr/lsn-django-lasuite) | [suitenumerique/django-lasuite](https://github.com/suitenumerique/django-lasuite) |
+| [startxfr/lsn-file-scanner](https://github.com/startxfr/lsn-file-scanner) | [suitenumerique/file-scanner](https://github.com/suitenumerique/file-scanner) |
 
 The source of truth is [`forks.tsv`](../forks.tsv); update this table when a fork is added.
+
+Before relying on an image or a chart built from a fork, check
+[build-map-images-and-charts](analysis/build-map-images-and-charts.md): which workflow builds which image or chart, and from which ref (a tag plus patches, or `devel`).
 
 ## Upstream workflows disabled on the forks
 
