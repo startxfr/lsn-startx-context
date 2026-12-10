@@ -13,8 +13,9 @@ lsn-operator before. Names such as `apps.example.com` are placeholders: replace 
 > (exit 0: both namespaces and the RHBK operator removed, the buckets kept), `make demo-deploy` (it stops at the S3
 > Secret, as designed), `create-s3-set.sh demo --secret-only`, then `make demo-deploy` again (exit 0). The `Suite` is
 > on `2027.1.0-alpha.4` with every condition `True` (`SearchReady` included), all pods are ready, the three apps
-> answer 200 and `auth-demo` answers 302. What is still to do on that install is the first sign-in to Messages and
-> its mailbox (`make demo-mailbox`).
+> answer 200 and `auth-demo` answers 302. The user then signed in to Messages as the demo user and got *No access*, as
+> expected, with the single sign-on with Docs still holding; `make demo-mailbox` created the mailbox ("ok: the Messages
+> mailbox of the demo user is there").
 > Before that, an earlier version of the demo (suite release `2027.1.0-alpha.2`, its own OpenSearch) was updated in
 > place twice the same day (`alpha.3`, then `alpha.4` with the charts Drive `1.2.0-startx.5` and Messages
 > `0.1.0-startx.10`); the three backends run `SESSION_ENGINE=cached_db` and the `OIDC_OP_URL` of the realm `demo`.
@@ -373,10 +374,10 @@ From the README of the demo, "What was tested", and from the scripts:
 - **Check `oc whoami` before you run `create-s3-set.sh` again.** The token of `kube:admin` lasts 24 hours. With an
   expired token the script used to report the namespace as missing; since `f5c0fc8` it stops on an unreadable cluster.
   Run `oc login` first. The script also **rotates the IAM key** of the demo user: the oldest of its two keys is deleted.
-- **Not shown yet:** the first sign-in to Messages and its mailbox on the clean install (`make demo-mailbox` after the
-  sign-in). Shown on that install: the Keycloak pod is `demo-keycloak-0` (Running, in `lasuite-demo`), the name that the
-  script uses to create the user, and the Secret `demo-messages-search` carries the keys `ca.crt`, `indexPrefix` and
-  `url`.
+- **Checked on the clean install:** the Keycloak pod is `demo-keycloak-0` (Running, in `lasuite-demo`), the name that
+  the script uses to create the user; the Secret `demo-messages-search` carries the keys `ca.crt`, `indexPrefix` and
+  `url`; and the first sign-in to Messages shows *No access* until `make demo-mailbox` creates the mailbox, as step 3
+  of the walk-through says.
 - **OpenShift only, not OKD.** The RHBK operator comes from the Red Hat catalog. OKD has no equivalent in the
   demo.
 - **The S3 helper is for AWS.** `create-s3-set.sh` uses the AWS CLI. The demo itself takes any S3-compatible

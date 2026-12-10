@@ -60,7 +60,7 @@ make demo-destroy                                  # asks for confirmation; CONF
 
 Checked on it: the Keycloak pod is `demo-keycloak-0`, Running in `lasuite-demo`, and the Secret `demo-messages-search` in `lasuite-demo-suite` has the keys `ca.crt`, `indexPrefix` and `url`.
 
-Still to do on this install: the first sign-in to Messages and its mailbox (the user signs in, then `make demo-mailbox`).
+The first sign-in to Messages followed: the user signed in to `messages-demo` as `demo@example.com` and got *No access*, as expected, with the single sign-on with Docs still holding; `make demo-mailbox` then answered "ok: the Messages mailbox of the demo user is there". Nothing is left to do on this install.
 
 **In place, before that** (the same day, `CONFIRM=yes make demo-deploy`, exit 0, over the demo of the earlier version, suite release `2027.1.0-alpha.2` with its own OpenSearch):
 
