@@ -9,7 +9,7 @@ metadata:
   namespace: lasuite-dev-allinone
 spec:
   platformRef: {name: dev}
-  version: "2027.1.0-alpha.3"       # the suite release of v0.6 (WP-0013): with alpha.2 Messages does not declare opensearch-index-prefix and the Suite never gets SearchReady
+  version: "2027.1.0-alpha.4"       # the suite release of v0.6 (WP-0013): with alpha.2 Messages does not declare opensearch-index-prefix and the Suite never gets SearchReady
   domain: apps.lsnsno.startx.fr
   deletionPolicy: Retain             # never deletes the realm or the data; the buckets are never deleted by anything of this repository
   identity:

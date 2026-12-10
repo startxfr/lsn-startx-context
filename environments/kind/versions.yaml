@@ -57,7 +57,7 @@ messages:                   # the STARTX chart of lsn-messages devel, published 
     version: 0.1.0-startx.9  # <chart version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
     digest: sha256:0dedb0d54448b6bf06a2cc01b681bd5443c635c29d379e6bd4d03de6b00d614c   # the chart is pulled by this digest; version is the readable name
   images:                   # every image by digest; only the backend is a STARTX build (OPENSEARCH_INDEX_PREFIX, multipart upload ids, SESSION_ENGINE), amd64
-    backend: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.3, digest: "sha256:55881f8380a5fa42bc8f7e4b68b0d6ee4c6c72afd7a1e5de8318807e43288624"}
+    backend: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.4, digest: "sha256:632e5b5765ad443f730f2646e2ca138773f880a5205ebb81917b6e774b1b7011"}
     frontend: {repository: ghcr.io/suitenumerique/messages-frontend, tag: main, digest: "sha256:8f7a73c3366cb59b111f09aae2a149aa201675bbbbff7f76d0e99ba75a8c6208"}
     pymta: {repository: ghcr.io/suitenumerique/messages-mta-in-py, tag: main, digest: "sha256:ed0d649d1d25e780f8662bbc48978bd5ca371aa806e476e909a9a3e97e6574cf"}
   chartPath: ""             # a path to a chart directory (lsn-messages/src/helm/messages) beats the published chart: `make up MESSAGES_CHART=<absolute path>`

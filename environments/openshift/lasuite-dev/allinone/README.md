@@ -20,7 +20,7 @@ separate dev `Suite`s cannot show: Keycloak keeps one session per realm, and a `
 
 1. **The S3 set `aio`**, by the person with AWS access: `environments/openshift/s3/create-s3-set.sh aio` (the buckets `startx-lsnsno-aio-docs`, `-drive`, `-messages`, their CORS for the `*-aio` hosts,
    the managed policy on `lsnsno-s3`) and the Secret `lasuite-s3` in this namespace (the script copies it from `lasuite-dev-docs`; `--secret-only` once the namespace exists, which it does now).
-2. **The new charts and images are published** (2026-12-09) and pinned in the overlays; the suite release that lsn-operator renders for Docs (`2027.1.0-alpha.3`) is still to come:
+2. **The new charts and images are published** (2026-12-09) and pinned in the overlays; the suite release that lsn-operator renders for Docs is `2027.1.0-alpha.4` (Docs chart `6.1.1-startx.11`, STARTX Docs backend `6.1.1-startx.1`):
    - Docs: the chart `6.1.1-startx.10` with `oidc.silentLogin`, `oidc.sessionEngine`, `backend.clearSessions` (lsn-docs `f43b5865`, `bc8c0a7d`, `9fd7c204`), through the suite release that lsn-operator renders (WP-0013 O4);
    - Drive: the chart `1.2.0-startx.5` and the STARTX backend image `quay.io/startx_lsn/drive-backend:1.2.0-startx.1` (published, pinned in `drive-overlay.yaml`);
    - Messages: the chart `0.1.0-startx.10` and the STARTX backend image `quay.io/startx_lsn/messages-backend:0.10.0-startx.4` (published, pinned in `messages-overlay.yaml`; `startx.3` had no `OIDC_OP_URL` setting).
@@ -89,6 +89,20 @@ never becomes `SearchReady`; moved to `alpha.3` before applying).
   - **Messages now ends its sessions** when the sign-out comes from either app: the `OIDC_OP_URL` setting is read, the `iss` of the logout token matches.
   - **Session B is still ended** (C5, as before): neither backend image carries the `sid` fix (lsn-django-lasuite `eea37d1`, no build), so a sign-out ends every session of the user in each app, though the Keycloak session of B is alive.
   - **Docs** waits for the suite release `alpha.4` (STARTX Docs backend `6.1.1-startx.1`, `cached_db` confirmed by the CI); not overridden by hand. The three-app proof is for then.
+
+- **Suite and Docs moved to `2027.1.0-alpha.4` on 2026-12-10** (`00-suite.yaml`, `10-docs.yaml`, `oc apply`; the manifest `sha256:54fb9a3520d399932f893f8c1470aabbae8d20925366449d7724a976dcdbec1b`). The Docs backend is now `quay.io/startx_lsn/docs-backend:6.1.1-startx.1@sha256:bdbfe5fd3c0939389133f0e71119738df542c996b355fec5f47dcd4426bf6b07` with `SESSION_ENGINE=cached_db` and `OIDC_OP_URL=https://auth-dev.apps.lsnsno.startx.fr/realms/allinone`; `Docs` `Available`, `Progressing` and `Degraded` False. The Drive and Messages overlays needed no change (alpha.4 lists the same charts and backends). The Docs sessions were dropped once, as announced.
+- **Three-app trace on alpha.4**, two cookie jars for `docs1` (A signs in at the app that logs out, silent login at the other two; B signs in at another app and gets the rest by silent login), then `GET /api/v1.0/logout/` with jar A, three times:
+
+  | sign-out started at | Docs | Drive | Messages |
+  |---|---|---|---|
+  | Docs | `POST /api/v1.0/backchannel-logout/` **204** | **204** | **204** |
+  | Drive | **204** | **204** | **204** |
+  | Messages | **204** | **204** | **204** |
+
+  After each of the three: `/users/me` of A and of B are 401 on Docs, Drive and Messages, and the cookie `KEYCLOAK_SESSION` of B is still in its jar. **C5 as before**: B is ended although only the Keycloak session of A was closed, in the three apps now (Docs included), because no image has the `sid` fix (lsn-django-lasuite `eea37d1`). The global logout works; its granularity is "the user", not "the device".
+- **Browser check by the user, 2026-12-10** (`allinone` on alpha.3, Messages on `startx.4`): signing in at one app gives a session in the other two (silent login), and logging out of one app logs the user out of all three, as seen in the browser.
+  **Caveat**: the traces above show that on alpha.3 the Docs back-channel still answers 400 and the Docs session survives a logout started elsewhere (`/users/me` 200). A browser can look logged out without the server having ended the
+  session, so the browser check is not proof for Docs. The three-app trace on alpha.4 (STARTX Docs backend with `cached_db`) settles it.
 
 ## What it proves (L4, with the user's browser)
 

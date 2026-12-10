@@ -6,7 +6,7 @@ The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets
 
 | File | What |
 |---|---|
-| `10-opensearch.yaml` | **retired**: the former dedicated one-node OpenSearch (TLS, security plugin, the SCC `lsn-opensearch`) and its NetworkPolicy. Kept for the record until the objects are deleted from the cluster |
+| `10-opensearch.yaml` | **retired**: the former dedicated one-node OpenSearch (TLS, security plugin, the SCC `lsn-opensearch`) and its NetworkPolicy. Kept for the record: the objects were deleted from the cluster by the user on 2026-12-10 (see the last section) |
 | `20-issuer.yaml` | a self-signed cert-manager Issuer for the STARTTLS certificate of pymta (test only) |
 | `secrets.sh` | the random Secrets `messages-secrets`, and (retired with the dedicated OpenSearch) `opensearch-admin` and `messages-opensearch` |
 | `messages-overlay.yaml` | the overlay of the chart; the install command with the chart digest is at the top |
@@ -69,4 +69,4 @@ Proof for `docs1`: a probe mail delivered to `docs1@mail.lsnsno.startx.fr` throu
 keyword (1 result), none for a word that is not there, and none for the same keyword in the other mailbox; the only index visible under the prefix is that one.
 
 The dedicated OpenSearch (`OpenSearchCluster opensearch`, its NetworkPolicy, Secrets `messages-opensearch`, `opensearch-admin`, `opensearch-ca`, PVC `data-opensearch-nodes-0`, the RoleBinding
-`use-scc-lsn-opensearch`) is no longer used by anything. Its deletion was refused to the assistant's session and waits for the user.
+`use-scc-lsn-opensearch`) was used by nothing since the move to the shared one and **was deleted by the user on 2026-12-10**, in `lasuite-dev-messages` and in `lasuite-demo-suite`: the cluster, its NetworkPolicy, the PVC, the three Secrets, the Role, the RoleBinding and the ServiceAccount. Checked afterwards: the shared `dev-opensearch` and `demo-opensearch` are running, `SearchReady` is `True` on `messages`, `demo` and `allinone`, and each Messages backend reaches its index through its own Secret (`lasuite-dev-messages_messages_messages`: 12 documents; the demo and `allinone` indices: 0). **One object is left**: the Secret `opensearch-dashboards-password` in both namespaces, created by the OpenSearch operator for a Dashboards that nobody deploys and not removed with the cluster; it holds a password, it is unused, and the user decides when to delete it.

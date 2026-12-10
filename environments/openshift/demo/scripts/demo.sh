@@ -9,7 +9,7 @@
 # Settings, with their defaults (environment, no secret in any of them):
 #   KUBECONFIG         the cluster; the script prints its API server and asks before acting. Never your default kubeconfig by accident: set it.
 #   PLATFORM_NS=lasuite-demo   SUITE_NS=lasuite-demo-suite   DOMAIN=<the router wildcard domain of the cluster>   REGION=eu-north-1   PREFIX=startx-lsnsno-demo
-#   S3_ENDPOINT=https://s3.<REGION>.amazonaws.com (any S3-compatible endpoint)   SUITE_VERSION=2027.1.0-alpha.3   RHBK_CSV=rhbk-operator.v26.6.9-opr.2   DRIVE_CHART=<oci reference with a digest>   MESSAGES_CHART=<same>   (a chart left at PIN is skipped)
+#   S3_ENDPOINT=https://s3.<REGION>.amazonaws.com (any S3-compatible endpoint)   SUITE_VERSION=2027.1.0-alpha.4   RHBK_CSV=rhbk-operator.v26.6.9-opr.2   DRIVE_CHART=<oci reference with a digest>   MESSAGES_CHART=<same>   (a chart left at PIN is skipped)
 # Needs lsn-operator v0.6 or later (the shared OpenSearch, the client per platform, the single sign-on settings); there is no path for v0.5.
 # Secrets: the S3 Secret `lasuite-s3` is made by the person with AWS access (environments/openshift/s3/create-s3-set.sh demo); the lab user password is generated on first use into
 # ~/.config/lsn/secrets/lsn-demo.env (mode 600), the other Secrets at random through pipes. Nothing is printed, nothing goes to the repository.
@@ -22,7 +22,7 @@ for a in "$@"; do case $a in --dry-run) DRY=yes ;; -h|--help) sed -n '2,20p' "${
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); DEMO=$(dirname "$HERE"); OS=$(dirname "$DEMO")
 PLATFORM_NS=${PLATFORM_NS:-lasuite-demo}; SUITE_NS=${SUITE_NS:-lasuite-demo-suite}
 REGION=${REGION:-eu-north-1}; PREFIX=${PREFIX:-startx-lsnsno-demo}
-SUITE_VERSION=${SUITE_VERSION:-2027.1.0-alpha.3}; RHBK_CSV=${RHBK_CSV:-rhbk-operator.v26.6.9-opr.2}
+SUITE_VERSION=${SUITE_VERSION:-2027.1.0-alpha.4}; RHBK_CSV=${RHBK_CSV:-rhbk-operator.v26.6.9-opr.2}
 DRIVE_CHART=${DRIVE_CHART:-oci://quay.io/startx_lsn/charts/drive@sha256:01b6bcbc38dde07968e13798ea0d11552f0442675012f221983eecc81cdc8da4}          # chart 1.2.0-startx.4
 MESSAGES_CHART=${MESSAGES_CHART:-oci://quay.io/startx_lsn/charts/messages@sha256:0dedb0d54448b6bf06a2cc01b681bd5443c635c29d379e6bd4d03de6b00d614c}   # chart 0.1.0-startx.9
 SECRETS_FILE=${SECRETS_FILE:-$HOME/.config/lsn/secrets/lsn-demo.env}
