@@ -47,12 +47,13 @@ celery:
   broker:
     existingSecret: allinone-messages-durable-cache   # tasks, db 3, append-only file
     urlKey: url
-# The OpenSearch of lasuite-dev-messages, through its own user and a role limited to allinone_* (opensearch-access.sh, the URL is in the Secret messages-opensearch)
+# The shared OpenSearch of the platform (dev-opensearch), through the Secret the Suite writes when SearchReady is True (lsn-operator v0.6): `url` with the user and password
+# of the Suite, `ca.crt`, `indexPrefix`. The user may only touch the indices that start with the prefix `<namespace>_<suite>_`, which the chart takes as a value: keep them equal.
 opensearch:
   enabled: true
-  existingSecret: messages-opensearch
-  caSecret: opensearch-ca        # only ca.crt is mounted: this namespace holds a copy of the certificate only
-  indexPrefix: allinone_         # the index is allinone_messages
+  existingSecret: allinone-messages-search
+  caSecret: allinone-messages-search     # only ca.crt is mounted
+  indexPrefix: lasuite-dev-allinone_allinone_
 s3:
   endpoint: https://s3.eu-north-1.amazonaws.com
   region: eu-north-1

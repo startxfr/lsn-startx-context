@@ -48,8 +48,12 @@ celery:
     urlKey: url
 opensearch:
   enabled: true
-  existingSecret: messages-opensearch
-  caSecret: opensearch-ca        # only ca.crt is mounted, never the CA key that sits in the same Secret
+  # The Suite writes this Secret when SearchReady is True (lsn-operator v0.6): `url` with the user and password of the Suite on the shared OpenSearch of
+  # the platform (dev-opensearch), `ca.crt` of that cluster, and `indexPrefix`. The prefix is a value here, the chart does not read it from the Secret:
+  # keep it equal to the `indexPrefix` key (`<namespace>_<suite>_`), the user may only touch the indices that start with it.
+  existingSecret: messages-messages-search
+  caSecret: messages-messages-search        # only ca.crt is mounted
+  indexPrefix: lasuite-dev-messages_messages_
 s3:
   endpoint: https://s3.eu-north-1.amazonaws.com
   region: eu-north-1

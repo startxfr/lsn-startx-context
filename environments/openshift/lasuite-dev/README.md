@@ -9,7 +9,7 @@ namespace; these folders hold what is installed **by hand** around it, until the
 | `lasuite-dev` | the `SuitePlatform` `dev`; the RHBK operator by hand; the Keycloak `dev-keycloak`, its CNPG cluster `dev-keycloak-db` and the three realms `docs`, `drive`, `messages` (host `auth-dev`) are run by lsn-operator since the v0.5 gate | [keycloak/](keycloak/README.md) |
 | `lasuite-dev-docs` | a `Suite`: the operator deploys Docs (host `docs-dev`) | [docs/](docs/README.md) |
 | `lasuite-dev-drive` | a `Suite`: the operator provides PostgreSQL, Valkey and the S3 Secret; the STARTX Drive chart is installed by hand (host `drive-dev`) | [drive/](drive/README.md) |
-| `lasuite-dev-messages` | a `Suite`, same as Drive, plus a dedicated OpenSearch, rspamd and an NLB for inbound mail (host `messages-dev`) | [messages/](messages/README.md) |
+| `lasuite-dev-messages` | a `Suite`, same as Drive, plus rspamd and an NLB for inbound mail (host `messages-dev`); the search is on the shared OpenSearch of the platform (`dev-opensearch`) | [messages/](messages/README.md) |
 
 Hosts are under `apps.lsnsno.startx.fr`. S3: the three lab buckets and the IAM user `lsnsno-s3` of [../s3/](../s3/README.md), the Secret `lasuite-s3` copied by the user into the three app namespaces.
 `retired-test-beds/` is the record of the old lab (`lsn-docs-test`, `lsn-drive-test`, `lsn-messages-test`, `lsn-kc-test`, `lsn-kc-pg`, `lasuite-prod`): the scripts there name namespaces that no longer exist.

@@ -11,11 +11,10 @@ separate dev `Suite`s cannot show: Keycloak keeps one session per realm, and a `
 | [00-suite.yaml](00-suite.yaml) | the `Suite` `allinone`: the three apps, the realm `allinone`, the three buckets of the S3 set `aio` |
 | [10-docs.yaml](10-docs.yaml) | the `Docs` resource: the operator deploys Docs on the Secrets the `Suite` writes (`allinone-docs-*`) |
 | [secrets.sh](secrets.sh) | the random Secrets `drive-secrets` and `messages-secrets` (through pipes, nothing printed) |
-| [opensearch-access.yaml](opensearch-access.yaml), [opensearch-access.sh](opensearch-access.sh) | the user `allinone-messages` and its minimal role on the OpenSearch of `lasuite-dev-messages`, limited to `allinone_*` ([proof](../../../../docs/analysis/openshift-readiness/opensearch-role-proof.md)); the URL and the CA-only copy go to this namespace |
 | [drive-overlay.yaml](drive-overlay.yaml) | the Drive chart, by hand until `v0.7`, in this namespace |
-| [messages-overlay.yaml](messages-overlay.yaml) | the Messages chart, by hand until `v0.7`: no inbound mail, no spam filter, the shared OpenSearch with its own prefix |
+| [messages-overlay.yaml](messages-overlay.yaml) | the Messages chart, by hand until `v0.7`: no inbound mail, no spam filter, the shared OpenSearch of the platform, on the Secret `allinone-messages-search` written by the Suite |
 
-*The OpenSearch of this Messages is the one of `lasuite-dev-messages`, with its own user and role, for now. It moves to the shared OpenSearch of the platform once lsn-operator's `v0.6` work lands: the Messages of the all-in-one `Suite` will then read the operator's `<suite>-messages-search` Secret, and `opensearch-access.*` goes away.*
+*The OpenSearch of this Messages is the shared one of the platform (`dev-opensearch`, `lasuite-dev`). The `Suite` writes the Secret `allinone-messages-search` (`url` with its own user, `ca.crt`, `indexPrefix`) once `SearchReady` is True, with a role limited to the indices `lasuite-dev-allinone_allinone_*`; nothing is made by hand (the former `opensearch-access.*` are gone). Proven for `lasuite-dev-messages` on 2026-12-10.*
 
 ## Before applying (the checklist)
 
@@ -34,7 +33,6 @@ separate dev `Suite`s cannot show: Keycloak keeps one session per realm, and a `
 ```bash
 oc apply -f 00-suite.yaml                  # the realm allinone and its three clients, the PostgreSQL, the Valkey, the Secrets allinone-<app>-*
 ./secrets.sh                               # drive-secrets and messages-secrets
-./opensearch-access.sh                     # the user and role on the OpenSearch of lasuite-dev-messages, the URL and the CA here
 oc apply -f 10-docs.yaml                   # Docs, deployed by the operator
 helm upgrade --install drive    oci://quay.io/startx_lsn/charts/drive@sha256:01b6bcbc38dde07968e13798ea0d11552f0442675012f221983eecc81cdc8da4 -n lasuite-dev-allinone -f drive-overlay.yaml
 helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:0dedb0d54448b6bf06a2cc01b681bd5443c635c29d379e6bd4d03de6b00d614c -n lasuite-dev-allinone -f messages-overlay.yaml   # no --set: no inbound NLB here

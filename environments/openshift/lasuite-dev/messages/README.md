@@ -1,14 +1,14 @@
 # Messages on the dev platform (namespace `lasuite-dev-messages`)
 
 The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets the `Suite` `messages` writes (names fixed by lsn-operator: `<suite>-<app>-<connection>`), host
-`messages-dev.apps.lsnsno.startx.fr`. It keeps what the operator does not provide: a **dedicated OpenSearch** (installed by hand, as before), the spam filter (stock rspamd, Valkey and unbound by digest), and an
-**NLB** for inbound mail on the Service of pymta. The old chart-work lab, with the proofs of WP-0006, is in [../retired-test-beds/messages-test/](../retired-test-beds/messages-test/README.md).
+`messages-dev.apps.lsnsno.startx.fr`. It keeps what the operator does not provide: the spam filter (stock rspamd, Valkey and unbound by digest), and an
+**NLB** for inbound mail on the Service of pymta. The search is on the **shared OpenSearch of the platform** (`dev-opensearch`, `lasuite-dev`) since the gate of v0.6 (2026-12-10): the chart reads the Secret `messages-messages-search` that the Suite writes (`url` with its user, `ca.crt`, `indexPrefix`), see the last section. The old chart-work lab, with the proofs of WP-0006, is in [../retired-test-beds/messages-test/](../retired-test-beds/messages-test/README.md).
 
 | File | What |
 |---|---|
-| `10-opensearch.yaml` | a one-node OpenSearch (TLS, security plugin, the SCC `lsn-opensearch`), and a NetworkPolicy that limits it to its namespace and the operator |
+| `10-opensearch.yaml` | **retired**: the former dedicated one-node OpenSearch (TLS, security plugin, the SCC `lsn-opensearch`) and its NetworkPolicy. Kept for the record until the objects are deleted from the cluster |
 | `20-issuer.yaml` | a self-signed cert-manager Issuer for the STARTTLS certificate of pymta (test only) |
-| `secrets.sh` | the random Secrets `messages-secrets`, `opensearch-admin` and `messages-opensearch` (URL with the credentials) |
+| `secrets.sh` | the random Secrets `messages-secrets`, and (retired with the dedicated OpenSearch) `opensearch-admin` and `messages-opensearch` |
 | `messages-overlay.yaml` | the overlay of the chart; the install command with the chart digest is at the top |
 
 ## Order
@@ -46,3 +46,18 @@ The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets
   `process-pending-reindex`, so a delivered mail was never indexed). `oc rollout restart deploy/messages-worker-beat` after the `migrate` Job fixes it. Chart `0.1.0-startx.6` fixes it: the beat has an init container
   `wait-for-migrations` that waits for `manage.py migrate --check` (`lsn-messages` `d54f45eb`). With startx.5, restart the beat by hand after the first install. Proven on the dev platform on 2026-12-09: upgraded from startx.5, the beat pod's init container ends after one try (schema already up to date) and the scheduler sends `process-pending-reindex`; the wait itself was run against a fake failing `migrate --check` under `dash`, not against a real empty database.
 - **Upgrade with `helm upgrade ... --reset-then-reuse-values`, not `--reuse-values`.** `--reuse-values` keeps the old values of a whole map such as `workers` and drops the defaults a new chart version adds: the first upgrade to startx.6 rendered no `wait-for-migrations` init container until it was redone with `--reset-then-reuse-values` (Helm 3.14 or later). Delete the old Jobs of the release first, and set the source range of the NLB with `--set-json` if the values do not hold it.
+
+## Search on the shared OpenSearch (v0.6 gate, 2026-12-10)
+
+lsn-operator v0.6.0-rc.1 declares an `opensearch` component on the platform `dev` (`dev-opensearch` in `lasuite-dev`, one node, 2 Gi) and, for each Suite with Messages, an
+`OpenSearchUser`, `OpenSearchRole` and `OpenSearchUserRoleBinding` limited to the indices that start with `<namespace>_<suite>_`. The Suite is `SearchReady=True` and writes `messages-messages-search`:
+`url` (`https://<user>:<password>@dev-opensearch.lasuite-dev.svc:9200`), `ca.crt` (that cluster only) and `indexPrefix` (`lasuite-dev-messages_messages_`).
+
+The overlay points `opensearch.existingSecret` and `opensearch.caSecret` at it and sets `opensearch.indexPrefix` (the chart does not read the prefix from the Secret: keep both equal).
+Done with `helm upgrade ... --reset-then-reuse-values -f messages-overlay.yaml` (revision 7; only the OpenSearch environment variables and the CA volume changed, checked against a server-side
+dry run). The `search-index` Job created the index `lasuite-dev-messages_messages_messages`, then `manage.py search_reindex --all` reindexed the 5 threads (5 succeeded, 0 failed).
+Proof for `docs1`: a probe mail delivered to `docs1@mail.lsnsno.startx.fr` through the in-cluster pymta was indexed by the beat, `search_threads` on the mailbox of `docs1` returns that thread for its
+keyword (1 result), none for a word that is not there, and none for the same keyword in the other mailbox; the only index visible under the prefix is that one.
+
+The dedicated OpenSearch (`OpenSearchCluster opensearch`, its NetworkPolicy, Secrets `messages-opensearch`, `opensearch-admin`, `opensearch-ca`, PVC `data-opensearch-nodes-0`, the RoleBinding
+`use-scc-lsn-opensearch`) is no longer used by anything. Its deletion was refused to the assistant's session and waits for the user.

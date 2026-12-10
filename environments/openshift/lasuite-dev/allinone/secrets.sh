@@ -2,7 +2,7 @@
 # Random Secrets of the all-in-one namespace, through pipes: nothing printed, written or kept. KUBECONFIG set for this shell only.
 #   drive-secrets    (lasuite-dev-allinone): django-secret-key, server-to-server-token
 #   messages-secrets (lasuite-dev-allinone): DJANGO_SECRET_KEY, MDA_API_SECRET, SALT_KEY
-# Not created here: lasuite-s3 (../../s3/create-s3-set.sh aio), the OpenSearch access (opensearch-access.sh), and the Secrets the Suite writes
+# Not created here: lasuite-s3 (../../s3/create-s3-set.sh aio), and the Secrets the Suite writes
 # (allinone-<app>-oidc, -database, -cache, -durable-cache, -object-storage).
 set -euo pipefail
 export KUBECONFIG=${KUBECONFIG:-$HOME/.kube/lsnsno.kubeconfig}
