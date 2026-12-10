@@ -358,8 +358,8 @@ From the README of the demo, "Not tested yet", and from the scripts:
   `lasuite-demo-suite`) without a destroy, run `make demo-deploy` again (done on the STARTX lab on 2026-12-10, exit 0). The script does not
   remove the old OpenSearch, so delete it by hand in `lasuite-demo-suite`: the `OpenSearchCluster` `opensearch`, the
   `NetworkPolicy` `opensearch-in-cluster-only`, its volume claim, the Secrets `opensearch-admin`, `messages-opensearch`
-  and `opensearch-ca`, and the ServiceAccount, Role and RoleBinding `opensearch` that the old RBAC left in that
-  namespace (the new ones are in `lasuite-demo`). A clean install with the current version stays untested until
+  and `opensearch-ca`, and the ServiceAccount `opensearch`, the Role `use-scc-lsn-opensearch` and the RoleBinding
+  `use-scc-lsn-opensearch` that the old RBAC left in that namespace (the new ones are in `lasuite-demo`). A clean install with the current version stays untested until
   a later destroy and deploy.
 - **Points to check on the first run:** the approval of the InstallPlan in a fresh namespace, that the Secret
   `demo-messages-search` carries the CA of the OpenSearch cluster (the chart mounts only its `ca.crt`), and the
