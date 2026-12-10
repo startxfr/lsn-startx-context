@@ -42,7 +42,10 @@ A backend change in `devel` reaches the image only as a patch file in that folde
 | scanner, worker image | none | upstream `ghcr.io/suitenumerique/file-scanner` (chart default, tag = appVersion) | | |
 | clamav, exav, redis | none | `clamav/clamav`, `ghcr.io/sylvinus/exav`, `redis` (chart defaults) | | |
 
-`scanner-ghcr.yml` is upstream's and runs on `main`: promoting `devel` to `main` would make it try to push to ghcr (guard to add at the next commit of this fork).
+The chart gets `--version <pyproject version>-startx.<run>` and `--app-version <pyproject version>` in CI: `Chart.yaml` in the repository says `0.1.1`, the published chart says `0.6.0`, and the default scanner image tag follows the published appVersion.
+To pin an image by digest, set `image.digest` (also `clamav.image.digest`, `exav.image.digest`, `redis.image.digest`; chart `0.6.0-startx.2` and later), not `image.tag`: the version label cannot hold a digest.
+
+`scanner-ghcr.yml` is upstream's and runs on `main`; since 2026-12-10 its job is guarded with `github.repository == 'suitenumerique/file-scanner'`, so promoting `devel` to `main` does not push to ghcr.
 
 ## Forks with no STARTX workflow
 
