@@ -47,6 +47,21 @@ To pin an image by digest, set `image.digest` (also `clamav.image.digest`, `exav
 
 `scanner-ghcr.yml` is upstream's and runs on `main`; since 2026-12-10 its job is guarded with `github.repository == 'suitenumerique/file-scanner'`, so promoting `devel` to `main` does not push to ghcr.
 
+The `test` job of the scanner chart also starts the real scanner image with the default ConfigMap (`tests/start.sh`) and a real clamd with the chart's entrypoint (`tests/clamd-limits.sh`), so a default that the scanner refuses, or a clamd limit that reports a file as clean, fails the run before anything is published.
+
+## Which published version carries what (state of 2026-12-10, suite release alpha.8)
+
+Read before pinning: an older tag of the same artifact exists on Quay and is **not** equivalent.
+
+| Artifact | Pinned by alpha.8 | Older tags to avoid, and why |
+|---|---|---|
+| chart `file-scanner` | `0.6.0-startx.4` | `startx.1`: the default `MAX_URL_SIZE` is refused by the scanner, which never starts. `startx.2`: adds `image.digest`, still the bad default. `startx.3`: seeds the ClamAV database from the image, still the bad default (alpha.7 overrides it). `startx.4`: the default is fixed, a clamd limit is a detection (`AlertExceedsMax yes`), and two start tests run in CI. |
+| image `docs-backend` | `6.1.1-startx.2` | `6.1.1-startx.1` has the session-engine patch only: no file-scanner webhook route and no `SECURE_REDIRECT_EXEMPT` (patch 0002 of `.github/startx/docs-backend/`). |
+| image `drive-backend` | `1.2.0-startx.2` | `1.2.0-startx.1` was built before the webhook route and the redirect exemption. |
+| chart `docs`, `drive` | `6.1.1-startx.13`, `1.2.0-startx.7` | Earlier charts have no `malwareDetection.fileScanner` values. |
+
+Pin charts and images by digest, never by tag: the tag says the run number, not the content.
+
 ## Forks with no STARTX workflow
 
 `lsn-meet`, `lsn-people`, `lsn-conversations`, `lsn-django-lasuite`: nothing is published from them. No chart or image of theirs is built by a STARTX workflow.
