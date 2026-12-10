@@ -6,7 +6,7 @@
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0013](../adr/ADR-0013-media-auth-proxy.md),
   [drive.md](../analysis/openshift-readiness/drive.md), [WP-0004](WP-0004-docs-chart-openshift.md), fork `lsn-drive`
 - Lab naming: on 2026-12-09 the SNO lab moved to `lasuite-dev*` ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)). The `lsn-drive-test` test bed of the notes below is retired
-  and kept as a record; Drive now goes to `lasuite-dev-drive`, on the Secrets of its `Suite` ([lasuite-dev/drive/](../../environments/openshift/lasuite-dev/drive/README.md)).
+  and kept as a record; Drive now runs in `lasuite-dev-allinone`, deployed by lsn-operator on the Secrets of its `Suite` ([lasuite-dev/allinone/](../../environments/openshift/lasuite-dev/allinone/README.md); the per-app `lasuite-dev-drive` was retired on 2026-12-10).
 
 ## Objective
 

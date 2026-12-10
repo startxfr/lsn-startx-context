@@ -3,7 +3,7 @@
 This guide installs La Suite territoriale Messages on OpenShift 4.22 under the default `restricted-v2` SCC.
 It uses the STARTX Helm chart `oci://quay.io/startx_lsn/charts/messages`. Every step was run on the STARTX
 single-node lab (SNO) on 2026-12-09. The test log is in [WP-0006](../wp/WP-0006-messages-helm-chart.md), and
-the test bed files are in [environments/openshift/lasuite-dev/messages](../../environments/openshift/lasuite-dev/messages/).
+the test bed files were in `environments/openshift/lasuite-dev/messages` (retired on 2026-12-10; the live equivalent is [environments/openshift/lasuite-dev/allinone](../../environments/openshift/lasuite-dev/allinone/)).
 
 > **With lsn-operator, a `Suite` deploys Messages itself** (from operator `v0.7`: the operator renders this chart; see its
 > [deploying apps guide](https://github.com/startxfr/lsn-operator/blob/main/docs/user-guide/deploying-apps.md)). This guide stays for a hand
@@ -27,7 +27,7 @@ The chart installs these components:
 The chart does **not** install PostgreSQL, Valkey, OpenSearch, the S3 bucket or the identity provider. You
 provide them first, then give their connection details to the chart through values and existing Secrets.
 Where lsn-operator manages the platform, it provides PostgreSQL, Valkey and the S3 Secret per `Suite`: the
-SNO dev platform works that way ([environments/openshift/lasuite-dev/messages](../../environments/openshift/lasuite-dev/messages/README.md)),
+SNO dev platform works that way ([environments/openshift/lasuite-dev/allinone](../../environments/openshift/lasuite-dev/allinone/README.md)),
 and steps 1, 2 and 4 below then become "read the Secrets of the Suite". The values blocks stay the same.
 
 ## Before you start

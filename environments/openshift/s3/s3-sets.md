@@ -10,7 +10,7 @@ Nothing here is run by Claude, and Claude never handles a key ([README](README.m
 | CORS (`PUT`, `ETag` exposed) | drive and messages only, for `https://drive-aio.apps.lsnsno.startx.fr` and `https://messages-aio.apps.lsnsno.startx.fr` | the same for `drive-demo` and `messages-demo` |
 | IAM user | the existing `lsnsno-s3` | a new `lsnsno-s3-demo` |
 | IAM policy | one **managed** policy `startx-lsnsno-aio-access` for the three buckets, attached to the user | one managed policy `startx-lsnsno-demo-access`, attached to its user |
-| Secret `lasuite-s3` | in `lasuite-dev-allinone`, copied from `lasuite-dev-docs` (same user, same key) | in `lasuite-demo-suite` (the namespace of the Suite), with a new key of `lsnsno-s3-demo` |
+| Secret `lasuite-s3` | in `lasuite-dev-allinone`, copied from `lasuite-dev-docs` (same user, same key; that namespace was retired on 2026-12-10, so use `--new-key` or `COPY_FROM=<a namespace that holds the Secret>`) | in `lasuite-demo-suite` (the namespace of the Suite), with a new key of `lsnsno-s3-demo` |
 | Lifetime | kept with the lab | created once; `make demo-destroy` empties the buckets and never deletes them |
 
 Why a managed policy, not three more inline ones: IAM inline policies of a user share a 2048-character limit (white space not counted). The three dev policies take about 1300 characters, a grouped policy

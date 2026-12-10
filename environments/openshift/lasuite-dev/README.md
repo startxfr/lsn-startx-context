@@ -1,22 +1,22 @@
 # The dev platform of the SNO (ADR-0021)
 
-The SNO keeps one platform, `dev`, and one namespace per app ([ADR-0021](../../../docs/adr/ADR-0021-dev-environment-naming.md)). lsn-operator creates the `SuitePlatform` `dev` and one `Suite` per app
-namespace; these folders hold the `Suite` manifest of each namespace and what is still installed **by hand** around it. Since the **v0.7 gate** ([v0.7-gate.md](v0.7-gate.md), run on 2026-12-10) the `Suite` deploys Docs, Drive and Messages itself and nothing is installed by hand: each folder is one `00-suite.yaml` and its README.
+The SNO keeps one platform, `dev` ([ADR-0021](../../../docs/adr/ADR-0021-dev-environment-naming.md)). lsn-operator creates the `SuitePlatform` `dev`; **`allinone` is the only test `Suite` of the platform**: since the user decision of
+2026-12-10 the per-app `Suite`s `docs`, `drive` and `messages` (`lasuite-dev-docs`, `-drive`, `-messages`, hosts `*-dev`, one realm each) are retired, with everything they deployed. The `Suite` deploys Docs, Drive and Messages itself
+since the **v0.7 gate** ([v0.7-gate.md](v0.7-gate.md), run on 2026-12-10) and nothing is installed by hand: the folder is one `00-suite.yaml` and its README.
 
 | Namespace | Content | Folder |
 |---|---|---|
 | `lasuite-operator` | lsn-operator | |
-| `lasuite-dev` | the `SuitePlatform` `dev`; the RHBK operator by hand; the Keycloak `dev-keycloak`, its CNPG cluster `dev-keycloak-db` and the three realms `docs`, `drive`, `messages` (host `auth-dev`) are run by lsn-operator since the v0.5 gate | [keycloak/](keycloak/README.md) |
-| `lasuite-dev-docs` | a `Suite`: the operator deploys Docs (host `docs-dev`) | [docs/](docs/README.md) |
+| `lasuite-dev` | the `SuitePlatform` `dev`; the RHBK operator by hand; the Keycloak `dev-keycloak`, its CNPG cluster `dev-keycloak-db` and the realm `allinone` (host `auth-dev`) are run by lsn-operator since the v0.5 gate (the realms `docs`, `drive`, `messages` went with their `Suite`s); the shared OpenSearch `dev-opensearch` | [keycloak/](keycloak/README.md) |
 | `lasuite-dev-allinone` | the all-in-one `Suite` `allinone`: Docs, Drive and Messages in one realm (hosts `*-aio`), for the single sign-on and the global logout | [allinone/](allinone/README.md) |
-| `lasuite-dev-drive` | a `Suite`: the operator provides PostgreSQL, Valkey and the S3 Secret and deploys the STARTX Drive chart (host `drive-dev`) | [drive/](drive/README.md) |
-| `lasuite-dev-messages` | a `Suite`, same as Drive (host `messages-dev`); the search is on the shared OpenSearch of the platform (`dev-opensearch`); inbound mail (rspamd, NLB) is off until v0.9 | [messages/](messages/README.md) |
 
-Hosts are under `apps.lsnsno.startx.fr`. S3: the three lab buckets and the IAM user `lsnsno-s3` of [../s3/](../s3/README.md), the Secret `lasuite-s3` copied by the user into the three app namespaces.
+Hosts are under `apps.lsnsno.startx.fr`. S3: the three lab buckets and the IAM user `lsnsno-s3` of [../s3/](../s3/README.md), the Secret `lasuite-s3` copied by the user into the app namespace (`lasuite-dev-allinone` uses the buckets of the set `aio`, [../s3/s3-sets.md](../s3/s3-sets.md)).
 `retired-test-beds/` is the record of the old lab (`lsn-docs-test`, `lsn-drive-test`, `lsn-messages-test`, `lsn-kc-test`, `lsn-kc-pg`, `lasuite-prod`): the scripts there name namespaces that no longer exist.
 `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell of the work only, never `~/.kube/config`.
 
 ## State (2026-12-09, evening, after the v0.5.0 release)
+
+*Historical: the table below is the proof of the per-app dev `Suite`s `docs`, `drive` and `messages`, retired on 2026-12-10 (see above); the facts hold for the apps, whoever deploys them.*
 
 lsn-operator v0.5.0 runs on the SNO (OLM upgrade from `v0.5.0-rc.1`, InstallPlan `install-gt7qd`; the morning proofs below were made with v0.4.0): `SuitePlatform` `dev`, and the `Suite`s `docs`, `drive` and `messages` are all `Available` (no `Degraded` condition) since the IAM policies were fixed. The old `SuitePlatform` `prod` and the
 old lab namespaces are deleted: the SNO holds `lasuite-operator`, `lasuite-dev` and `lasuite-dev-{docs,drive,messages}`.
@@ -29,11 +29,11 @@ old lab namespaces are deleted: the SNO holds `lasuite-operator`, `lasuite-dev` 
 | Messages (chart by hand) | chart `0.1.0-startx.10` and STARTX backend `0.10.0-startx.4` (moved on 2026-12-10: `OIDC_OP_URL`, back-channel logout 204); sign-in; PostgreSQL verified; the Suite Secrets; inbound mail through the NLB on port 8025 delivered; a GTUBE mail stored as spam and a clean one not (rspamd, Valkey and unbound under `restricted-v2`); import `PUT` and multipart (AWS upload id with a dot) on the real bucket, CORS preflight from `messages-dev`; **search**: the `search-index` Job created the index `messages` on the dedicated OpenSearch (TLS, CA from the Secret), a mail delivered through the NLB is found by the API search within 30 s (periodic reindex) and an unknown word finds nothing; Suite `Available` |
 
 Still open: DNS for inbound mail from the Internet (step 5, only if the lab domain must receive real mail), NetworkPolicies (lsn-operator v0.8), and two points found on the morning of 2026-12-09, see
-[messages/README.md](messages/README.md#pitfalls-found-on-the-dev-platform): the OpenSearch operator never creates its bootstrap pod when the ServiceAccount is missing at the first reconcile, and the Celery beat dies silently when it starts before the `migrate` Job.
+[allinone/README.md](allinone/README.md#lessons-of-the-hand-install-v05-to-v06-kept-for-the-record): the OpenSearch operator never creates its bootstrap pod when the ServiceAccount is missing at the first reconcile, and the Celery beat dies silently when it starts before the `migrate` Job.
 
 The `v0.5` gate is closed ([v0.5-gate.md](v0.5-gate.md), steps 1 to 10): the three browser sign-ins as `docs1` on the realms of the operator were done, so the Drive and Messages sign-in rows above hold on the managed Keycloak.
 
-State on 2026-12-10 (evening): lsn-operator **v0.7.0-rc.1** runs on the SNO and the `Suite`s `docs`, `drive`, `messages`, `allinone` and `demo` deploy their apps themselves on suite release `2027.1.0-alpha.5` (nothing is installed by hand any more, [v0.7-gate.md](v0.7-gate.md) steps 1 to 5; the browser sign-ins and `v0.7.0` are left). Before that, on the same day: lsn-operator **v0.6.0** ran on the SNO (OLM upgrade from `v0.6.0-rc.2`, InstallPlan `install-jpgwc`); the `v0.6` gate is closed ([v0.6-gate.md](v0.6-gate.md), steps 1 to 8). Next: `v0.7` ([WP-0010](../../../docs/wp/WP-0010-release-roadmap.md)), its gate is drafted in [v0.7-gate.md](v0.7-gate.md) (to do).
+State on 2026-12-10 (evening): lsn-operator **v0.7.0-rc.1** runs on the SNO and the `Suite`s `allinone` and `demo` (and, until the user's decision of the same evening retired them, `docs`, `drive` and `messages`) deploy their apps themselves on suite release `2027.1.0-alpha.5` (nothing is installed by hand any more, [v0.7-gate.md](v0.7-gate.md) steps 1 to 5; the browser sign-ins and `v0.7.0` are left). Before that, on the same day: lsn-operator **v0.6.0** ran on the SNO (OLM upgrade from `v0.6.0-rc.2`, InstallPlan `install-jpgwc`); the `v0.6` gate is closed ([v0.6-gate.md](v0.6-gate.md), steps 1 to 8). Next: `v0.7` ([WP-0010](../../../docs/wp/WP-0010-release-roadmap.md)), its gate is drafted in [v0.7-gate.md](v0.7-gate.md) (to do).
 
 ## Known behaviour: API outages during certificate rotation
 
@@ -71,7 +71,7 @@ The user decided on 2026-12-09 to leave the leader-election timings of lsn-opera
    oc auth can-i use securitycontextconstraints/lsn-opensearch -n lasuite-dev-messages --as=system:serviceaccount:lasuite-dev-messages:opensearch   # yes
    ```
 
-   Apply this **before** the OpenSearch cluster: applied after, the cluster stays without its bootstrap pod and must be deleted and applied again (see [messages/README.md](messages/README.md#pitfalls-found-on-the-dev-platform)).
+   Apply this **before** the OpenSearch cluster: applied after, the cluster stays without its bootstrap pod and must be deleted and applied again (see [allinone/README.md](allinone/README.md#lessons-of-the-hand-install-v05-to-v06-kept-for-the-record)).
 
 3. **Delete the retired namespaces** (the assistant's session may not; everything in them is a throwaway lab, and the dev apps above replace it). `lasuite-prod` holds only the unused RHBK operator and the first copy of `lasuite-s3` (the three dev namespaces have their own):
 

@@ -7,7 +7,7 @@
   [messages.md](../analysis/openshift-readiness/messages.md), fork `lsn-messages`, upstream issue
   [#630](https://github.com/suiteterritoriale/messages/issues/630)
 - Lab naming: on 2026-12-09 the SNO lab moved to `lasuite-dev*` ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)). The `lsn-messages-test` test bed of the notes below is retired
-  and kept as a record; Messages now goes to `lasuite-dev-messages`, on the Secrets of its `Suite` ([lasuite-dev/messages/](../../environments/openshift/lasuite-dev/messages/README.md)).
+  and kept as a record; Messages now runs in `lasuite-dev-allinone`, deployed by lsn-operator on the Secrets of its `Suite` ([lasuite-dev/allinone/](../../environments/openshift/lasuite-dev/allinone/README.md); the per-app `lasuite-dev-messages` was retired on 2026-12-10).
 
 ## Objective
 
@@ -70,7 +70,7 @@ Reconciled with the Notes on 2026-12-09: a ticked task is shown in the Progress 
       SNO: the four done criteria are shown. kind: login, inbound mail, search and imports are shown; outbound mail and
       rspamd are not (rspamd is off on kind).
       Since the `v0.5` gate (2026-12-09) the SNO run also covers the sign-in on the realm that lsn-operator manages. The lab user needs a mailbox to get past
-      "No access" (made by hand, [messages/README.md](../../environments/openshift/lasuite-dev/messages/README.md)); the chart does not create one.
+      "No access" (made by hand, [allinone/README.md](../../environments/openshift/lasuite-dev/allinone/README.md#the-lab-user-needs-a-mailbox)); the chart does not create one.
 - [ ] NetworkPolicies (lsn-operator, v0.8).
 - [x] `identity_sync` settings against Keycloak (they go through `envVars`).
       Tested on 2026-12-09 against the real realm `messages` and its `serviceaccount-messages` ([findings](../analysis/openshift-readiness/keycloak-v0.5-lab-findings.md), section 1): the

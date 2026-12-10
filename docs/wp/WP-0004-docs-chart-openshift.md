@@ -6,7 +6,7 @@
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0013](../adr/ADR-0013-media-auth-proxy.md),
   [docs.md](../analysis/openshift-readiness/docs.md), fork `lsn-docs` (chart `src/helm/impress`)
 - Lab naming: on 2026-12-09 the SNO lab moved to `lasuite-dev*` ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)). The `lsn-docs-test` test bed below is retired
-  and kept as a record; Docs now runs in `lasuite-dev-docs`, deployed by lsn-operator ([lasuite-dev/docs/](../../environments/openshift/lasuite-dev/docs/README.md)).
+  and kept as a record; Docs now runs in `lasuite-dev-allinone`, deployed by lsn-operator ([lasuite-dev/allinone/](../../environments/openshift/lasuite-dev/allinone/README.md); the per-app `lasuite-dev-docs` was retired on 2026-12-10).
 
 ## Objective
 

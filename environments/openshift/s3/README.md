@@ -163,7 +163,7 @@ buckets come, switch to one customer-managed policy listing all the buckets. Opt
 
 The "v0.4 gate buckets" proposal (three more buckets, a second IAM user, an exact-origin CORS) is **abandoned**: the Suites of the platform `dev` (namespaces `lasuite-dev-docs`, `lasuite-dev-drive`,
 `lasuite-dev-messages`, hosts `docs-dev`, `drive-dev` and `messages-dev` under `apps.lsnsno.startx.fr`) use the three buckets above and the IAM user `lsnsno-s3`. The CORS of the Drive and Messages buckets
-(`https://*.apps.lsnsno.startx.fr`, `PUT`, `ExposeHeaders: ETag`) already covers the new hosts. The Secret `lasuite-s3` was copied by the user from `lasuite-prod` into the three namespaces.
+(`https://*.apps.lsnsno.startx.fr`, `PUT`, `ExposeHeaders: ETag`) already covers the new hosts. The Secret `lasuite-s3` was copied by the user from `lasuite-prod` into the three namespaces. *(2026-12-10: the three per-app Suites and their namespaces were retired, only `lasuite-dev-allinone` remains, on the buckets of the set `aio`, [s3-sets.md](s3-sets.md); the three buckets above are not deleted.)*
 
 **Check from the cluster** (a throwaway Job with the keys from the Secret, nothing printed, 2026-12-09): the three buckets exist (`HeadBucket` ok) and `ListBucket` is allowed on each, but **`s3:GetBucketCORS` is denied on all three**,
 because the inline policies of `lsnsno-s3` were written before that action was added to `iam-policy.json` (lsn-operator reads the CORS of the Drive and Messages buckets to check them).

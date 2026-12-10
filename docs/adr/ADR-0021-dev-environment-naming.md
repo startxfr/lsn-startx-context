@@ -1,6 +1,6 @@
 # ADR-0021: Naming of the dev environments (SNO and kind)
 
-- Status: accepted, amended 2026-12-09 by [WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md) and [ADR-0022](ADR-0022-single-sign-on-and-global-logout.md) (an all-in-one `Suite` and a demo environment)
+- Status: accepted, amended 2026-12-09 by [WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md) and [ADR-0022](ADR-0022-single-sign-on-and-global-logout.md) (an all-in-one `Suite` and a demo environment), and on 2026-12-10 (the per-app `Suite`s of the SNO are retired)
 - Date: 2026-12-09
 - Deciders: STARTX La Suite numérique team (user decision of 2026-12-09)
 - Related: [ADR-0010](ADR-0010-infrastructure-providers.md), [ADR-0022](ADR-0022-single-sign-on-and-global-logout.md), [WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md), [WP-0003](../wp/WP-0003-openshift-platform-baseline.md),
@@ -87,6 +87,19 @@ cannot show them. Decided on 2026-12-09, in addition to the rules above, which d
   `make demo-deploy` and removed with `make demo-destroy` (WP-0013, L2). It is a use case to show and to try, not a lab environment of the team.
 
 The one-`Suite`-per-app namespaces of the table above stay, and keep their hosts.
+
+## Amendment of 2026-12-10: the per-app Suites of the SNO are retired
+
+User decision of 2026-12-10, after the v0.7 gate ([v0.7-gate.md](../../environments/openshift/lasuite-dev/v0.7-gate.md)): on the SNO, **`lasuite-dev-allinone` is the only test `Suite` of the platform `dev`** (and the demo stays, on its own platform).
+The `Suite`s `docs`, `drive` and `messages`, with everything they deployed (apps, databases, generated Secrets, their realms), and their namespaces `lasuite-dev-docs`, `lasuite-dev-drive` and `lasuite-dev-messages` are retired. The all-in-one `Suite`
+runs the same three apps in one realm, and it is the one that shows the single sign-on and the global logout, so a second set of per-app `Suite`s only cost memory and upkeep on a single node.
+
+- The naming rule does not change: an environment with one `Suite` per app would still be `lasuite-<env>-<app>`. The SNO does not use that form any more.
+- **kind is not affected**: it keeps `lasuite-dev-docs`, `lasuite-dev-drive` and `lasuite-dev-messages` for its own apps ([environments/kind](../../environments/kind/README.md)).
+- The hosts `docs-dev`, `drive-dev` and `messages-dev` are free again; the apps are at `docs-aio`, `drive-aio` and `messages-aio`.
+- The S3 buckets `startx-lsnsno-docs`, `-drive` and `-messages` are not deleted by this decision (the user decides), and the IAM user `lsnsno-s3` still holds the Secret `lasuite-s3` of `lasuite-dev-allinone`.
+- The manifests and READMEs of the retired folders are in the git history (`git log --diff-filter=D -- environments/openshift/lasuite-dev/{docs,drive,messages}`); what was still useful moved to the
+  [allinone README](../../environments/openshift/lasuite-dev/allinone/README.md).
 
 ## Consequences
 

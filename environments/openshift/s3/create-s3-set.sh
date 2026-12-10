@@ -21,7 +21,7 @@
 #         startx-lsnsno-demo-access; CORS for https://drive-demo.<DOMAIN> and https://messages-demo.<DOMAIN>; Secret `lasuite-s3` in `lasuite-demo-suite`
 #         with a NEW key of that user.
 # Environment (defaults in brackets): REGION [eu-north-1]  DOMAIN [apps.lsnsno.startx.fr]  KUBECONFIG [~/.kube/lsnsno.kubeconfig for `aio`]
-#   PREFIX, IAMUSER, NAMESPACE, COPY_FROM (namespace to copy the aio Secret from, [lasuite-dev-docs]) can be overridden.
+#   PREFIX, IAMUSER, NAMESPACE, COPY_FROM (namespace to copy the aio Secret from, [lasuite-dev-docs], a namespace retired on 2026-12-10: when it is gone, use --new-key or set COPY_FROM) can be overridden.
 #   The lab defaults (PREFIX startx-lsnsno-demo, DOMAIN apps.lsnsno.startx.fr, KUBECONFIG) are for the STARTX lab only. S3 bucket names are global to AWS: for `demo` on any other
 #   cluster, PREFIX (a name nobody else uses), DOMAIN (the router wildcard domain of the cluster) and KUBECONFIG must be set explicitly, and the script prints them and asks for
 #   confirmation (CONFIRM=yes to skip). `demo` uses the lab defaults only when KUBECONFIG points at the lab cluster (https://api.lsnsno.startx.fr:6443).

@@ -33,7 +33,7 @@ oc -n lasuite-dev-allinone get suite allinone -o jsonpath='{.status.apps}'   # U
 ```
 
 The lab user `docs1` stays in the realm `allinone` (it is kept by `deletionPolicy: Retain`; if it is gone, create it with `kcadm.sh` in `dev-keycloak-0`, the operator creates no user), and the
-Messages mailbox of `docs1` is created again after its first sign-in ([../messages/README.md](../messages/README.md#the-lab-user-needs-a-mailbox), with the domain `mail-aio.lsnsno.startx.fr`).
+Messages mailbox of `docs1` is created again after its first sign-in ([below](#the-lab-user-needs-a-mailbox), with the domain `mail-aio.lsnsno.startx.fr`).
 
 ## Record of the hand install (v0.6 gate, until v0.7)
 
@@ -107,6 +107,50 @@ never becomes `SearchReady`; moved to `alpha.3` before applying).
 - **Browser check by the user, 2026-12-10** (`allinone` on alpha.3, Messages on `startx.4`): signing in at one app gives a session in the other two (silent login), and logging out of one app logs the user out of all three, as seen in the browser.
   **Caveat**: the traces above show that on alpha.3 the Docs back-channel still answers 400 and the Docs session survives a logout started elsewhere (`/users/me` 200). A browser can look logged out without the server having ended the
   session, so the browser check is not proof for Docs. The three-app trace on alpha.4 (STARTX Docs backend with `cached_db`) settles it.
+
+## Kept from the retired dev test Suites
+
+The per-app dev `Suite`s `docs`, `drive` and `messages` (`lasuite-dev-docs`, `-drive`, `-messages`, hosts `*-dev`, one realm each) were **retired on 2026-12-10** (user decision, after the v0.7 gate): `allinone` is the only test `Suite` of the dev platform. What was still useful in their READMEs is here; their manifests are in the git history (`git log --diff-filter=D -- environments/openshift/lasuite-dev/docs environments/openshift/lasuite-dev/drive environments/openshift/lasuite-dev/messages`).
+
+### The lab user needs a mailbox
+
+The lab user needs a mailbox (found at the v0.5 gate, 2026-12-09; to do again after a recreate: the mailboxes live in the database of the `Suite`). A sign-in alone gives "No access ... this account has not been configured to use the service": Messages creates the
+user at the first sign-in (with the full name `Docs One`) but gives it no mailbox, and nothing in the identity chain does. Realms recreated by the operator do not change this. For the lab user
+`docs1@example.com`, in a Django shell of the backend pod (`python manage.py shell`):
+```python
+from core import models as m
+u = m.User.objects.get(email="docs1@example.com")           # exists after the first sign-in
+d, _ = m.MailDomain.objects.get_or_create(name="mail-aio.lsnsno.startx.fr")   # the technical domain of this Suite (a recreated Suite has none)
+mb, _ = m.Mailbox.objects.get_or_create(local_part="docs1", domain=d)
+m.MailboxAccess.objects.get_or_create(mailbox=mb, user=u, defaults={"role": m.MailboxRoleChoices.ADMIN})
+m.MailDomainAccess.objects.get_or_create(maildomain=d, user=u, defaults={"role": 1})   # domain admin, the only role
+```
+Done on 2026-12-10 for `docs1@mail-aio.lsnsno.startx.fr` (and for `docs1@mail.lsnsno.startx.fr` on the retired dev Suite `messages`). With `identity_sync` on, a mailbox created in the
+app would also create its Keycloak user; here the user comes from the realm, so the mailbox is created by hand.
+
+### Lessons of the hand install (v0.5 to v0.6, kept for the record)
+
+These were found while the chart was installed by hand; the operator and the charts now cover them, except where said.
+
+- **A chart upgrade within the TTL of the finished Jobs failed** (`Job.batch … spec.template … field is immutable`). Not an issue under the operator, which recreates a Job when its render changes, and the rule
+  "delete the finished Jobs before a hand `helm upgrade`" went with the hand installs. The charts keep fixed Job names on purpose ([WP-0006](../../../../docs/wp/WP-0006-messages-helm-chart.md#jobs-and-upgrades)).
+- **The Celery beat died silently when it started before the schema existed.** Fixed in the chart (`0.1.0-startx.6`, an init container `wait-for-migrations`).
+- **`helm upgrade --reuse-values` dropped the defaults a new chart version adds** (use `--reset-then-reuse-values`). Not relevant under the operator, which renders from the values of the suite release.
+- **The dedicated OpenSearch operator never created its bootstrap pod when the ServiceAccount was missing at the first reconcile.** Gone with the dedicated cluster (the shared OpenSearch of the platform and its SCC,
+  ADR-0020, are the platform's, not the namespace's).
+
+### Search on the shared OpenSearch (v0.6 gate, 2026-12-10, proven on the retired `lasuite-dev-messages`; `allinone` has the same wiring)
+
+lsn-operator v0.6.0-rc.1 declares an `opensearch` component on the platform `dev` (`dev-opensearch` in `lasuite-dev`, one node, 2 Gi) and, for each Suite with Messages, an
+`OpenSearchUser`, `OpenSearchRole` and `OpenSearchUserRoleBinding` limited to the indices that start with `<namespace>_<suite>_`. The Suite is `SearchReady=True` and writes `messages-messages-search`:
+`url` (`https://<user>:<password>@dev-opensearch.lasuite-dev.svc:9200`), `ca.crt` (that cluster only) and `indexPrefix` (`lasuite-dev-messages_messages_`).
+
+The operator points `opensearch.existingSecret` and `opensearch.caSecret` at it and sets `opensearch.indexPrefix` from the Secret (on the hand install the overlay did it, `helm upgrade ... --reset-then-reuse-values`, revision 7). The `search-index` Job created the index `lasuite-dev-messages_messages_messages`, then `manage.py search_reindex --all` reindexed the 5 threads (5 succeeded, 0 failed).
+Proof for `docs1`: a probe mail delivered to `docs1@mail.lsnsno.startx.fr` through the in-cluster pymta (hand install, v0.6) was indexed by the beat, `search_threads` on the mailbox of `docs1` returns that thread for its
+keyword (1 result), none for a word that is not there, and none for the same keyword in the other mailbox; the only index visible under the prefix is that one.
+
+The dedicated OpenSearch (`OpenSearchCluster opensearch`, its NetworkPolicy, Secrets `messages-opensearch`, `opensearch-admin`, `opensearch-ca`, PVC `data-opensearch-nodes-0`, the RoleBinding
+`use-scc-lsn-opensearch`) was used by nothing since the move to the shared one and **was deleted by the user on 2026-12-10**, in `lasuite-dev-messages` and in `lasuite-demo-suite`: the cluster, its NetworkPolicy, the PVC, the three Secrets, the Role, the RoleBinding and the ServiceAccount. Checked afterwards: the shared `dev-opensearch` and `demo-opensearch` are running, `SearchReady` is `True` on `messages`, `demo` and `allinone`, and each Messages backend reaches its index through its own Secret (`lasuite-dev-messages_messages_messages`: 12 documents; the demo and `allinone` indices: 0). **One object is left**: the Secret `opensearch-dashboards-password` in both namespaces, created by the OpenSearch operator for a Dashboards that nobody deploys and not removed with the cluster; it holds a password, it is unused, and the user decides when to delete it.
 
 ## What it proves (L4, with the user's browser)
 
