@@ -58,6 +58,8 @@ make demo-destroy                                  # asks for confirmation; CONF
 3. The user ran `create-s3-set.sh demo --secret-only`. It needed a fresh `oc login` first: the 24 h `kube:admin` token had expired, and the script then reported the namespace as missing (fixed in `f5c0fc8`: it stops on an unreadable cluster). **Check `oc whoami` before you run it.** The script rotates the IAM key: the oldest of the two keys of the user was deleted.
 4. `make demo-deploy` again, exit 0. The platform `demo` runs on a new RHBK (InstallPlan `install-hg7m7`); the `Suite` `demo` is on `2027.1.0-alpha.4` with every condition `True` (`SearchReady` included); all pods are ready; `docs-demo`, `drive-demo` and `messages-demo` answer 200 and `auth-demo` answers 302.
 
+Checked on it: the Keycloak pod is `demo-keycloak-0`, Running in `lasuite-demo`, and the Secret `demo-messages-search` in `lasuite-demo-suite` has the keys `ca.crt`, `indexPrefix` and `url`.
+
 Still to do on this install: the first sign-in to Messages and its mailbox (the user signs in, then `make demo-mailbox`).
 
 **In place, before that** (the same day, `CONFIRM=yes make demo-deploy`, exit 0, over the demo of the earlier version, suite release `2027.1.0-alpha.2` with its own OpenSearch):

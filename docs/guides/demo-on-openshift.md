@@ -373,9 +373,10 @@ From the README of the demo, "What was tested", and from the scripts:
 - **Check `oc whoami` before you run `create-s3-set.sh` again.** The token of `kube:admin` lasts 24 hours. With an
   expired token the script used to report the namespace as missing; since `f5c0fc8` it stops on an unreadable cluster.
   Run `oc login` first. The script also **rotates the IAM key** of the demo user: the oldest of its two keys is deleted.
-- **Points not shown yet:** the first sign-in to Messages and its mailbox on the clean install (`make demo-mailbox`
-  after the sign-in), and that the Secret `demo-messages-search` carries the CA of the OpenSearch cluster (the chart
-  mounts only its `ca.crt`; `SearchReady` is `True` and the pods are ready).
+- **Not shown yet:** the first sign-in to Messages and its mailbox on the clean install (`make demo-mailbox` after the
+  sign-in). Shown on that install: the Keycloak pod is `demo-keycloak-0` (Running, in `lasuite-demo`), the name that the
+  script uses to create the user, and the Secret `demo-messages-search` carries the keys `ca.crt`, `indexPrefix` and
+  `url`.
 - **OpenShift only, not OKD.** The RHBK operator comes from the Red Hat catalog. OKD has no equivalent in the
   demo.
 - **The S3 helper is for AWS.** `create-s3-set.sh` uses the AWS CLI. The demo itself takes any S3-compatible
