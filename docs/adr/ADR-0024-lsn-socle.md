@@ -52,4 +52,6 @@ base): a STARTX repository, not a fork, that provisions the infrastructure layer
 - Bad: one more repository to keep in step with the operator's prerequisites; the operator's
   `compatibility.md` stays the reference of what a cluster must provide.
 - Follow-up: `lsn-socle` writes its first ADRs (layout, state backend, secret handling) and WP-0001;
-  its README states the scope above.
+  its README states the scope above. Done 2026-12-10: lsn-socle [ADR-0001 to ADR-0005](https://github.com/startxfr/lsn-socle/blob/main/docs/adr) (the
+  repository is the Ansible collection `startx.lasuite_socle`, OpenTofu state on S3, secrets in local
+  files and a person runs every cloud call, the baseline moves block by block) and WP-0001, WP-0002.

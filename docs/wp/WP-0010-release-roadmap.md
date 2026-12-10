@@ -256,6 +256,7 @@ and the pull requests are opened by hand (rule R5).
     The hand-installed Drive and Messages go away, and the loss of lab data is accepted. A namespace deletion or `helm uninstall` refused by the
     guardrails goes through the user. Then `allinone` and `demo` also move under operator management.
   - The E2E CI is split into one job per `Ordered` container, with the images pulled first, before the new specs of `v0.7`.
+- `v0.12` depends on lsn-socle [WP-0002](https://github.com/startxfr/lsn-socle/blob/main/docs/wp/WP-0002-okd-sno-and-compact-cluster.md) (OKD single node on AWS and the compact cluster, target 2027-02-19); lsn-socle [WP-0001](https://github.com/startxfr/lsn-socle/blob/main/docs/wp/WP-0001-aws-ipi-sno-and-prerequisites.md) rebuilds the lab SNO from code, target 2027-01-15 ([ADR-0024](../adr/ADR-0024-lsn-socle.md), 2026-12-10).
 - Replanned 2026-12-10 (user decisions, [ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md)). Reasons: `v0.6.0` came five weeks early,
   so the calendar of ADR-0017 was obsolete; `v0.8` and `v0.9` held too many topics; the team wants more `0.y` minors, patches for the
   evolutions of existing apps, and `v1.0` in March 2027.

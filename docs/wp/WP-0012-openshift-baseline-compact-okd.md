@@ -1,8 +1,8 @@
 # WP-0012: OpenShift baseline on the compact cluster and OKD
 
 - Status: draft (target `v0.12`, 2027-03-05; user decision of 2026-12-09, moved from `v0.9` by the replan of 2026-12-10)
-- Owner: Christophe Larue; work by lsn-assist
-- Created: 2026-12-09 · Updated: 2026-12-09
+- Owner: lsn-socle (Claude session); the work is tracked in lsn-socle [WP-0002](https://github.com/startxfr/lsn-socle/blob/main/docs/wp/WP-0002-okd-sno-and-compact-cluster.md) since 2026-12-10
+- Created: 2026-12-09 · Updated: 2026-12-10
 - Related: [WP-0003](WP-0003-openshift-platform-baseline.md) (the SNO baseline, from which this WP was split), [WP-0010](WP-0010-release-roadmap.md),
   [ADR-0009](../adr/ADR-0009-openshift-target-platforms.md), [ADR-0010](../adr/ADR-0010-infrastructure-providers.md)
 
@@ -68,5 +68,6 @@ MetalLB is not tested on any current lab and the cloud load balancer (AWS NLB) i
 
 ## Notes
 
+- Taken over by lsn-socle on 2026-12-10 (lsn-socle [ADR-0005](https://github.com/startxfr/lsn-socle/blob/main/docs/adr/ADR-0005-openshift-baseline-from-lsn-startx-context.md), [ADR-0024](../adr/ADR-0024-lsn-socle.md)). This WP stays as the pointer of the WP-0010 rows `v0.12` and `v1.0.0-rc.1`; the tasks are done in lsn-socle WP-0002.
 - Moved here from WP-0003 on 2026-12-09 (user decision), so that WP-0003 can be closed on the SNO baseline that was proven. The `v0.12` and `v1.0.0-rc.1` rows of WP-0010 link this WP (`v0.9` until the replan of 2026-12-10) (the `v0.8` row did until 2026-12-09, when the user created `v0.9` for it).
 - ODF is not available on SNO (LVM Storage provides block volumes there); a compact cluster can run ODF, which is where the OBC option of ADR-0010 is tested.
