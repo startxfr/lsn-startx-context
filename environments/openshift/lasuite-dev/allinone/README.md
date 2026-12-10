@@ -4,7 +4,7 @@ WP-0013 L1, [ADR-0022](../../../../docs/adr/ADR-0022-single-sign-on-and-global-l
 `docs-aio`, `drive-aio` and `messages-aio` under `apps.lsnsno.startx.fr`. It shows the single sign-on (silent login) and the global logout (OIDC back-channel logout) that the three
 separate dev `Suite`s cannot show: Keycloak keeps one session per realm, and a `Suite` has one realm. 
 
-**State: Drive and Messages by hand up to `v0.6.0`; under the operator from `v0.7`** ([../v0.7-gate.md](../v0.7-gate.md)). The `Suite` creates and owns the three apps; nothing is applied but `00-suite.yaml`.
+**State: applied under the operator `v0.7.0-rc.1` on 2026-12-10** ([../v0.7-gate.md](../v0.7-gate.md), steps 3 to 5: three apps `Available`, single sign-on and global logout traced again, 204 from the three backends). The `Suite` creates and owns the three apps; nothing is applied but `00-suite.yaml`.
 
 | File | What |
 |---|---|

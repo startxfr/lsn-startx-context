@@ -1,7 +1,7 @@
 # The dev platform of the SNO (ADR-0021)
 
 The SNO keeps one platform, `dev`, and one namespace per app ([ADR-0021](../../../docs/adr/ADR-0021-dev-environment-naming.md)). lsn-operator creates the `SuitePlatform` `dev` and one `Suite` per app
-namespace; these folders hold the `Suite` manifest of each namespace and what is still installed **by hand** around it. From the **v0.7 gate** ([v0.7-gate.md](v0.7-gate.md)) the `Suite` deploys Docs, Drive and Messages itself and nothing is installed by hand: each folder is one `00-suite.yaml` and its README (until the gate has run, the live lab still has Drive and Messages by hand, and the hand `Docs`).
+namespace; these folders hold the `Suite` manifest of each namespace and what is still installed **by hand** around it. Since the **v0.7 gate** ([v0.7-gate.md](v0.7-gate.md), run on 2026-12-10) the `Suite` deploys Docs, Drive and Messages itself and nothing is installed by hand: each folder is one `00-suite.yaml` and its README.
 
 | Namespace | Content | Folder |
 |---|---|---|
@@ -9,8 +9,8 @@ namespace; these folders hold the `Suite` manifest of each namespace and what is
 | `lasuite-dev` | the `SuitePlatform` `dev`; the RHBK operator by hand; the Keycloak `dev-keycloak`, its CNPG cluster `dev-keycloak-db` and the three realms `docs`, `drive`, `messages` (host `auth-dev`) are run by lsn-operator since the v0.5 gate | [keycloak/](keycloak/README.md) |
 | `lasuite-dev-docs` | a `Suite`: the operator deploys Docs (host `docs-dev`) | [docs/](docs/README.md) |
 | `lasuite-dev-allinone` | the all-in-one `Suite` `allinone`: Docs, Drive and Messages in one realm (hosts `*-aio`), for the single sign-on and the global logout | [allinone/](allinone/README.md) |
-| `lasuite-dev-drive` | a `Suite`: the operator provides PostgreSQL, Valkey and the S3 Secret and deploys the STARTX Drive chart (host `drive-dev`; by hand until the v0.7 gate) | [drive/](drive/README.md) |
-| `lasuite-dev-messages` | a `Suite`, same as Drive (host `messages-dev`; by hand until the v0.7 gate); the search is on the shared OpenSearch of the platform (`dev-opensearch`); inbound mail (rspamd, NLB) is off until v0.9 | [messages/](messages/README.md) |
+| `lasuite-dev-drive` | a `Suite`: the operator provides PostgreSQL, Valkey and the S3 Secret and deploys the STARTX Drive chart (host `drive-dev`) | [drive/](drive/README.md) |
+| `lasuite-dev-messages` | a `Suite`, same as Drive (host `messages-dev`); the search is on the shared OpenSearch of the platform (`dev-opensearch`); inbound mail (rspamd, NLB) is off until v0.9 | [messages/](messages/README.md) |
 
 Hosts are under `apps.lsnsno.startx.fr`. S3: the three lab buckets and the IAM user `lsnsno-s3` of [../s3/](../s3/README.md), the Secret `lasuite-s3` copied by the user into the three app namespaces.
 `retired-test-beds/` is the record of the old lab (`lsn-docs-test`, `lsn-drive-test`, `lsn-messages-test`, `lsn-kc-test`, `lsn-kc-pg`, `lasuite-prod`): the scripts there name namespaces that no longer exist.
@@ -33,7 +33,7 @@ Still open: DNS for inbound mail from the Internet (step 5, only if the lab doma
 
 The `v0.5` gate is closed ([v0.5-gate.md](v0.5-gate.md), steps 1 to 10): the three browser sign-ins as `docs1` on the realms of the operator were done, so the Drive and Messages sign-in rows above hold on the managed Keycloak.
 
-State on 2026-12-10: lsn-operator **v0.6.0** runs on the SNO (OLM upgrade from `v0.6.0-rc.2`, InstallPlan `install-jpgwc`); the `v0.6` gate is closed ([v0.6-gate.md](v0.6-gate.md), steps 1 to 8). Next: `v0.7` ([WP-0010](../../../docs/wp/WP-0010-release-roadmap.md)), its gate is drafted in [v0.7-gate.md](v0.7-gate.md) (to do).
+State on 2026-12-10 (evening): lsn-operator **v0.7.0-rc.1** runs on the SNO and the `Suite`s `docs`, `drive`, `messages`, `allinone` and `demo` deploy their apps themselves on suite release `2027.1.0-alpha.5` (nothing is installed by hand any more, [v0.7-gate.md](v0.7-gate.md) steps 1 to 5; the browser sign-ins and `v0.7.0` are left). Before that, on the same day: lsn-operator **v0.6.0** ran on the SNO (OLM upgrade from `v0.6.0-rc.2`, InstallPlan `install-jpgwc`); the `v0.6` gate is closed ([v0.6-gate.md](v0.6-gate.md), steps 1 to 8). Next: `v0.7` ([WP-0010](../../../docs/wp/WP-0010-release-roadmap.md)), its gate is drafted in [v0.7-gate.md](v0.7-gate.md) (to do).
 
 ## Known behaviour: API outages during certificate rotation
 
