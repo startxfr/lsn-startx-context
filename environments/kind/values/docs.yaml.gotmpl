@@ -16,10 +16,11 @@ oidc:
   clientId: impress
   clientSecret: ThisIsAnExampleKeyForDevPurposeOnly
 
+# the backend is the STARTX build (versions.yaml, docs.images.backend); the other images use docs.imageTag
 image:
-  repository: lasuite/impress-backend
+  repository: {{ .Values.docs.images.backend.repository }}
   pullPolicy: IfNotPresent
-  tag: {{ $tag | quote }}
+  tag: {{ .Values.docs.images.backend.tag | quote }}
 
 backend:
   replicas: 1
@@ -46,6 +47,10 @@ backend:
     OIDC_OP_TOKEN_ENDPOINT: https://docs-keycloak.{{ .Values.domain }}/realms/docs/protocol/openid-connect/token
     OIDC_OP_USER_ENDPOINT: https://docs-keycloak.{{ .Values.domain }}/realms/docs/protocol/openid-connect/userinfo
     OIDC_OP_LOGOUT_ENDPOINT: https://docs-keycloak.{{ .Values.domain }}/realms/docs/protocol/openid-connect/logout
+    # the realm URL, as the iss claim of a logout token (django-lasuite checks it); the STARTX chart presets write it, this file sets the variables by hand
+    OIDC_OP_URL: https://docs-keycloak.{{ .Values.domain }}/realms/docs
+    # database sessions, which the back-channel logout needs (read by the STARTX backend image only)
+    SESSION_ENGINE: django.contrib.sessions.backends.cached_db
     OIDC_RP_CLIENT_ID: docs
     OIDC_RP_CLIENT_SECRET: ThisIsAnExampleKeyForDevPurposeOnly
     OIDC_RP_SIGN_ALGO: RS256

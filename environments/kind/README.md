@@ -123,6 +123,8 @@ Backends in namespace `lasuite-dev` (the platform namespace of the dev layout, [
   (`docs.startx.version`) and pulled by digest (`docs.startx.digest`, accepted by helmfile), with the in-chart media proxy on (ADR-0013) and the
   ingress-nginx media annotations removed. The repository is public (anonymous `helm pull` checked). `upstream`: the released chart
   `docs.chart` from the upstream Pages repository, with the ingress-nginx annotation mode; set it in `versions.yaml`.
+  The Docs **backend image** is set apart from the other three (`docs.images.backend` in `versions.yaml`, tag and digest in the tag, the chart has no digest field): the STARTX build `quay.io/startx_lsn/docs-backend`,
+  upstream v6.1.1 plus the `SESSION_ENGINE` setting, so the values file sets `SESSION_ENGINE` (database sessions) and `OIDC_OP_URL` (the realm URL) by hand; frontend, y-provider and yhub stay on `docs.imageTag`.
   `make up DOCS_CHART=<absolute path of lsn-docs/src/helm/impress>` beats both, for chart development. To move to a new chart
   publication, copy the version and the digest from the summary of the "STARTX chart to Quay" run.
 - The node container gets no pids limit (`scripts/cluster.sh`): podman gives 2048, and an ingress-nginx reload then fails with
