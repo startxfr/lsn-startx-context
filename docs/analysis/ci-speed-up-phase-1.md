@@ -9,12 +9,15 @@ the time of the whole push. Identity, the split of the identity job, is item 5 a
 | Measure | Before, `d2e131d` | After, `f7ba34b` |
 |---|---|---|
 | Queue before a job starts (the six e2e jobs) | 4 to 5 min | 3 to 6 s |
-| Runner-minutes of the five e2e jobs other than identity | 42.4 | 24.2, with the new image job (4.1 min) |
-| Change in those five jobs | | 43 % less |
+| Runner-minutes of the five e2e jobs other than identity | 42.4 | 20.1 |
+| Runner-minutes of the new image job | not there | 4.1 (3.5 on the first run, cache cold) |
+| Runner-minutes of the e2e workflow, total | 58.8 (six jobs) | 24.2 (five jobs and the image job; identity not comparable) |
+| Change on the five jobs themselves | | about 53 % less |
 | Wall clock of the whole push | 20.7 min | not read |
 | Identity job (e2e) | 16.4 min | 31.3 min, failed: not comparable (see below) |
 
-The per-job figures of the after column add up to 24.0; the total of 24.2 is the one reported.
+The per-job figures are rounded to 0.1 min. Unrounded, the five jobs sum to 20.1 min, and with the image job (4.1) the total is 24.2.
+The image job did not exist before, so the saving on the five jobs (20.1 against 42.4) is the fair comparison.
 
 ## Per job (minutes)
 
@@ -40,17 +43,21 @@ The per-job figures of the after column add up to 24.0; the total of 24.2 is the
 
 ## The identity job before the change (`d2e131d`)
 
-| Step | Seconds |
-|---|---|
-| kind | 33 |
-| manifests, generate, fmt, vet and compile | 145 |
-| image build | 128 |
-| image load | 2 |
-| deploy | 41 |
-| specs | 786 |
+Measured from the log timestamps of the reference run (job `149359314142`), in seconds from the start of the job.
 
-**To check:** these steps add up to 1135 s (18.9 min), while the job is reported as 16.4 min. Either the steps overlap or one
-figure is wrong. lsn-assist to confirm before this page is reviewed.
+| Phase | From to (s) | Duration (s) | Removed by phase 1 |
+|---|---|---|---|
+| Job setup, checkout, Go and kind installation | 0 to 14 | 14 | no |
+| kind cluster creation | 14 to 47 | 33 | no |
+| Manifests, generate, fmt, vet and compile of the test | 47 to 192 | 145 | **yes** |
+| BeforeSuite: operator image build | 192 to 320 | 128 | **yes** |
+| BeforeSuite: load into kind | | 2 | no |
+| BeforeSuite: deploy | 322 to 363 | about 41 | no |
+| Specs (10), including the wait for the operator to be ready | 363 to 978 | about 615 | no |
+| **Total** | | **978 (16.3 min; the API gives 16.4)** | **273 s, 4.5 min** |
+
+BeforeSuite takes 171 s in all (192 to 363). The 786 s that Ginkgo reports as the run of the suite is BeforeSuite plus the
+specs, so it is not the duration of the specs alone.
 
 ## What changed (lsn-operator, all pushed)
 
