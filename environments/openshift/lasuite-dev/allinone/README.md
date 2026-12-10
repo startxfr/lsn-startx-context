@@ -2,46 +2,44 @@
 
 WP-0013 L1, [ADR-0022](../../../../docs/adr/ADR-0022-single-sign-on-and-global-logout.md): **one `Suite` that serves Docs, Drive and Messages in one realm** (`allinone`), hosts
 `docs-aio`, `drive-aio` and `messages-aio` under `apps.lsnsno.startx.fr`. It shows the single sign-on (silent login) and the global logout (OIDC back-channel logout) that the three
-separate dev `Suite`s cannot show: Keycloak keeps one session per realm, and a `Suite` has one realm. The dev `Suite`s and their namespaces are not changed.
+separate dev `Suite`s cannot show: Keycloak keeps one session per realm, and a `Suite` has one realm. 
 
-**State: prepared, not applied** (2026-12-09). The namespace exists. Do not apply anything before the checklist below is true.
+**State: Drive and Messages by hand up to `v0.6.0`; under the operator from `v0.7`** ([../v0.7-gate.md](../v0.7-gate.md)). The `Suite` creates and owns the three apps; nothing is applied but `00-suite.yaml`.
 
 | File | What |
 |---|---|
-| [00-suite.yaml](00-suite.yaml) | the `Suite` `allinone`: the three apps, the realm `allinone`, the three buckets of the S3 set `aio` |
-| [10-docs.yaml](10-docs.yaml) | the `Docs` resource: the operator deploys Docs on the Secrets the `Suite` writes (`allinone-docs-*`) |
-| [secrets.sh](secrets.sh) | the random Secrets `drive-secrets` and `messages-secrets` (through pipes, nothing printed) |
-| [drive-overlay.yaml](drive-overlay.yaml) | the Drive chart, by hand until `v0.7`, in this namespace |
-| [messages-overlay.yaml](messages-overlay.yaml) | the Messages chart, by hand until `v0.7`: no inbound mail, no spam filter, the shared OpenSearch of the platform, on the Secret `allinone-messages-search` written by the Suite |
+| [00-suite.yaml](00-suite.yaml) | the `Suite` `allinone`: the three apps with their hosts and the size of the lab, the realm `allinone`, the three buckets of the S3 set `aio`, suite release `2027.1.0-alpha.5` |
 
-*The OpenSearch of this Messages is the shared one of the platform (`dev-opensearch`, `lasuite-dev`). The `Suite` writes the Secret `allinone-messages-search` (`url` with its own user, `ca.crt`, `indexPrefix`) once `SearchReady` is True, with a role limited to the indices `lasuite-dev-allinone_allinone_*`; nothing is made by hand (the former `opensearch-access.*` are gone). Proven for `lasuite-dev-messages` on 2026-12-10.*
+Retired at the v0.7 gate (they stay in the git history, `git log --diff-filter=D -- environments/openshift/lasuite-dev/allinone/`): `10-docs.yaml` (the hand `Docs`), `drive-overlay.yaml` and
+`messages-overlay.yaml` (the Helm overlays), `secrets.sh` (`drive-secrets` and `messages-secrets`: the operator now generates `<app>-generated`). Everything the overlays carried comes from the operator and the
+suite release (hosts, connections, the CA of the database, the STARTX backend images, the session engine, the media proxy); the Suite keeps only the size of the lab and `config.technicalDomain`
+(`mail-aio.lsnsno.startx.fr`) of Messages. Inbound mail is off until `v0.9` (no `pymta`, no spam filter).
 
-## Before applying (the checklist)
+*The OpenSearch of this Messages is the shared one of the platform (`dev-opensearch`, `lasuite-dev`). The `Suite` writes the Secret `allinone-messages-search` (`url` with its own user, `ca.crt`, `indexPrefix`) once `SearchReady` is True, with a role limited to the indices `lasuite-dev-allinone_allinone_*`; nothing is made by hand.*
+
+## Before applying
 
 1. **The S3 set `aio`**, by the person with AWS access: `environments/openshift/s3/create-s3-set.sh aio` (the buckets `startx-lsnsno-aio-docs`, `-drive`, `-messages`, their CORS for the `*-aio` hosts,
-   the managed policy on `lsnsno-s3`) and the Secret `lasuite-s3` in this namespace (the script copies it from `lasuite-dev-docs`; `--secret-only` once the namespace exists, which it does now).
-2. **The new charts and images are published** (2026-12-09) and pinned in the overlays; the suite release that lsn-operator renders for Docs is `2027.1.0-alpha.4` (Docs chart `6.1.1-startx.11`, STARTX Docs backend `6.1.1-startx.1`):
-   - Docs: the chart `6.1.1-startx.10` with `oidc.silentLogin`, `oidc.sessionEngine`, `backend.clearSessions` (lsn-docs `f43b5865`, `bc8c0a7d`, `9fd7c204`), through the suite release that lsn-operator renders (WP-0013 O4);
-   - Drive: the chart `1.2.0-startx.5` and the STARTX backend image `quay.io/startx_lsn/drive-backend:1.2.0-startx.1` (published, pinned in `drive-overlay.yaml`);
-   - Messages: the chart `0.1.0-startx.10` and the STARTX backend image `quay.io/startx_lsn/messages-backend:0.10.0-startx.4` (published, pinned in `messages-overlay.yaml`; `startx.3` had no `OIDC_OP_URL` setting).
-3. **lsn-operator `v0.6` rc with O1 to O4**: the owner tag, the back-channel logout URL on every client (`https://<host>/api/v1.0/backchannel-logout/`), and the Docs values rendered. Without O2 the clients have no
-   back-channel URL and the global logout cannot work.
-4. `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell only.
+   the managed policy on `lsnsno-s3`) and the Secret `lasuite-s3` in this namespace. It exists and is never deleted: **never delete this namespace**.
+2. **lsn-operator `v0.7`** on the SNO, and the cleanup of the hand installs of [../v0.7-gate.md](../v0.7-gate.md) (step 3: uninstall the Drive and Messages releases, delete the hand `Docs`).
+   On `v0.7` a hand-made `Docs`, `Drive` or `Messages` of the same name gives `AppConflict`: the Suite never takes an object it did not create.
+3. `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell only.
 
 ## Order
 
 ```bash
-oc apply -f 00-suite.yaml                  # the realm allinone and its three clients, the PostgreSQL, the Valkey, the Secrets allinone-<app>-*
-./secrets.sh                               # drive-secrets and messages-secrets
-oc apply -f 10-docs.yaml                   # Docs, deployed by the operator
-helm upgrade --install drive    oci://quay.io/startx_lsn/charts/drive@sha256:9227f596b902c3ac0e89e0ff413919fa3a4c5f6a0d1c63804d8c6ef67b5c5a37 -n lasuite-dev-allinone -f drive-overlay.yaml
-helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:d3871af300e9cb3644ed711ab2281befa84fa25a8f1d4d2c9eae056727a6212b -n lasuite-dev-allinone -f messages-overlay.yaml   # no --set: no inbound NLB here
+oc apply -f 00-suite.yaml        # the Suite creates the Docs, Drive and Messages resources, and the three apps come up
+oc -n lasuite-dev-allinone get suite allinone -o jsonpath='{.status.apps}'   # URL, chart version and readiness of each app
 ```
 
-Then create the lab user in the realm `allinone` with `kcadm.sh` in `dev-keycloak-0` (the operator creates no user), with a generated password in a Secret that the user reads (as `lasuite-dev/lab-users`), and the
-Messages mailbox of `docs1` ([messages/README.md](../messages/README.md), item 5).
+The lab user `docs1` stays in the realm `allinone` (it is kept by `deletionPolicy: Retain`; if it is gone, create it with `kcadm.sh` in `dev-keycloak-0`, the operator creates no user), and the
+Messages mailbox of `docs1` is created again after its first sign-in ([../messages/README.md](../messages/README.md#the-lab-user-needs-a-mailbox), with the domain `mail-aio.lsnsno.startx.fr`).
 
-## Applied on 2026-12-10 (v0.6 gate, step 5)
+## Record of the hand install (v0.6 gate, until v0.7)
+
+What follows was run with Drive and Messages installed by hand from the overlays (kept in the git history); the traces hold for the apps themselves, whoever deploys them.
+
+### Applied on 2026-12-10 (v0.6 gate, step 5)
 
 Run on `v0.6.0-rc.1` with the suite release `2027.1.0-alpha.3` (`00-suite.yaml` and `10-docs.yaml` were still on `alpha.2`, on which Messages does not declare `opensearch-index-prefix` and the Suite
 never becomes `SearchReady`; moved to `alpha.3` before applying).
@@ -117,4 +115,4 @@ never becomes `SearchReady`; moved to `alpha.3` before applying).
 3. Two browsers: what `sid` does with Keycloak (C5): without the `sid` fix of django-lasuite, a logout from one device ends every session of the user.
 4. A client created by hand in the console is left alone by the operator; an `extraClients` entry is managed.
 
-Not here: the public inbound mail of Messages (it stays on `lasuite-dev-messages`), NetworkPolicies (`v0.8`), the migration of the dev `Suite`s.
+Not here: inbound mail of Messages (off until `v0.9`), NetworkPolicies (`v0.8`).

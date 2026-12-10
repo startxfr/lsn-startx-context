@@ -110,8 +110,8 @@ The Jobs of the three charts (Docs `migrate`, `createsuperuser`, `jwt-keys`, `in
   it never patches one. Prune deletes a Job that a render drops (only if it carries the label of the app), once every phase is done.
 - **So the charts keep fixed names on purpose.** A name with a hash of the pod template would widen the gap with upstream, change the operator goldens and drop the `Replace=true,Force=true`
   semantics upstream relies on (Argo CD). Decision of `lsn-main`, 2026-12-10.
-- **Where Helm still drives** (hand installs of `lasuite-dev` until v0.7, kind): delete the finished Jobs before the upgrade. On kind a presync hook of each release does it
-  (`kubectl delete job -l app.kubernetes.io/instance=<release> --field-selector status.successful=1`, completed Jobs only); by hand, see the READMEs of `environments/openshift/lasuite-dev/{messages,drive}`.
+- **Where Helm still drives** (kind; the hand installs of `lasuite-dev` end at the v0.7 gate, [lasuite-dev/v0.7-gate.md](../../environments/openshift/lasuite-dev/v0.7-gate.md)): delete the finished Jobs before the upgrade.
+  On kind a presync hook of each release does it (`kubectl delete job -l app.kubernetes.io/instance=<release> --field-selector status.successful=1`, completed Jobs only).
   A Job that failed (backoff exhausted) is not completed: delete it by hand.
 
 ## Audit (2026-12-09)

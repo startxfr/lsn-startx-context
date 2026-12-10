@@ -1,6 +1,7 @@
 # The all-in-one Suite of the dev platform (ADR-0022, WP-0013 L1): ONE `Suite` that serves Docs, Drive and Messages in ONE realm, so that a user signed in to one app
 # is signed in to the other two (silent login) and signing out of one signs out of all (back-channel logout). Namespace `lasuite-dev-allinone`, hosts `*-aio`.
-# Applied on 2026-12-10 (v0.6 gate, step 5, ../v0.6-gate.md), after the buckets and the Secret `lasuite-s3` (../../s3/s3-sets.md, `create-s3-set.sh aio`) and the published charts and images (README.md).
+# Created on 2026-12-10 (v0.6 gate, step 5, ../v0.6-gate.md) with Docs by the operator and Drive and Messages by hand. Since operator v0.7 the Suite creates and owns the three app resources
+# (nothing else is applied: the hand Docs and the Helm overlays are retired, ../v0.7-gate.md). Needs the buckets and the Secret `lasuite-s3` of this namespace (../../s3/s3-sets.md, `create-s3-set.sh aio`).
 # The dev Suites (`docs`, `drive`, `messages`, one realm each) stay as they are: SSO holds inside a Suite, never between Suites (ADR-0022).
 apiVersion: lasuite.startx.fr/v1alpha1
 kind: Suite
@@ -9,16 +10,39 @@ metadata:
   namespace: lasuite-dev-allinone
 spec:
   platformRef: {name: dev}
-  version: "2027.1.0-alpha.4"       # the suite release of v0.6 (WP-0013): with alpha.2 Messages does not declare opensearch-index-prefix and the Suite never gets SearchReady
+  version: "2027.1.0-alpha.5"       # the suite release of v0.7: the Suite deploys the three apps itself
   domain: apps.lsnsno.startx.fr
   deletionPolicy: Retain             # never deletes the realm or the data; the buckets are never deleted by anything of this repository
   identity:
     mode: private
     realm: allinone                  # Secrets <suite>-<app>-oidc: allinone-docs-oidc, allinone-drive-oidc, allinone-messages-oidc
   apps:
-    docs: {enabled: true, hostname: docs-aio.apps.lsnsno.startx.fr}
-    drive: {enabled: true, hostname: drive-aio.apps.lsnsno.startx.fr}
-    messages: {enabled: true, hostname: messages-aio.apps.lsnsno.startx.fr}
+    docs:
+      enabled: true
+      hostname: docs-aio.apps.lsnsno.startx.fr
+      values:                        # one replica of everything: it is a lab
+        backend: {replicas: 1}
+        frontend: {replicas: 1}
+        yProvider: {replicas: 1}
+        yhub: {replicas: 1}
+    drive:
+      enabled: true
+      hostname: drive-aio.apps.lsnsno.startx.fr
+      values:
+        backend: {replicas: 1}
+        frontend: {replicas: 1}
+    messages:                        # no inbound mail until operator v0.9: the operator turns pymta and its spam filter off
+      enabled: true
+      hostname: messages-aio.apps.lsnsno.startx.fr
+      values:
+        config: {technicalDomain: mail-aio.lsnsno.startx.fr}
+        backend: {replicas: 1}
+        frontend: {replicas: 1}
+        workers:
+          pools:
+            default: {concurrency: 2}
+            imports: {concurrency: 1}
+            reindex: {concurrency: 1}
   components:
     # the three buckets of ../../s3/s3-sets.md (set `aio`), through the IAM user lsnsno-s3; the Secret `lasuite-s3` is in this namespace
     - kind: objectStorage

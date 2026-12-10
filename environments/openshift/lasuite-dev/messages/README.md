@@ -1,61 +1,51 @@
 # Messages on the dev platform (namespace `lasuite-dev-messages`)
 
-The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets the `Suite` `messages` writes (names fixed by lsn-operator: `<suite>-<app>-<connection>`), host
-`messages-dev.apps.lsnsno.startx.fr`. It keeps what the operator does not provide: the spam filter (stock rspamd, Valkey and unbound by digest), and an
-**NLB** for inbound mail on the Service of pymta. The search is on the **shared OpenSearch of the platform** (`dev-opensearch`, `lasuite-dev`) since the gate of v0.6 (2026-12-10): the chart reads the Secret `messages-messages-search` that the Suite writes (`url` with its user, `ca.crt`, `indexPrefix`), see the last section. The old chart-work lab, with the proofs of WP-0006, is in [../retired-test-beds/messages-test/](../retired-test-beds/messages-test/README.md).
+Since operator **v0.7** the `Suite` `messages` creates and owns the Messages resource and deploys the STARTX Messages chart itself, on the Secrets it writes (names fixed by lsn-operator:
+`<suite>-<app>-<connection>`), host `messages-dev.apps.lsnsno.startx.fr`, realm `messages`. Nothing is installed by hand. The search is on the **shared OpenSearch of the platform**
+(`dev-opensearch`, `lasuite-dev`): the operator wires the Secret `messages-messages-search` that the Suite writes (`url` with its user, `ca.crt`, `indexPrefix`), see the last section.
+**Inbound mail is off until `v0.9`**: the operator turns off `pymta`, the spam filter and the NLB; they come back with the platform LoadBalancer.
 
 | File | What |
 |---|---|
-| `10-opensearch.yaml` | **retired**: the former dedicated one-node OpenSearch (TLS, security plugin, the SCC `lsn-opensearch`) and its NetworkPolicy. Kept for the record: the objects were deleted from the cluster by the user on 2026-12-10 (see the last section) |
-| `20-issuer.yaml` | a self-signed cert-manager Issuer for the STARTTLS certificate of pymta (test only) |
-| `secrets.sh` | the random Secrets `messages-secrets`, and (retired with the dedicated OpenSearch) `opensearch-admin` and `messages-opensearch` |
-| `messages-overlay.yaml` | the overlay of the chart; the install command with the chart digest is at the top |
+| [00-suite.yaml](00-suite.yaml) | the `Suite` `messages`: the app with its host, the size of the lab and `config.technicalDomain`, the realm `messages`, the bucket `startx-lsnsno-messages`, suite release `2027.1.0-alpha.5` |
+
+Retired at the v0.7 gate ([../v0.7-gate.md](../v0.7-gate.md); they stay in the git history, `git log --diff-filter=D -- environments/openshift/lasuite-dev/messages/`): `messages-overlay.yaml` (the Helm overlay),
+`secrets.sh` (`messages-secrets`, and the secrets of the dedicated OpenSearch: the operator now generates `messages-generated`), `20-issuer.yaml` (the self-signed Issuer of the pymta STARTTLS certificate, test only)
+and `10-opensearch.yaml` (the dedicated one-node OpenSearch, deleted by the user on 2026-12-10).
 
 ## Order
 
-1. The user grants the SCC to the ServiceAccount `opensearch` (step 2 of the checklist in [../README.md](../README.md)), **then** `oc apply -f 20-issuer.yaml -f 10-opensearch.yaml` and `./secrets.sh`
-   (done on 2026-12-09, in the wrong order: see the first pitfall below).
-2. `messages-messages-oidc` is written by the Suite; `lasuite-s3` is copied by the user; the Suite writes `messages-messages-database` (`host`, `port`, `dbname`, `username`, `password`, `sslmode`, `ca.crt`),
-   `messages-messages-cache` and `messages-messages-durable-cache` (`url`), `messages-messages-object-storage`.
-3. Install the chart: the command at the top of `messages-overlay.yaml`, with the source range of the NLB set to the address you test from (never committed).
-4. The checks: sign-in through the realm `messages`; an inbound mail through the NLB on port 8025 (a mailbox must exist: create the mail domain and a mailbox in a Django shell or in the admin), found by the
-   search; an import `PUT` to the bucket and a multipart upload; a GTUBE mail stored as spam and a clean one not (rspamd).
+1. `lasuite-s3` is copied by the user into the namespace (it is never deleted: **never delete this namespace**), and the cleanup of [../v0.7-gate.md](../v0.7-gate.md) is done.
+2. `oc apply -f 00-suite.yaml`. The Suite writes `messages-messages-oidc`, `-database` (`host`, `port`, `dbname`, `username`, `password`, `sslmode`, `ca.crt`), `-cache`, `-durable-cache`,
+   `-object-storage` and `-search`, then creates the `Messages` resource. `oc -n lasuite-dev-messages get suite messages -o jsonpath='{.status.apps}'` gives the URL, the chart version and the readiness.
+3. The checks: sign-in through the realm `messages`; the mailbox below; an import `PUT` to the bucket and a multipart upload; the search.
 
-5. **The lab user needs a mailbox** (found at the v0.5 gate, 2026-12-09). A sign-in alone gives "No access ... this account has not been configured to use the service": Messages creates the
-   user at the first sign-in (with the full name `Docs One`) but gives it no mailbox, and nothing in the identity chain does. Realms recreated by the operator do not change this. For the lab user
-   `docs1@example.com`, in a Django shell of the backend pod (`python manage.py shell`):
-   ```python
-   from core import models as m
-   u = m.User.objects.get(email="docs1@example.com")           # exists after the first sign-in
-   d = m.MailDomain.objects.get(name="mail.lsnsno.startx.fr")   # the lab inbound domain
-   mb, _ = m.Mailbox.objects.get_or_create(local_part="docs1", domain=d)
-   m.MailboxAccess.objects.get_or_create(mailbox=mb, user=u, defaults={"role": m.MailboxRoleChoices.ADMIN})
-   m.MailDomainAccess.objects.get_or_create(maildomain=d, user=u, defaults={"role": 1})   # domain admin, the only role
-   ```
-   Done on 2026-12-09 for `docs1@mail.lsnsno.startx.fr`. The existing mailbox `test@mail.lsnsno.startx.fr` (inbound mail tests) has no access link. With `identity_sync` on, a mailbox created in the
-   app would also create its Keycloak user; here the user comes from the realm, so the mailbox is created by hand.
+### The lab user needs a mailbox
 
-## Pitfalls found on the dev platform
+The lab user needs a mailbox (found at the v0.5 gate, 2026-12-09; to do again after a recreate: the mailboxes live in the database of the `Suite`). A sign-in alone gives "No access ... this account has not been configured to use the service": Messages creates the
+user at the first sign-in (with the full name `Docs One`) but gives it no mailbox, and nothing in the identity chain does. Realms recreated by the operator do not change this. For the lab user
+`docs1@example.com`, in a Django shell of the backend pod (`python manage.py shell`):
+```python
+from core import models as m
+u = m.User.objects.get(email="docs1@example.com")           # exists after the first sign-in
+d, _ = m.MailDomain.objects.get_or_create(name="mail.lsnsno.startx.fr")   # the lab inbound domain (a recreated Suite has none)
+mb, _ = m.Mailbox.objects.get_or_create(local_part="docs1", domain=d)
+m.MailboxAccess.objects.get_or_create(mailbox=mb, user=u, defaults={"role": m.MailboxRoleChoices.ADMIN})
+m.MailDomainAccess.objects.get_or_create(maildomain=d, user=u, defaults={"role": 1})   # domain admin, the only role
+```
+Done on 2026-12-09 for `docs1@mail.lsnsno.startx.fr`. The existing mailbox `test@mail.lsnsno.startx.fr` (inbound mail tests) has no access link. With `identity_sync` on, a mailbox created in the
+app would also create its Keycloak user; here the user comes from the realm, so the mailbox is created by hand.
 
-- **A chart upgrade within five minutes of the previous run fails on the finished Jobs** (found on `lasuite-dev-allinone`, 2026-12-10). The Jobs `messages-backend-migrate` and `messages-backend-search-index` are ordinary
-  resources with a fixed name and `ttlSecondsAfterFinished: 300`. While they still exist, an upgrade that changes their pod template (a new environment variable, a new chart) is refused: `Job.batch … is invalid:
-  spec.template … field is immutable`, the release goes to `failed` and some workloads were already rolled. The way out, done here: `oc delete job messages-backend-migrate` and `messages-backend-search-index`
-  (they are finished, the chart recreates them), then the same `helm upgrade`. After the five minutes the Jobs are gone and nothing happens, which is why the upgrade of `lasuite-dev-messages` the day before went through.
-  **Rule until v0.7: before a hand `helm upgrade`, delete the finished Jobs of the release** (`oc -n lasuite-dev-messages delete job -l app.kubernetes.io/instance=messages --field-selector status.successful=1`; completed
-  ones only, never a running Job). It stays valid until v0.7 recreates the dev Suites under the operator and the hand installs go away. Docs and Drive have the same fixed Job names, so the rule holds for them too
-  (`-l app.kubernetes.io/instance=<release>`; the three charts set that label on their Jobs, checked on the cluster with a server dry run on 2026-12-10).
-  **The charts keep fixed names on purpose** (decision of `lsn-main`, 2026-12-10): lsn-operator never patches a Job, it recreates it by render hash (see [WP-0006](../../../../docs/wp/WP-0006-messages-helm-chart.md#jobs-and-upgrades)),
-  and a name with a hash of the pod template would widen the gap with upstream, change the operator goldens and drop the Argo CD `Replace=true,Force=true` semantics upstream relies on.
+## Lessons of the hand install (v0.5 to v0.6, kept for the record)
 
-- **The OpenSearch operator (3.0.0) creates the bootstrap pod `opensearch-bootstrap-0` only at the first reconcile.** The cluster was applied before the ServiceAccount `opensearch` and its SCC grant existed:
-  the StatefulSet could not create its pod, the bootstrap pod was never created afterwards, and `opensearch-nodes-0` waited for ever for the cluster manager `opensearch-bootstrap-0` ("cluster-manager not
-  discovered yet", then a failed startup probe). Nothing in the status says so. The way out, while the cluster holds no data: `oc delete opensearchcluster opensearch`, delete the PVC
-  `data-opensearch-nodes-0` and the Pending `opensearch-bootstrap-data`, apply `10-opensearch.yaml` again (pods Ready in about four minutes). Grant the SCC first, then apply.
-- **The Celery beat dies silently when it starts before the schema exists.** In the chart the beat is a worker with the embedded scheduler (`python worker.py --queues=management`), started at the same time as
-  the `migrate` Job. On a first install the scheduler process failed on `django_celery_beat_crontabschedule` (`UndefinedTable`), the worker around it stayed `Running` and Ready, and no periodic task ran (no
-  `process-pending-reindex`, so a delivered mail was never indexed). `oc rollout restart deploy/messages-worker-beat` after the `migrate` Job fixes it. Chart `0.1.0-startx.6` fixes it: the beat has an init container
-  `wait-for-migrations` that waits for `manage.py migrate --check` (`lsn-messages` `d54f45eb`). With startx.5, restart the beat by hand after the first install. Proven on the dev platform on 2026-12-09: upgraded from startx.5, the beat pod's init container ends after one try (schema already up to date) and the scheduler sends `process-pending-reindex`; the wait itself was run against a fake failing `migrate --check` under `dash`, not against a real empty database.
-- **Upgrade with `helm upgrade ... --reset-then-reuse-values`, not `--reuse-values`.** `--reuse-values` keeps the old values of a whole map such as `workers` and drops the defaults a new chart version adds: the first upgrade to startx.6 rendered no `wait-for-migrations` init container until it was redone with `--reset-then-reuse-values` (Helm 3.14 or later). Delete the finished Jobs of the release first (rule above), and set the source range of the NLB with `--set-json` if the values do not hold it.
+These were found while the chart was installed by hand; the operator and the charts now cover them, except where said.
+
+- **A chart upgrade within the TTL of the finished Jobs failed** (`Job.batch … spec.template … field is immutable`). Not an issue under the operator, which recreates a Job when its render changes, and the rule
+  "delete the finished Jobs before a hand `helm upgrade`" went with the hand installs. The charts keep fixed Job names on purpose ([WP-0006](../../../docs/wp/WP-0006-messages-helm-chart.md#jobs-and-upgrades)).
+- **The Celery beat died silently when it started before the schema existed.** Fixed in the chart (`0.1.0-startx.6`, an init container `wait-for-migrations`).
+- **`helm upgrade --reuse-values` dropped the defaults a new chart version adds** (use `--reset-then-reuse-values`). Not relevant under the operator, which renders from the values of the suite release.
+- **The dedicated OpenSearch operator never created its bootstrap pod when the ServiceAccount was missing at the first reconcile.** Gone with the dedicated cluster (the shared OpenSearch of the platform and its SCC,
+  ADR-0020, are the platform's, not the namespace's).
 
 ## Search on the shared OpenSearch (v0.6 gate, 2026-12-10)
 
@@ -63,10 +53,8 @@ lsn-operator v0.6.0-rc.1 declares an `opensearch` component on the platform `dev
 `OpenSearchUser`, `OpenSearchRole` and `OpenSearchUserRoleBinding` limited to the indices that start with `<namespace>_<suite>_`. The Suite is `SearchReady=True` and writes `messages-messages-search`:
 `url` (`https://<user>:<password>@dev-opensearch.lasuite-dev.svc:9200`), `ca.crt` (that cluster only) and `indexPrefix` (`lasuite-dev-messages_messages_`).
 
-The overlay points `opensearch.existingSecret` and `opensearch.caSecret` at it and sets `opensearch.indexPrefix` (the chart does not read the prefix from the Secret: keep both equal).
-Done with `helm upgrade ... --reset-then-reuse-values -f messages-overlay.yaml` (revision 7; only the OpenSearch environment variables and the CA volume changed, checked against a server-side
-dry run). The `search-index` Job created the index `lasuite-dev-messages_messages_messages`, then `manage.py search_reindex --all` reindexed the 5 threads (5 succeeded, 0 failed).
-Proof for `docs1`: a probe mail delivered to `docs1@mail.lsnsno.startx.fr` through the in-cluster pymta was indexed by the beat, `search_threads` on the mailbox of `docs1` returns that thread for its
+The operator points `opensearch.existingSecret` and `opensearch.caSecret` at it and sets `opensearch.indexPrefix` from the Secret (on the hand install the overlay did it, `helm upgrade ... --reset-then-reuse-values`, revision 7). The `search-index` Job created the index `lasuite-dev-messages_messages_messages`, then `manage.py search_reindex --all` reindexed the 5 threads (5 succeeded, 0 failed).
+Proof for `docs1`: a probe mail delivered to `docs1@mail.lsnsno.startx.fr` through the in-cluster pymta (hand install, v0.6) was indexed by the beat, `search_threads` on the mailbox of `docs1` returns that thread for its
 keyword (1 result), none for a word that is not there, and none for the same keyword in the other mailbox; the only index visible under the prefix is that one.
 
 The dedicated OpenSearch (`OpenSearchCluster opensearch`, its NetworkPolicy, Secrets `messages-opensearch`, `opensearch-admin`, `opensearch-ca`, PVC `data-opensearch-nodes-0`, the RoleBinding

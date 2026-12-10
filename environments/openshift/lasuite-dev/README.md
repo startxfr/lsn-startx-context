@@ -1,15 +1,16 @@
 # The dev platform of the SNO (ADR-0021)
 
 The SNO keeps one platform, `dev`, and one namespace per app ([ADR-0021](../../../docs/adr/ADR-0021-dev-environment-naming.md)). lsn-operator creates the `SuitePlatform` `dev` and one `Suite` per app
-namespace; these folders hold what is installed **by hand** around it, until the operator takes each app over (Docs now, Drive and Messages in v0.7).
+namespace; these folders hold the `Suite` manifest of each namespace and what is still installed **by hand** around it. From the **v0.7 gate** ([v0.7-gate.md](v0.7-gate.md)) the `Suite` deploys Docs, Drive and Messages itself and nothing is installed by hand: each folder is one `00-suite.yaml` and its README (until the gate has run, the live lab still has Drive and Messages by hand, and the hand `Docs`).
 
 | Namespace | Content | Folder |
 |---|---|---|
 | `lasuite-operator` | lsn-operator | |
 | `lasuite-dev` | the `SuitePlatform` `dev`; the RHBK operator by hand; the Keycloak `dev-keycloak`, its CNPG cluster `dev-keycloak-db` and the three realms `docs`, `drive`, `messages` (host `auth-dev`) are run by lsn-operator since the v0.5 gate | [keycloak/](keycloak/README.md) |
 | `lasuite-dev-docs` | a `Suite`: the operator deploys Docs (host `docs-dev`) | [docs/](docs/README.md) |
-| `lasuite-dev-drive` | a `Suite`: the operator provides PostgreSQL, Valkey and the S3 Secret; the STARTX Drive chart is installed by hand (host `drive-dev`) | [drive/](drive/README.md) |
-| `lasuite-dev-messages` | a `Suite`, same as Drive, plus rspamd and an NLB for inbound mail (host `messages-dev`); the search is on the shared OpenSearch of the platform (`dev-opensearch`) | [messages/](messages/README.md) |
+| `lasuite-dev-allinone` | the all-in-one `Suite` `allinone`: Docs, Drive and Messages in one realm (hosts `*-aio`), for the single sign-on and the global logout | [allinone/](allinone/README.md) |
+| `lasuite-dev-drive` | a `Suite`: the operator provides PostgreSQL, Valkey and the S3 Secret and deploys the STARTX Drive chart (host `drive-dev`; by hand until the v0.7 gate) | [drive/](drive/README.md) |
+| `lasuite-dev-messages` | a `Suite`, same as Drive (host `messages-dev`; by hand until the v0.7 gate); the search is on the shared OpenSearch of the platform (`dev-opensearch`); inbound mail (rspamd, NLB) is off until v0.9 | [messages/](messages/README.md) |
 
 Hosts are under `apps.lsnsno.startx.fr`. S3: the three lab buckets and the IAM user `lsnsno-s3` of [../s3/](../s3/README.md), the Secret `lasuite-s3` copied by the user into the three app namespaces.
 `retired-test-beds/` is the record of the old lab (`lsn-docs-test`, `lsn-drive-test`, `lsn-messages-test`, `lsn-kc-test`, `lsn-kc-pg`, `lasuite-prod`): the scripts there name namespaces that no longer exist.

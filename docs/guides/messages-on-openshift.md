@@ -103,7 +103,7 @@ Helm (it has no OLM package). The OpenSearch plan is in
    ```
 
 4. **Cluster.** Create an `OpenSearchCluster` with TLS and an admin Secret, as in
-   [10-opensearch.yaml](../../environments/openshift/lasuite-dev/messages/10-opensearch.yaml). It sets
+   `10-opensearch.yaml` (retired at the v0.7 gate, in the git history). It sets
    `serviceAccount: opensearch`, the pod security context to 1000, and `setVMMaxMapCount: false`. Add a
    NetworkPolicy that limits access to the namespace and the operator. One node with a 1 GiB heap uses
    about 2 GiB of memory.
@@ -219,7 +219,7 @@ renewal it keeps the old one until it restarts. The chart puts a hash of the cer
 the next `helm upgrade` after a renewal rolls the pods; a renewal alone does not. Restart the Deployment, or use a
 reloader, if you cannot wait for the next upgrade. Point `pymta.tls.issuerRef` at an `Issuer` or
 `ClusterIssuer` that can sign the MX name. A real MX needs a certificate from a public CA. The lab used a
-self-signed `Issuer` ([20-issuer.yaml](../../environments/openshift/lasuite-dev/messages/20-issuer.yaml)), which is
+self-signed `Issuer` (`20-issuer.yaml` (retired at the v0.7 gate, in the git history)), which is
 for tests only.
 
 ## 8. Install the chart
@@ -235,7 +235,7 @@ Pin the chart and the images **by digest**. The frontend and the backend must co
 This guide does not copy versions or digests, because they change with every release. The current chart
 version is in the chart README (`lsn-messages/src/helm/messages/README.md`), and the image digests proven
 together on the lab are in
-[messages-overlay.yaml](../../environments/openshift/lasuite-dev/messages/messages-overlay.yaml).
+`messages-overlay.yaml` (retired at the v0.7 gate, in the git history).
 
 A minimal values file, with the blocks of the previous steps:
 
