@@ -34,7 +34,7 @@ port 25 test), and the OKD 4.22 equivalents are listed and tested, so that `v0.1
       proposal and decision in [environments/openshift/README.md](../../environments/openshift/README.md#3-decisions-of-2026-12-08-lsn-main-and-open-points).
       Result of the SNO test: [WP-0003 install log](WP-0003-openshift-platform-baseline.md#nlb-test-for-inbound-port-25-instead-of-metallb-l2-1255-to-1300-utc).
 - [ ] List the community equivalents on OKD 4.22 and test at least Keycloak and cert-manager there.
-- [ ] Managed S3 through an ODF `ObjectBucketClaim` (lsn-operator ADR-0010 and ADR-0015) follows the compact cluster, once it runs ODF, and lands before `v1.0` (WP-0010 places it in `v0.12`).
+- [ ] Managed S3 through an ODF `ObjectBucketClaim` (lsn-operator ADR-0010 and ADR-0015) follows the compact cluster, once it runs ODF, and lands before `v1.0` (WP-0010 places it in `v0.12`; the operator side is lsn-operator [WP-0009](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0009-managed-object-storage.md)).
 
 ### Optional: multi-environment cluster
 

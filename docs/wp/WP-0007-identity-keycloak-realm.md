@@ -80,7 +80,7 @@ is the ceiling.
       Gate: [v0.5-gate.md](../../environments/openshift/lasuite-dev/v0.5-gate.md). The user chose option A: the managed
       Keycloak replaced the hand-made one at the gate.
 
-Moved to `v0.11` (user decision, 2026-12-10; first moved to `v0.6`, then to `v0.8` on 2026-12-09):
+Moved to `v0.11` (user decision, 2026-12-10; first moved to `v0.6`, then to `v0.8` on 2026-12-09). The operator side is lsn-operator [WP-0008](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0008-proconnect.md):
 
 - [ ] Write the DataPass procedure: one ProConnect client per tenant realm, filed on behalf of
       the administration, with STARTX as the technical contact.
