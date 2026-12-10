@@ -1,6 +1,6 @@
 # ADR-0023: Release cadence and gates from v0.7
 
-- Status: accepted
+- Status: accepted, amended 2026-12-10 (the gates of a patch, user decision)
 - Date: 2026-12-10
 - Deciders: STARTX La Suite numérique team (user decisions of 2026-12-10)
 - Related: [ADR-0017](ADR-0017-release-cadence-and-versioning.md) (partly superseded),
@@ -59,9 +59,21 @@ gate (kept from ADR-0017). The calendar is reviewed at each minor and the review
 
 | Release | Must pass |
 |---|---|
-| Patch | CI, the e2e test on kind, the OLM upgrade job in CI, then the OLM upgrade on the SNO |
-| Minor | the same, plus the install or the upgrade from the previous release on the SNO |
+| Patch | CI green on the tagged commit: unit tests, lint, envtest, the e2e test on kind and the OLM upgrade on kind. **No release candidate and no SNO gate** (amendment of 2026-12-10, below) |
+| Minor | a release candidate, the same CI, and the SNO gate: the install or the upgrade from the previous release on the SNO; then the final release |
 | `v1.0.0-rc.1`, `v1.0.0` and every `v1.y` | all of the above, plus the compact cluster and OKD |
+
+Chaos testing on the SNO is **planned** for the minors and majors of `v1.x`; the STARTX helm-repository has `chaos-*`
+charts to start from.
+
+**Amendment of 2026-12-10 (user decision): a light chain for patches.** The patch gate above first required the OLM
+upgrade on the SNO. A patch carries no API change and no user action, so it now needs only a CI that is green on the
+commit that is tagged. The rest of this ADR does not change (a minor and a major keep the release candidate and the SNO
+gate). Two parts are **planned**, not in place:
+
+- **The shipped bits are the tested bits.** The release of a patch publishes the images that CI built for the tagged
+  commit, re-tagged and signed, **without a rebuild**. An lsn-operator ADR will decide and implement it.
+- **A nightly run on `devel`** of the full kind matrix and of the OLM upgrade, so that the CI of every push can stay lean.
 
 **Suite releases** stay independent of the operator versions (ADR-0017, unchanged): `minOperatorVersion` and
 the compatibility matrix make the link.
@@ -74,5 +86,7 @@ the compatibility matrix make the link.
   not move.
 - Bad: the rule "a patch never needs a user action" must be checked at each patch; a change that breaks it
   becomes a minor.
+- Bad: a patch no longer meets the SNO before its release: only the CI on kind proves it, until the nightly run and
+  the re-tag of the tested images are in place (both planned).
 - Follow-up: [WP-0010](../wp/WP-0010-release-roadmap.md) holds the new calendar and the tasks; the sections
   "Cadence of the operator" and "Test gates" of ADR-0017 point here.

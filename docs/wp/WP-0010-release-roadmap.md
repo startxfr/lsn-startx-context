@@ -54,7 +54,7 @@ In the columns **Operator** and **Charts and platform**, `lsn-progress` reads th
 | `v1.3` | Fri 2027-12-17 | W3 | Conversations, Dictaphone, Collabora (dedicated SCC), ClamAV for Messages | | all |
 | `v2.0.0` | no date | Only if needed | API `v1`, only for an incompatible API change; an ADR decides it ([ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md), lsn-operator ADR-0011) | | all |
 
-Patches (`0.y.x`, `1.y.z`) carry fixes, a new suite release, chart and image bumps and evolutions of existing apps, with no API change and no user action ([ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md)). They are cut on demand, have no release candidate and are not in this table. Channels are `candidate-v0` up to `v0.x`, then `stable-v1` (opm semver template, lsn-operator ADR-0009).
+Patches (`0.y.x`, `1.y.z`) carry fixes, a new suite release, chart and image bumps and evolutions of existing apps, with no API change and no user action ([ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md)). They are cut on demand, have no release candidate and are not in this table. Their gate is a green CI on the tagged commit, with no SNO gate (amendment of 2026-12-10 of ADR-0023; the re-tag of the tested images and a nightly run on `devel` are planned). Channels are `candidate-v0` up to `v0.x`, then `stable-v1` (opm semver template, lsn-operator ADR-0009).
 
 ## Tasks
 
