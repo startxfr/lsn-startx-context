@@ -1,6 +1,6 @@
 # ADR-0017: Release cadence, versioning and test gates
 
-- Status: accepted
+- Status: accepted; cadence and gates superseded by [ADR-0023](ADR-0023-release-cadence-from-v0-7.md) (2026-12-10)
 - Date: 2026-12-07
 - Deciders: STARTX La Suite numérique team
 - Related: [WP-0010](../wp/WP-0010-release-roadmap.md), [ADR-0014](ADR-0014-deployment-waves-and-mvp.md),
@@ -27,6 +27,9 @@ test bench a release must pass. The first weeks need fast iteration, and the tea
 
 Chosen option 1. Option 2 gives almost no minor in the first month, and option 3 forces an
 operator release for every chart fix.
+
+> Superseded on 2026-12-10 by [ADR-0023](ADR-0023-release-cadence-from-v0-7.md): the cadence below
+> (and the major every 6 months) no longer applies. Kept as the history of the decision.
 
 **Cadence of the operator** (releases are cut on Fridays unless the roadmap says otherwise):
 
@@ -61,6 +64,9 @@ A release is cut only if its gates pass. A missed gate moves the release, not th
 are GitHub milestones and sections of the release notes. A wave closes when its WPs are done;
 it can span several minors. They are not OLM channels: a channel per wave would force every
 customer to change its Subscription at each wave.
+
+> Superseded on 2026-12-10 by [ADR-0023](ADR-0023-release-cadence-from-v0-7.md): the gates below
+> are replaced by the table of that ADR. The benches stay.
 
 **Test gates.** Benches: kind (WP-0001), OCP 4.22 SNO (WP-0003), OCP 4.22 compact 3-node,
 OKD 4.22.
