@@ -8,7 +8,11 @@ The guide is written for a person with `cluster-admin` on an OpenShift 4.22 clus
 lsn-operator before. Names such as `apps.example.com` are placeholders: replace them with your own.
 
 > **Status.** The guide follows the scripts of [environments/openshift/demo](../../environments/openshift/demo/README.md)
-> ([WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md), L2). **A clean install has been run end to end on
+> ([WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md), L2). **The text below describes the demo for lsn-operator
+> `v0.7`, where the `Suite` creates Docs, Drive and Messages itself; that version has not run yet** (`bash -n`, a dry
+> run and the preflight pass). The runs reported next were made with the previous version of the folder, for operator
+> `v0.6`, where Drive and Messages were installed with Helm. A demo made with `v0.6` is moved by the steps of
+> [Upgrade a demo made with operator v0.6](../../environments/openshift/demo/README.md#upgrade-a-demo-made-with-operator-v06). **A clean install has been run end to end on
 > the STARTX lab cluster on 2026-12-10** (lsn-operator `v0.6.0`, suite release `2027.1.0-alpha.4`): `make demo-destroy`
 > (exit 0: both namespaces and the RHBK operator removed, the buckets kept), `make demo-deploy` (it stops at the S3
 > Secret, as designed), `create-s3-set.sh demo --secret-only`, then `make demo-deploy` again (exit 0). The `Suite` is
@@ -32,8 +36,7 @@ lsn-operator before. Names such as `apps.example.com` are placeholders: replace 
 |---|---|
 | A platform `demo` (a cluster-scoped `SuitePlatform`) with its own managed Keycloak and its database | namespace `lasuite-demo` |
 | One `Suite` `demo` with the three apps in **one Keycloak realm** `demo` | namespace `lasuite-demo-suite` |
-| Docs, deployed by lsn-operator | `https://docs-demo.<domain>` |
-| Drive and Messages, installed by the script from their STARTX charts (the operator takes them over in `v0.7`) | `https://drive-demo.<domain>`, `https://messages-demo.<domain>` |
+| Docs, Drive and Messages, created and run by the `Suite` (lsn-operator `v0.7`) | `https://docs-demo.<domain>`, `https://drive-demo.<domain>`, `https://messages-demo.<domain>` |
 | Keycloak | `https://auth-demo.<domain>` |
 | PostgreSQL and Valkey for the three apps | in `lasuite-demo-suite`, run by the operator |
 | One OpenSearch, `demo-opensearch`, for the search of Messages (the `Suite` gets its own user and its own index prefix) | in `lasuite-demo`, run by the operator |
@@ -58,7 +61,7 @@ export KUBECONFIG=~/.kube/demo.kubeconfig          # any file except ~/.kube/con
 oc whoami --show-server                            # check that this is the cluster you mean
 ```
 
-You need `oc`, `git`, `make`, `openssl` and `curl` on your workstation, and `helm` for Drive and Messages.
+You need `oc`, `git`, `make`, `openssl` and `curl` on your workstation, and `helm` for the OpenSearch operator.
 The person who creates the S3 buckets also needs the AWS CLI (see [S3](#s3-buckets-and-a-key)).
 
 ### The prerequisites, and how to check each
@@ -72,7 +75,7 @@ The person who creates the S3 buckets also needs the AWS CLI (see [S3](#s3-bucke
 | CloudNativePG | The operator creates the PostgreSQL clusters with it | `oc get crd clusters.postgresql.cnpg.io` |
 | cert-manager | The OpenSearch operator and the inbound mail of Messages need certificates | `oc get crd certificates.cert-manager.io` |
 | The OpenSearch operator and the SCC `lsn-opensearch` | The OpenSearch that lsn-operator runs for the search of Messages | `oc get crd opensearchclusters.opensearch.org` and `oc get scc lsn-opensearch` |
-| lsn-operator, **`v0.6` or later** (no earlier release works) | It runs the platform, the Keycloak, the realm, Docs and the OpenSearch | `oc get crd suiteplatforms.lasuite.startx.fr` |
+| lsn-operator, **`v0.7` or later** (no earlier release works) | It runs the platform, the Keycloak, the realm, the OpenSearch, and creates Docs, Drive and Messages | `oc get crd suiteplatforms.lasuite.startx.fr`, and `make demo-preflight` reads the version of the installed CSV |
 | An S3 endpoint with three buckets, their CORS and an access key | Each app stores its files there | See [S3](#s3-buckets-and-a-key) |
 
 `make demo-preflight` runs these checks for you, read only, once the operators are installed. You do not
@@ -142,7 +145,7 @@ metadata:
   namespace: openshift-marketplace
 spec:
   sourceType: grpc
-  image: quay.io/startx_lsn/lsn-operator-catalog:<release>     # v0.6.0 or later
+  image: quay.io/startx_lsn/lsn-operator-catalog:<release>     # v0.7.0 or later
   displayName: La Suite numérique (STARTX)
 ---
 apiVersion: operators.coreos.com/v1
@@ -162,8 +165,9 @@ spec:
 ```
 
 Approve the InstallPlan, then check `oc get csv -n lasuite-operator` (phase `Succeeded`) and the CRD of the
-table above. The demo needs `v0.6`: single sign-on and global logout depend on what that release adds (the
-owner tag of the realm, the back-channel logout URL of each client, the extra clients and the Docs values).
+table above. The demo needs `v0.7`: the `Suite` creates Docs, Drive and Messages itself from that release, and
+single sign-on and global logout depend on what `v0.6` added (the owner tag of the realm, the back-channel logout URL
+of each client, the extra clients and the Docs values).
 
 #### S3 buckets and a key
 
@@ -210,25 +214,16 @@ AWS CLI, see [Known limits](#known-limits)), make the Secret `lasuite-s3` with t
 
 #### The charts of Drive and Messages
 
-The script installs Drive and Messages from their STARTX charts, which you pin by digest. Until a chart is
-pinned the script skips it, says so, and the demo runs with Docs and the identity only. Set:
-
-```bash
-export DRIVE_CHART=oci://quay.io/startx_lsn/charts/drive@sha256:<digest>
-export MESSAGES_CHART=oci://quay.io/startx_lsn/charts/messages@sha256:<digest>
-```
-
-and replace the `PIN` values of the image `tag` and `digest` in `manifests/drive-overlay.yaml` and
-`manifests/messages-overlay.yaml` with the STARTX images that go with those chart versions (the lab
-overlays in [lasuite-dev/drive](../../environments/openshift/lasuite-dev/drive/drive-overlay.yaml) and
-[lasuite-dev/messages](../../environments/openshift/lasuite-dev/messages/messages-overlay.yaml) show the
-shape and the values the lab runs). The digest of a chart version is that of its OCI manifest, for example
-`skopeo inspect docker://quay.io/startx_lsn/charts/drive:<version> | jq -r .Digest`.
+There is nothing to pin or to install by hand. The suite release `2027.1.0-alpha.5` (the default of `SUITE_VERSION`)
+carries the charts and the STARTX images of Docs, Drive and Messages, and the operator renders them. The size of the
+demo (one replica of every component) is in `spec.apps.<app>.values` of
+[manifests/20-suite.yaml](../../environments/openshift/demo/manifests/20-suite.yaml); connections, OIDC clients, secrets,
+the OpenSearch Secret and the link from Messages to Drive are written by the operator.
 
 ## Deploy
 
 All commands run in `environments/openshift/demo` (`cd` back there if you came from the S3 section), with
-`KUBECONFIG` set, and with the same `PREFIX`, `REGION` and chart variables exported (and `S3_ENDPOINT` if you do not
+`KUBECONFIG` set, and with the same `PREFIX` and `REGION` exported (and `S3_ENDPOINT` if you do not
 use AWS S3). The `make` targets are `demo-preflight`, `demo-deploy`, `demo-status`, `demo-mailbox` and
 `demo-destroy`; `make help` lists them.
 
@@ -262,11 +257,11 @@ In order, it:
 3. applies the RBAC of the OpenSearch ServiceAccount in `lasuite-demo`, then the `SuitePlatform` `demo` (its
    Keycloak and its `opensearch` component) and waits for `IdentityReady`: the Keycloak database first, then
    Keycloak, then the operator's own client;
-4. applies the `Suite` and the Docs resource and the random Secrets of Drive and Messages, then waits for the
-   realm and its clients, for Docs (`Available`) and for the search (`SearchReady`: the cluster `demo-opensearch`
-   runs, the `Suite` has its user and role, and the Secret `demo-messages-search` is written);
-5. installs the Drive and Messages charts, when pinned;
-6. creates the user `demo` in the realm. The Messages mailbox of that user cannot exist yet (see below): the
+4. applies the `Suite`, which creates `Docs`, `Drive` and `Messages` itself with their Secrets, then waits for the
+   realm and its clients, for the search (`SearchReady`: the cluster `demo-opensearch` runs, the `Suite` has its
+   user and role, and the Secret `demo-messages-search` is written) and for the apps (`AppsReady`, then
+   `Available`);
+5. creates the user `demo` in the realm. The Messages mailbox of that user cannot exist yet (see below): the
    script ends with a **NEXT** block that tells you the one step left by hand.
 
 Each wait lasts up to 15 minutes (`TIMEOUT`, in seconds). A first run pulls images and creates volumes, so
@@ -278,7 +273,7 @@ expect several minutes.
 make demo-status
 ```
 
-It shows the platform, the `Suite` and Docs, the pods, and the HTTP status of the four hosts. All pods
+It shows the platform, the `Suite` and its app resources, the pods, and the HTTP status of the four hosts. All pods
 should be `Running` or `Completed`, and each host should answer with an HTTP status (not `000` or
 `unreachable`).
 
@@ -294,7 +289,7 @@ The file is kept by `make demo-destroy`: delete it by hand when you no longer ne
 
 ## Walk through single sign-on and global logout
 
-> Needs **lsn-operator `v0.6` or later**. With an earlier release the apps start, but the silent login and
+> Needs **lsn-operator `v0.6` or later** for the logout (the demo itself needs `v0.7`). With an earlier release the apps start, but the silent login and
 > the back-channel logout are not configured, and this walk-through does not work.
 
 Use one browser profile, and open the apps in separate tabs.
@@ -321,7 +316,7 @@ Use one browser profile, and open the apps in separate tabs.
    ended (this is the OIDC back-channel logout), so the sign-out of one app is a sign-out of all.
 6. **Sign in again**, in any app, to see that the three open again together.
 
-What to know about the logout: in `v0.6`, signing out closes **all** the sessions of the user in each app, so a
+What to know about the logout: in `v0.6` and `v0.7`, signing out closes **all** the sessions of the user in each app, so a
 user who is signed in on two devices is signed out of both. This is a known limit
 ([ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md), the `sid` point). To see the logout in
 Keycloak, sign in to `https://auth-demo.<domain>` as the Keycloak administrator (its credentials are in the Secret
@@ -339,8 +334,8 @@ demo-destroy` shows the commands without running them.
 
 **It removes**, and only this:
 
-- the `Suite` `demo` (its `deletionPolicy: Delete` removes the realm), the Drive and Messages releases and
-  the Docs resource;
+- the `Suite` `demo` (its `deletionPolicy: Delete` removes the realm; its apps, `Docs`, `Drive` and `Messages`, go
+  with it);
 - the `SuitePlatform` `demo`, which is cluster-scoped, with its Keycloak and database;
 - the RHBK `Subscription`, its CSV and its `OperatorGroup`;
 - the namespaces `lasuite-demo-suite` and `lasuite-demo`, with their volumes, databases and Secrets.
@@ -363,9 +358,11 @@ as it was, apart from the buckets, the IAM user and the operators.
 
 From the README of the demo, "What was tested", and from the scripts:
 
-- **Tested on one cluster.** A clean install, `make demo-destroy` then `make demo-deploy`, ran on the STARTX lab on
-  2026-12-10 (see the status at the top). It needs lsn-operator `v0.6` or later: there is no path for `v0.5`. To move
-  a demo deployed by the earlier version (its own OpenSearch in `lasuite-demo-suite`) without a destroy, run
+- **Tested on one cluster, with the version for operator `v0.6`.** A clean install, `make demo-destroy` then
+  `make demo-deploy`, ran on the STARTX lab on 2026-12-10 (see the status at the top). The version for `v0.7` needs
+  lsn-operator `v0.7` or later and has not run yet; a demo made with `v0.6` is moved by the README of the demo
+  ([Upgrade a demo made with operator v0.6](../../environments/openshift/demo/README.md#upgrade-a-demo-made-with-operator-v06)).
+  To move a demo deployed by the version before `v0.6` (its own OpenSearch in `lasuite-demo-suite`) without a destroy, run
   `make demo-deploy` again (done on the STARTX lab on 2026-12-10, exit 0). The script does not remove the old
   OpenSearch, so delete it by hand in `lasuite-demo-suite`: the `OpenSearchCluster` `opensearch`, the
   `NetworkPolicy` `opensearch-in-cluster-only`, its volume claim, the Secrets `opensearch-admin`, `messages-opensearch`
@@ -385,9 +382,12 @@ From the README of the demo, "What was tested", and from the scripts:
   Secret `lasuite-s3` yourself.
 - **Drive and Messages are installed by the script**, from charts you pin, until lsn-operator `v0.7`. Without
   the pins they are skipped.
-- **Messages has no inbound mail** in the demo: the SMTP server and the spam filter are off in the overlay, so
-  there is no public port and nothing to filter. Search works through the OpenSearch of the platform. For inbound
-  mail see [Install Messages on OpenShift](messages-on-openshift.md).
+- **Messages has no inbound mail** in the demo, and none from the operator until `v0.9`: the SMTP server and the
+  spam filter are off, so there is no public port and nothing to filter. Search works through the OpenSearch of the
+  platform. For inbound mail by hand see [Install Messages on OpenShift](messages-on-openshift.md).
+- **Drive uploads: `AWS_S3_UPLOAD_ACL` is to be confirmed.** Whether the default of the application works on the demo
+  bucket is checked by a Drive upload at the `v0.7` gate of the lab ([v0.7-gate.md](../../environments/openshift/lasuite-dev/v0.7-gate.md)); it is not shown on the demo yet. An upload that fails with an ACL error is
+  a finding to report.
 - **One replica of every component**, and no backups or NetworkPolicies: it is a demo, not a platform.
 - **No single sign-on between two `Suite`s**, by design, and the `sid` limit of the walk-through.
 - **Keep the refresh of the access token off.** The global logout depends on the ID token that the apps keep in

@@ -7,7 +7,7 @@ after a failure. The guide for a person starting from an empty cluster is `docs/
 | What | Name |
 |---|---|
 | platform (cluster-scoped `SuitePlatform`) | `demo`, namespace **`lasuite-demo`**: the RHBK operator (an `OperatorGroup` and a `Subscription`, Manual approval, pinned CSV), the managed Keycloak `demo-keycloak` and its database, and the shared OpenSearch `demo-opensearch` |
-| Suite | `demo`, namespace **`lasuite-demo-suite`**: Docs (the operator deploys it), Drive and Messages (their charts, by hand until operator `v0.7`), the realm **`demo`**, and the OpenSearch user and role of the Suite |
+| Suite | `demo`, namespace **`lasuite-demo-suite`**: Docs, Drive and Messages (the Suite creates the three apps, operator `v0.7`), the realm **`demo`**, and the OpenSearch user and role of the Suite |
 | hosts | `auth-demo`, `docs-demo`, `drive-demo`, `messages-demo` under the router wildcard domain of the cluster (read from `ingresses.config/cluster`, or `DOMAIN`) |
 | S3 | the three buckets `startx-lsnsno-demo-docs`, `-drive`, `-messages` (`PREFIX`, `REGION`), created once by the person with AWS access ([../s3/s3-sets.md](../s3/s3-sets.md), set `demo`); their Secret `lasuite-s3` is in `lasuite-demo-suite` |
 | lab user | `demo` (`demo@example.com`) in the realm, with a password generated into `~/.config/lsn/secrets/lsn-demo.env` (mode 600, key `DEMO_USER_PASSWORD`) on first use, and a Messages mailbox |
@@ -15,13 +15,11 @@ after a failure. The guide for a person starting from an empty cluster is `docs/
 ## Before the first run
 
 1. **The cluster**: OpenShift 4.22, `cluster-admin`, a default `StorageClass`, the router wildcard domain; `KUBECONFIG` pointing at it (the script refuses to guess and refuses `~/.kube/config`).
-2. **The operators and the SCC, once**: lsn-operator **`v0.6` or later** (its `CatalogSource` and `Subscription`; there is no path for `v0.5`, and the script does not check the version: read `oc get csv -n lasuite-operator`), CloudNativePG, cert-manager, the OpenSearch operator, and the SCC `lsn-opensearch` of ADR-0020 ([../opensearch/](../opensearch/README.md)). The RHBK operator is
+2. **The operators and the SCC, once**: lsn-operator **`v0.7` or later** (its `CatalogSource` and `Subscription`; `make demo-preflight` reads the installed CSV and says if it is older; a demo made with `v0.6` is moved in place, see [Upgrade an existing demo](#upgrade-a-demo-made-with-operator-v06)), CloudNativePG, cert-manager, the OpenSearch operator, and the SCC `lsn-opensearch` of ADR-0020 ([../opensearch/](../opensearch/README.md)). The RHBK operator is
    installed by the demo itself, in `lasuite-demo`.
 3. **The S3 buckets and their Secret**, by the person with AWS access: `AWS_PROFILE=... ../s3/create-s3-set.sh demo` (buckets, CORS, IAM user and policy; it creates the Secret `lasuite-s3` in `lasuite-demo-suite` if that namespace
    exists, else run `NAMESPACE=lasuite-demo-suite ../s3/create-s3-set.sh demo --secret-only` after the first `make demo-deploy` has created the namespace, then run `make demo-deploy` again).
-4. **The charts of Drive and Messages and their STARTX images** are published and pinned by digest (Drive chart `1.2.0-startx.5` with the image `drive-backend:1.2.0-startx.1`, Messages chart `0.1.0-startx.10` with the image
-   `messages-backend:0.10.0-startx.4`, both with the single sign-on settings of WP-0013). `DRIVE_CHART` and `MESSAGES_CHART` (an `oci://...@sha256:...` reference each) override the chart; a value of `PIN` skips that chart
-   and the script says so (Docs and the identity work without them).
+4. **The suite release `2027.1.0-alpha.5`** (the default of `SUITE_VERSION`) carries the charts and the STARTX images of Docs, Drive and Messages; there is nothing else to pin or to install by hand, and `helm` is not needed.
 
 ```bash
 export KUBECONFIG=~/.kube/lsnsno.kubeconfig        # the demo cluster
@@ -37,19 +35,37 @@ make demo-destroy                                  # asks for confirmation; CONF
 1. Creates the two namespaces, the `OperatorGroup` and the `Subscription` of the RHBK operator in `lasuite-demo`, **approves the one InstallPlan of the pinned CSV** (any other plan is left for you) and waits for the CSV.
 2. Checks that the Secret `lasuite-s3` is in `lasuite-demo-suite`, and stops with the command to run if not.
 3. Applies the RBAC of the OpenSearch ServiceAccount in `lasuite-demo` (**before** the platform asks for the cluster, ADR-0020), then the `SuitePlatform` `demo` (its managed Keycloak and its `opensearch` component, one node of 500m CPU and 2 Gi) and waits for `IdentityReady` (the database, then Keycloak, then the `lsn-operator` client).
-4. Applies the `Suite` and the Docs resource and the random Secrets (`drive-secrets`, `messages-secrets`, through pipes); waits for the realm and its clients, for Docs and for `SearchReady` (the operator runs `demo-opensearch`, gives the Suite its user and role, and writes the Secret `demo-messages-search`, read by the Messages overlay).
-5. Installs the Drive and Messages charts with the overlays, when pinned.
-6. Creates the user `demo` in the realm with `kcadm.sh` inside the Keycloak pod (the password goes through the standard input, never to a file of the repository) and the Messages mailbox of the user.
+4. Applies the `Suite`, which creates `Docs`, `Drive` and `Messages` itself with their Secrets (connections, OIDC, generated keys); waits for the realm and its clients, for `SearchReady` and for the apps (`AppsReady`, then `Available`) (the operator runs `demo-opensearch`, gives the Suite its user and role, and writes the Secret `demo-messages-search`, read by the Messages overlay).
+5. Creates the user `demo` in the realm with `kcadm.sh` inside the Keycloak pod (the password goes through the standard input, never to a file of the repository) and the Messages mailbox of the user.
 
 ## Safety
 
 - **It touches only** the two namespaces (with the RHBK `Subscription`, `CSV` and `OperatorGroup` of the first) and the cluster-scoped `SuitePlatform` `demo`. `make demo-destroy` deletes the Suite (its `deletionPolicy: Delete` removes the
-  realm), the two releases, the `SuitePlatform`, the Subscription, CSV and OperatorGroup, then the namespaces. It refuses names that look like another environment, and a platform namespace owned by another platform.
+  realm, and its apps go with it), the `SuitePlatform`, the Subscription, CSV and OperatorGroup, then the namespaces. It refuses names that look like another environment, and a platform namespace owned by another platform.
 - **It never deletes an S3 bucket.** The objects of the three buckets are removed only with `EMPTY_BUCKETS=yes` (`aws s3 rm --recursive`, with your AWS profile). The IAM user and the policy are not touched, but the Secret `lasuite-s3` lives in `lasuite-demo-suite` and goes with that namespace: after a destroy, the person with AWS access recreates it (`NAMESPACE=lasuite-demo-suite ../s3/create-s3-set.sh demo --secret-only`).
 - **No secret** is printed or written into the repository. The generated lab password is the only secret kept, in `~/.config/lsn/secrets/lsn-demo.env`; `make demo-destroy` leaves it.
 - **The demo needs `cluster-admin`**: it creates an OLM subscription and namespaces and approves an InstallPlan. Read `scripts/demo.sh` first; `--dry-run` shows every command.
 
+## Upgrade a demo made with operator v0.6
+
+A demo made by the version of this folder for operator `v0.6` has its Drive and Messages installed by hand (Helm releases `drive` and `messages` in `lasuite-demo-suite`) and a `Docs` resource applied by hand. A `Suite` of `v0.7` never takes an object that it did not create (`AppConflict`), so move them in this order. Needs the person with `cluster-admin`; the lab data of the demo is not kept.
+
+1. **Remove the hand installs**, with `KUBECONFIG` on the demo cluster:
+   ```bash
+   helm -n lasuite-demo-suite uninstall drive
+   helm -n lasuite-demo-suite uninstall messages
+   oc -n lasuite-demo-suite delete docs docs
+   oc -n lasuite-demo-suite delete secret drive-secrets messages-secrets --ignore-not-found     # the operator generates its own
+   ```
+   The `Suite`, its PostgreSQL, Valkey, the realm and the S3 Secret `lasuite-s3` stay. The three apps are down until step 3.
+2. **Upgrade lsn-operator to `v0.7` or later** (the OLM upgrade of the lab, by lsn-main). `make demo-preflight` reads the installed version.
+3. **Run `make demo-deploy` again.** It is idempotent: it applies the `Suite` on `2027.1.0-alpha.5` with the three apps enabled, the Suite creates `Docs`, `Drive` and `Messages` itself, and the script waits for `AppsReady` and `Available`. The lab user and its password are kept.
+
+Expect that the Django keys and the Messages salt key are new (the operator generates them), so the sessions of the old install end and anything that the old Messages stored with its salt key cannot be read: the demo holds nothing that matters. Messages has **no inbound mail** until operator `v0.9`. A first Drive upload also checks the default of `AWS_S3_UPLOAD_ACL` on the demo bucket: it is confirmed by the `v0.7` gate ([v0.7-gate.md](../lasuite-dev/v0.7-gate.md)), not yet here.
+
 ## What was tested
+
+**The version of this folder for operator `v0.7`** (the Suite creates its apps, suite release `2027.1.0-alpha.5`) **has not run yet.** `bash -n` and a dry run pass, and preflight reads the installed version. Everything below was run with the version of this folder for operator `v0.6`.
 
 **Clean install, 2026-12-10** (operator `v0.6.0`, suite release `2027.1.0-alpha.4`, on the STARTX SNO lab):
 
