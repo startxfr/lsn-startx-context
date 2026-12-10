@@ -1,44 +1,58 @@
 # CI speed-up of lsn-operator, phase 1
 
-Written 2026-12-10 by lsn-documentaliste from figures sent by lsn-assist, for lsn-main's review. The figures were read from the
-GitHub API with a read-only script; nothing was re-run for this page. Runner-minutes are the sum of the jobs; wall clock is
-the time of the whole push. Item 5 of the speed-up, the split of the identity job, is left to lsn-operator's step S5b.
+Written 2026-12-10 by lsn-documentaliste from figures sent by lsn-assist and lsn-main, for lsn-main's review. The figures were
+read from the GitHub API with a read-only script; nothing was re-run for this page. Runner-minutes are the sum of the jobs.
+The wall clock is the time of the workflow, or of the whole push where the row says so.
+
+Item 5 of the speed-up, the split of the identity job, was **not done**: the identity job stays one job (lsn-main decision),
+about 15 min on a green run.
 
 ## Results
 
-| Measure | Before, `d2e131d` | After, `f7ba34b` |
-|---|---|---|
-| Queue before a job starts (the six e2e jobs) | 4 to 5 min | 3 to 6 s |
-| Runner-minutes of the five e2e jobs other than identity | 42.4 | 20.1 |
-| Runner-minutes of the new image job | not there | 4.1 (3.5 on the first run, cache cold) |
-| Change on the five jobs themselves | | about 53 % less |
-| Wall clock of the whole push | 20.7 min | not read |
-| Identity job (e2e) | 16.4 min | 31.3 min, failed: not comparable (see below) |
+| Measure | Before, `d2e131d` | After, run `f7ba34b` | After, green run `efbdb6e` |
+|---|---|---|---|
+| Queue before a job starts (six e2e jobs) | 4 to 5 min | 3 to 6 s | not read |
+| Runner-minutes, five e2e jobs other than identity | 42.4 | 20.1 | 24.1 |
+| Change on those five jobs | | about 53 % less | about 43 % less |
+| Runner-minutes, new image job | not there | 4.1 (3.5 on the first run, cache cold) | 3.9 |
+| Identity job (e2e) | 16.4 min | 31.3 min, failed: not comparable | 15.4 min |
+| Wall clock | 20.7 min (the whole push, all workflows) | not read | 19.4 min (the E2E workflow, 20:30:03 to 20:49:26) |
 
-The per-job figures are rounded to 0.1 min. Unrounded, the five jobs sum to 20.1 min, and with the image job (4.1) the total is 24.2.
-The image job did not exist before, so the saving on the five jobs (20.1 against 42.4) is the fair comparison.
+Notes:
+
+- The five jobs of the green run add up to 24.1. With the image job (3.9), the e2e total is 28.0, about 34 % less than the
+  42.4 of the five jobs before.
+- Run `f7ba34b` is not the reference. Its image job ran with a cold cache, and its identity job failed because the
+  FileScanner did not start in kind (fixed in chart `startx.4`). The first fully green run is `efbdb6e`, with the cache warm.
+- The docs job is 10.5 min in the green run, close to its 11.2 min before: its specs dominate, not the build (lsn-main).
+  It was 6.4 min in run `f7ba34b`; the cause of the difference is not measured.
+- The 53 % saving of run `f7ba34b` is kept for the record only. The green run gives the 43 % figure.
+
+The per-job figures are rounded to 0.1 min. Unrounded, the five jobs of `f7ba34b` sum to 20.1 min.
 
 ## Per job (minutes)
 
-| Job | Before, `d2e131d` | After, `f7ba34b` |
-|---|---|---|
-| opensearch | 9.3 | 4.8 |
-| providers | 9.2 | 4.3 |
-| docs | 11.2 | 6.4 |
-| api | 6.0 | 2.2 |
-| other | 6.8 | 2.2 |
-| image (new job) | not there | 4.1 (3.5 on the first run, cache cold) |
-| identity | 16.4 | 31.3, failed |
+| Job | Before, `d2e131d` | After, run `f7ba34b` | After, green run `efbdb6e` |
+|---|---|---|---|
+| opensearch | 9.3 | 4.8 | 5.0 |
+| providers | 9.2 | 4.3 | 4.3 |
+| docs | 11.2 | 6.4 | 10.5 |
+| api | 6.0 | 2.2 | 2.3 |
+| other | 6.8 | 2.2 | 2.0 |
+| image (new job) | not there | 4.1 (3.5 on the first run) | 3.9 |
+| identity | 16.4 | 31.3, failed | 15.4 |
 
 ## Other workflows (runner-minutes)
 
-| Workflow | Before, `d2e131d` | After, `f7ba34b` |
+| Workflow | Before, `d2e131d` | After, run `f7ba34b` |
 |---|---|---|
 | Lint | 2.2 | 2.2 |
 | Tests | 3.4 | 4.1 |
 | OLM | 8.4 | 9.6 (6.2 wall) |
 | govulncheck | 0.7 | 0.8 |
 | Secret scan | 0.1 | 0.2 |
+
+The green run's other workflows are not read.
 
 ## The identity job before the change (`d2e131d`)
 
@@ -70,7 +84,7 @@ specs, so it is not the duration of the specs alone.
 Not changed:
 
 - **Image pulls** were measured: 0 to 18 s each, in the background. They do not dominate, so no image cache was added to the jobs.
-- **Identity** is still one job of about 31 min on the failed run. Its target is about 15 min (lsn-main). Step S5b splits it.
+- **Identity** is kept as one job (lsn-main decision): about 15 min on a green run, 15.4 min in `efbdb6e`. Splitting it is not planned.
 
 ## Why the queue was long
 
@@ -86,14 +100,13 @@ The E2E run of `e0b9e16` was cancelled when `f7ba34b` arrived nine minutes later
 
 ## To measure
 
-No figure below is measured yet. lsn-assist will send them when they exist.
-
 | Measure | Expected | Status |
 |---|---|---|
 | A docs-only push: only lint, secret scan and govulncheck run | about 3 runner-minutes | to measure |
-| A clean code push, image cache warm | not estimated | to measure |
+| A clean code push, image cache warm | not estimated | measured: green run `efbdb6e`, see the results |
 
 ## Sources
 
-GitHub API, read-only. Runs: `48604442141` (the push `d2e131d` and its other workflows) and `48617040903` (the E2E run of
-`f7ba34b`). Commits of lsn-operator: `d2e131d`, `d71b76e`, `f4ce134`, `6c5ec4d`, `0b38083`, `e0b9e16`, `f7ba34b`.
+GitHub API, read-only. Runs: `48604442141` (the push `d2e131d` and its other workflows), `48617040903` (the E2E run of
+`f7ba34b`), `48640571653` (the first fully green E2E run, commit `efbdb6e`, cache warm). Job `149359314142` is the identity
+job of `d2e131d`. Commits of lsn-operator: `d2e131d`, `d71b76e`, `f4ce134`, `6c5ec4d`, `0b38083`, `e0b9e16`, `f7ba34b`, `efbdb6e`.
