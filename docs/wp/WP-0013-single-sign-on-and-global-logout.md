@@ -129,12 +129,12 @@ Lab and demo (lsn-assist; SNO `KUBECONFIG=~/.kube/lsnsno.kubeconfig` only):
     - the lsn-operator `CatalogSource` and `Subscription`.
   - Then `make demo-deploy`, the checks, the SSO and logout walk-through, and `make demo-destroy`.
 - [ ] **L4, proofs** on `lasuite-dev-allinone` and on the demo:
-  - sign in to Docs as a lab user, then open Drive and Messages with no prompt and no click (silent login);
-  - sign out of Drive, then Docs and Messages ask for a sign-in at the next request (back-channel logout, within seconds);
-  - the Keycloak event log shows the logout reaching the three clients;
-  - two browsers: the `sid` behaviour of C5;
-  - a hand-made client in the console is left untouched by the operator; an `extraClients` entry is managed.
-  - The user's browser checks close it.
+  - [x] sign in to Docs as a lab user, then open Drive and Messages with no prompt and no click (silent login): traced on `allinone` and on the demo (`/users/me` 200 with no form), and checked by the user in a browser on `allinone`;
+  - [x] sign out of one app, then the other two ask for a sign-in at the next request (back-channel logout, within seconds): **204 from Docs, Drive and Messages** on `allinone` (alpha.4, from each of the three apps in turn on operator `v0.6.0-rc.1`, and again from Docs on `v0.6.0-rc.2`) and on the demo (from Docs), then 401 on the three apps;
+  - [ ] the Keycloak event log shows the logout reaching the three clients: **not read**, the events of the realms are not enabled (`eventsEnabled` false in `demo`) and were not turned on; the backend logs of the three apps show the `POST` and its 204 instead;
+  - [x] two browsers: the `sid` behaviour of C5 (confirmed, a sign-out ends every session of the user in each app; fix `eea37d1` in no image);
+  - [x] a hand-made client in the console is left untouched by the operator; an `extraClients` entry is managed (traced on `allinone`, 2026-12-10, see [allinone/README.md](../../environments/openshift/lasuite-dev/allinone/README.md)): the manual client keeps its attributes and gets no owner tag across the reconciles, the `extraClients` client is created with the owner tag and its Secret, set back when changed by hand, and deleted with its Secret when the entry is removed;
+  - [ ] the user's browser check on the demo (the `allinone` one is done).
 
 Guides (lsn-documentaliste):
 
