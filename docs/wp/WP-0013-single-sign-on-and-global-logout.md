@@ -1,8 +1,8 @@
 # WP-0013: Single sign-on and global logout across the apps of a Suite
 
-- Status: ready (target `v0.6`, 2027-01-15; plan accepted by the user on 2026-12-09)
+- Status: in progress (target `v0.6`, 2027-01-15; plan accepted by the user on 2026-12-09; code and lab done, L4 and the release `v0.6.0` remain)
 - Owner: Christophe Larue; coordinated by lsn-main (operator tasks: lsn-operator; charts, forks and lab: lsn-assist; guides: lsn-documentaliste)
-- Created: 2026-12-09 · Updated: 2026-12-09
+- Created: 2026-12-09 · Updated: 2026-12-10
 - Related: [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md) (the decisions), [ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md),
   [ADR-0021](../adr/ADR-0021-dev-environment-naming.md), [WP-0007](WP-0007-identity-keycloak-realm.md), [WP-0010](WP-0010-release-roadmap.md),
   [WP-0011](WP-0011-upstream-contributions.md), forks `lsn-docs`, `lsn-drive`, `lsn-messages`, lsn-operator
@@ -31,25 +31,25 @@ all of them within seconds. An app added outside the `Suite` can join both. Prov
 
 Decisions and records:
 
-- [ ] The user reviews and accepts [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md).
+- [x] The user reviews and accepts [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md). Status `accepted`, decisions of 2026-12-09.
 - [x] Amend [ADR-0021](../adr/ADR-0021-dev-environment-naming.md):
   - `lasuite-dev-allinone` (`Suite` `allinone` on platform `dev`; hosts `docs-aio`, `drive-aio`, `messages-aio` under `.apps.lsnsno.startx.fr`);
   - `lasuite-demo` (platform `demo`), the demo use case.
 - [x] Add SSO and global logout to the `v0.6` row of [WP-0010](WP-0010-release-roadmap.md).
 
-lsn-operator (recorded in its WP-0004 when `v0.6` starts; code reviewed by lsn-main):
+lsn-operator (recorded in its WP-0004, "The `v0.6` series"; code reviewed by lsn-main). **O1 to O5 are done and released in `v0.6.0-rc.1` (tag `4d950ce`) and `v0.6.0-rc.2` (tag `c52e539`)**, installed on the SNO on 2026-12-10:
 
-- [ ] **O1, owner tag.**
+- [x] **O1, owner tag.** Done; proven on the SNO at the `v0.6.0-rc.1` upgrade (the master client of each platform moved).
   - The realm and client tag holds `<namespace>/<name>` of the owning `Suite`. A realm or client owned by another `Suite` gives `RealmConflict` and is never changed.
   - The finalizer deletes only what its own `Suite` owns.
   - Migration of the `v0.5` value `"true"`: the `Suite` whose realm name matches rewrites it to its own identity. If two `Suite`s claim it, neither does, and both report `RealmConflict`.
   - Test: two `Suite`s with the same `spec.identity.realm`.
-- [ ] **O2, back-channel logout** on every managed client:
+- [x] **O2, back-channel logout** on every managed client (done; Keycloak also trusts the certificates of the apps, a second truststore found while preparing O5):
   - `backchannel.logout.url` = `https://<host>/api/v1.0/backchannel-logout/`;
   - `backchannel.logout.session.required: true`;
   - `frontchannelLogout: false`.
   - These fields are compared for drift like the others, and set on the existing `v0.5` clients at the first deep pass.
-- [ ] **O3, `spec.identity.extraClients`.**
+- [x] **O3, `spec.identity.extraClients`.** Done.
   - Each entry has:
     - `clientId` (DNS-label pattern, unique in the `Suite`, not `docs`, `drive`, `messages` or `serviceaccount-*`);
     - `displayName`;
@@ -62,32 +62,32 @@ lsn-operator (recorded in its WP-0004 when `v0.6` starts; code reviewed by lsn-m
   - Repair: the same as for the app clients (deleted, then created again with a new secret).
   - Removing an entry deletes its client and Secret. That is also the rule for a disabled app (the open WP-0004 line).
   - CEL and envtest tests; the identity guide gets a section.
-- [ ] **O4, Docs values rendered by the operator**:
+- [x] **O4, Docs values rendered by the operator** (done with the suite release `2027.1.0-alpha.3`, and the Docs backend image of `alpha.4`):
   - `FRONTEND_SILENT_LOGIN_ENABLED=True`;
   - `SESSION_ENGINE=django.contrib.sessions.backends.cached_db`;
   - both through the Docs chart values, and the user may override them.
   - Check that the Docs chart has the `clearsessions` CronJob of C4.
-- [ ] **O5, e2e on kind** (community Keycloak):
+- [x] **O5, e2e on kind** (community Keycloak; done, E2E run 48491357348 on `alpha.4` requires the Docs sign-out and the removed session row):
   - sign in to Docs, then a silent login on a second client of the same realm;
   - a back-channel logout: Keycloak calls `/api/v1.0/backchannel-logout/`, and the Docs session row is gone;
   - an `extraClients` entry created, deleted in Keycloak, then created again.
 
 Charts and forks (lsn-assist; gitmoji, sign-off; each published chart pinned on the lab and kind):
 
-- [ ] **C1, Docs chart.**
+- [x] **C1, Docs chart.** Done: `lsn-docs` `f43b5865` (silent login and database sessions with the `keycloak` preset), `bc8c0a7d` (a note: changing the engine signs users out once) and `f457f3857` (`OIDC_OP_URL`, 2026-12-10); the backend image `docs-backend:6.1.1-startx.1` reads `SESSION_ENGINE` (suite release `2027.1.0-alpha.4`).
   - The `keycloak` preset sets `FRONTEND_SILENT_LOGIN_ENABLED=True` and `SESSION_ENGINE=…cached_db`.
   - Values turn both off.
   - Test in the chart's test script.
-- [ ] **C2, `lsn-drive`.**
+- [x] **C2, `lsn-drive`.** Done: `9c489ac7` (`SESSION_ENGINE` from the environment) and `7b9e64ad` (chart values), image `drive-backend:1.2.0-startx.1`, chart `1.2.0-startx.5`.
   - Find why `SESSION_ENGINE` is the custom `core.authentication.sessions` (a cache `SessionStore` subclass), and keep its behaviour in a DB-backed variant.
   - Make the engine configurable by environment.
   - The chart sets it with the `keycloak` preset, and silent login too.
   - Tests of the fork and the chart.
-- [ ] **C3, `lsn-messages`.**
+- [x] **C3, `lsn-messages`.** Done: `96728501` (`SESSION_ENGINE` from the environment), `25ddcaea` (chart values) and `d91796e3` (`OIDC_OP_URL`, 2026-12-10); image `messages-backend:0.10.0-startx.4`, chart `0.1.0-startx.10`.
   - The same: the engine is hard-coded `…backends.cache`.
   - Check that the mobile session handoff and the custom logout views still work with `cached_db`.
   - The chart sets the engine and silent login with the `keycloak` preset.
-- [ ] **C4, `clearsessions`.** Each chart gets a `CronJob` (daily by default) running `python manage.py clearsessions` whenever the session engine is database-backed. Without it, the session table only grows.
+- [x] **C4, `clearsessions`.** Done: `lsn-docs` `9fd7c204`, `lsn-drive` `91e49d02`, `lsn-messages` `1e026166`. Each chart gets a `CronJob` (daily by default) running `python manage.py clearsessions` whenever the session engine is database-backed. Without it, the session table only grows.
 - [x] **C5, the `sid` check** on the lab. **Gap confirmed on 2026-12-10**, on Drive and Messages of `lasuite-dev-allinone`, with Keycloak `26.6.9`:
   - The logout token **has a `sid`** (the Drive log prints it: "Back-channel logout successful for sub=…, sid=…").
   - But django-lasuite stores `self._token_info.get("sid")`, the **token endpoint response**, which has no `sid`: the claim is in the ID token. So `session["oidc_sid"]` is `None` in every session, while the
@@ -98,25 +98,26 @@ Charts and forks (lsn-assist; gitmoji, sign-off; each published chart pinned on 
     the change), `ruff` clean, the whole `tests/oidc_login` passes (195). `upstream/main` of django-lasuite (`d97654b`, 2026-12-09) still has the line. No fork build of the library is made: the gap stays a known limitation
     in `v0.6`, as [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md) decided.
   - **Still to do, by a person**: the upstream issue and pull request, from the fork `main` after `lsn-promote` (rules R1, R5, R6), once the team has decided it here under [WP-0011](WP-0011-upstream-contributions.md).
-- [ ] **C6, refresh-token side effect.** django-lasuite's `RefreshOIDCAccessToken` overwrites the stored ID token with `None` after a refresh, which turns the next logout into a local-only one. No STARTX chart enables that middleware: keep it off, and note it in the guides.
+- [x] **C6, refresh-token side effect.** django-lasuite's `RefreshOIDCAccessToken` overwrites the stored ID token with `None` after a refresh, which turns the next logout into a local-only one. No STARTX chart enables that middleware: keep it off, and note it in the guides. Noted on 2026-12-10 in [the values contract](../guides/startx-charts-values-contract.md#single-sign-on-and-global-logout) and in the limits of [the demo guide](../guides/demo-on-openshift.md#known-limits); read from the code, not tried on the lab.
 
 Lab and demo (lsn-assist; SNO `KUBECONFIG=~/.kube/lsnsno.kubeconfig` only):
 
-- [ ] **L1, all-in-one `Suite`** in `lasuite-dev-allinone` on platform `dev`:
+- [x] **L1, all-in-one `Suite`** (done 2026-12-10: applied on `alpha.3`, moved to `alpha.4`, [allinone/README.md](../../environments/openshift/lasuite-dev/allinone/README.md), [v0.6-gate.md](../../environments/openshift/lasuite-dev/v0.6-gate.md) steps 5 to 7) in `lasuite-dev-allinone` on platform `dev`:
   - Docs deployed by the operator; Drive and Messages installed by hand on the `Suite` Secrets until `v0.7`;
   - hosts `docs-aio`, `drive-aio`, `messages-aio`;
   - S3: prefixes in the three existing buckets, or new buckets if the user prefers (to ask when the task starts);
   - Messages without public inbound mail (the inbound Service stays on `lasuite-dev-messages`);
   - manifests and README under `environments/openshift/lasuite-dev/allinone/`.
-- [ ] **L2, the demo use case.**
+- [x] **L2, the demo use case.** `make demo-deploy` done: the demo runs on the SNO, in place on `alpha.4` since 2026-12-10, `CONFIRM=yes make demo-deploy` exit 0 ([v0.6-gate.md](../../environments/openshift/lasuite-dev/v0.6-gate.md), the Demo rows).
+  - [ ] `make demo-destroy` **not run yet**: it deletes the Secret `lasuite-s3`, which lives in `lasuite-demo-suite`, and only the person with AWS access can recreate it. Run it once, then recreate the Secret with `create-s3-set.sh demo --secret-only`, to prove that the cluster is left as it was.
   - Platform `demo` (namespace `lasuite-demo`) with its own managed Keycloak and database, and one `Suite` with the three apps.
   - `make demo-deploy` and `make demo-destroy` in `environments/openshift/demo/`, idempotent:
     - `demo-destroy` deletes the `Suite`, then the platform, with `deletionPolicy: Delete`, then the namespaces;
     - it never deletes S3 buckets or anything outside the demo namespaces;
     - it asks for confirmation unless `CONFIRM=yes`.
   - Secrets come from the user's local files (`~/.config/lsn/secrets/`, rule of the workspace), never from the repository.
-- [ ] **L3, the demo guide** (lsn-documentaliste, from L2): `docs/guides/demo-on-openshift.md`, from an OpenShift 4.22 cluster.
-  - Written 2026-12-09: [demo-on-openshift.md](../guides/demo-on-openshift.md), from the scripts of L2. **Stays unticked until the first real run** (a newcomer follows it on a bare cluster).
+- [x] **L3, the demo guide** (lsn-documentaliste, from L2): `docs/guides/demo-on-openshift.md`, from an OpenShift 4.22 cluster.
+  - Written 2026-12-09 and updated on 2026-12-10 after the in-place runs: [demo-on-openshift.md](../guides/demo-on-openshift.md), from the scripts of L2. Ticked on lsn-main's decision of 2026-12-10. **A newcomer has not followed it on a bare cluster**, and a clean install of the `v0.6` version is untested: that proof is the last done criterion below, not this task.
   - Prerequisites:
     - cluster-admin;
     - a default `StorageClass`;
@@ -138,7 +139,7 @@ Lab and demo (lsn-assist; SNO `KUBECONFIG=~/.kube/lsnsno.kubeconfig` only):
 Guides (lsn-documentaliste):
 
 - [ ] lsn-operator identity guide: SSO in a `Suite`, global logout, `extraClients`, the manual client with its back-channel URL, and the known limitations (`sid`, no SSO between `Suite`s, ProConnect-initiated logout).
-- [ ] `docs/guides/startx-charts-values-contract.md`: the silent-login and session-engine values.
+- [x] `docs/guides/startx-charts-values-contract.md`: the silent-login and session-engine values (written 2026-12-10, with the `OIDC_OP_URL` setting, the `clearsessions` CronJob and the C6 note).
 
 ## Done criteria
 
