@@ -1,14 +1,16 @@
 # Overlay of the Drive chart for the dev platform of the SNO (ADR-0021): namespace lasuite-dev-drive, host drive-dev.apps.lsnsno.startx.fr.
 # The chart is installed by hand until operator v0.6, on the Secrets the Suite `drive` writes (names fixed by lsn-operator: <suite>-<app>-<connection>),
-# the published chart by digest (anonymous pull, 1.2.0-startx.3):
-#   helm upgrade --install drive oci://quay.io/startx_lsn/charts/drive@sha256:fdd9a7c78eb24a15b53c7c36f48a3afdac063c5ebbc0ce7a9a9c52cc97e33f88 -n lasuite-dev-drive -f drive-overlay.yaml
+# the published chart by digest (anonymous pull, 1.2.0-startx.5: OIDC_OP_URL for the back-channel logout):
+#   helm upgrade --install drive oci://quay.io/startx_lsn/charts/drive@sha256:9227f596b902c3ac0e89e0ff413919fa3a4c5f6a0d1c63804d8c6ef67b5c5a37 -n lasuite-dev-drive -f drive-overlay.yaml
 # `openshift: true` makes the chart render Routes, a restricted security context without UID and the media proxy for /media/ and /media/preview/.
 openshift: true
 
 image:
-  repository: lasuite/drive-backend
+  # The STARTX backend of lsn-drive (WP-0013 C2): it reads SESSION_ENGINE, which the chart sets to cached_db with the keycloak preset (back-channel logout needs database
+  # sessions). The upstream image lasuite/drive-backend v1.2.0 ignores the variable. Published, pinned below. (The frontend keeps lasuite/drive-frontend v1.2.0.)
+  repository: quay.io/startx_lsn/drive-backend
   pullPolicy: IfNotPresent
-  tag: v1.2.0
+  tag: "1.2.0-startx.1@sha256:df2d9ae06e82bebfaf79571d1d37180ae03855dcaa35362a25be54ff2d0308d3"   # tag@digest: the Drive chart has no digest field
 
 # OIDC defaults from the preset: the realm `drive` of the Keycloak the operator manages (clientId and clientSecret from the Secret drive-drive-oidc, written by the Suite); the browser goes to the public
 # host, the backend to the in-cluster Service

@@ -2,14 +2,14 @@
 # The chart is installed by hand until operator v0.7 (Wave 1, WP-0010), on the Secrets the Suite `messages` writes (names fixed by lsn-operator: <suite>-<app>-<connection>).
 # Images: the STARTX backend (quay.io/startx_lsn/messages-backend, OPENSEARCH_INDEX_PREFIX and the multipart upload id fix) and the upstream main frontend
 # and pymta, all by digest; the spam filter images are pinned by digest in the chart defaults.
-#   helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:9a5d2b741f92e05b6f20f3052b1180fde64ba4a21079d6d7c1e6911fd651e240 \
-#     -n lasuite-dev-messages -f messages-overlay.yaml --set-json "pymta.service.loadBalancerSourceRanges=[\"<your address>/32\"]"   # chart 0.1.0-startx.7
+#   helm upgrade --install --reset-then-reuse-values messages oci://quay.io/startx_lsn/charts/messages@sha256:d3871af300e9cb3644ed711ab2281befa84fa25a8f1d4d2c9eae056727a6212b \
+#     -n lasuite-dev-messages -f messages-overlay.yaml --set-json "pymta.service.loadBalancerSourceRanges=[\"<your address>/32\"]"   # chart 0.1.0-startx.10 (OIDC_OP_URL for the back-channel logout)
 openshift: true
 host: messages-dev.apps.lsnsno.startx.fr
 
 backend:
   replicas: 1
-  image: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.1, digest: "sha256:b932325542e7a4a8cdec5d68aff2599b627b8130b972848950e12c943a1a578b"}
+  image: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.4, digest: "sha256:632e5b5765ad443f730f2646e2ca138773f880a5205ebb81917b6e774b1b7011"}
   extraVolumes:
     # the CA of the CNPG cluster of the Suite, from its Secret, read by libpq on every pod of the backend image (the chart renders a secret volume in the Jobs too)
     - {name: db-ca, secret: {secretName: messages-messages-database, items: [{key: ca.crt, path: ca.crt}]}}
