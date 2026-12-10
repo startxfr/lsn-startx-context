@@ -23,8 +23,8 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); DEMO=$(dirname "$HERE"); OS=
 PLATFORM_NS=${PLATFORM_NS:-lasuite-demo}; SUITE_NS=${SUITE_NS:-lasuite-demo-suite}
 REGION=${REGION:-eu-north-1}; PREFIX=${PREFIX:-startx-lsnsno-demo}
 SUITE_VERSION=${SUITE_VERSION:-2027.1.0-alpha.4}; RHBK_CSV=${RHBK_CSV:-rhbk-operator.v26.6.9-opr.2}
-DRIVE_CHART=${DRIVE_CHART:-oci://quay.io/startx_lsn/charts/drive@sha256:01b6bcbc38dde07968e13798ea0d11552f0442675012f221983eecc81cdc8da4}          # chart 1.2.0-startx.4
-MESSAGES_CHART=${MESSAGES_CHART:-oci://quay.io/startx_lsn/charts/messages@sha256:0dedb0d54448b6bf06a2cc01b681bd5443c635c29d379e6bd4d03de6b00d614c}   # chart 0.1.0-startx.9
+DRIVE_CHART=${DRIVE_CHART:-oci://quay.io/startx_lsn/charts/drive@sha256:9227f596b902c3ac0e89e0ff413919fa3a4c5f6a0d1c63804d8c6ef67b5c5a37}          # chart 1.2.0-startx.5 (OIDC_OP_URL)
+MESSAGES_CHART=${MESSAGES_CHART:-oci://quay.io/startx_lsn/charts/messages@sha256:d3871af300e9cb3644ed711ab2281befa84fa25a8f1d4d2c9eae056727a6212b}   # chart 0.1.0-startx.10 (OIDC_OP_URL)
 SECRETS_FILE=${SECRETS_FILE:-$HOME/.config/lsn/secrets/lsn-demo.env}
 S3_ENDPOINT=${S3_ENDPOINT:-https://s3.$REGION.amazonaws.com}      # any S3-compatible endpoint; the default is AWS
 S3_SCHEME=${S3_ENDPOINT%%://*}; _hp=${S3_ENDPOINT#*://}; S3_HOST=${_hp%%[:/]*}

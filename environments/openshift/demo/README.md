@@ -19,7 +19,7 @@ after a failure. The guide for a person starting from an empty cluster is `docs/
    installed by the demo itself, in `lasuite-demo`.
 3. **The S3 buckets and their Secret**, by the person with AWS access: `AWS_PROFILE=... ../s3/create-s3-set.sh demo` (buckets, CORS, IAM user and policy; it creates the Secret `lasuite-s3` in `lasuite-demo-suite` if that namespace
    exists, else run `NAMESPACE=lasuite-demo-suite ../s3/create-s3-set.sh demo --secret-only` after the first `make demo-deploy` has created the namespace, then run `make demo-deploy` again).
-4. **The charts of Drive and Messages and their STARTX images** are published and pinned by digest (Drive chart `1.2.0-startx.4` with the image `drive-backend:1.2.0-startx.1`, Messages chart `0.1.0-startx.9` with the image
+4. **The charts of Drive and Messages and their STARTX images** are published and pinned by digest (Drive chart `1.2.0-startx.5` with the image `drive-backend:1.2.0-startx.1`, Messages chart `0.1.0-startx.10` with the image
    `messages-backend:0.10.0-startx.4`, both with the single sign-on settings of WP-0013). `DRIVE_CHART` and `MESSAGES_CHART` (an `oci://...@sha256:...` reference each) override the chart; a value of `PIN` skips that chart
    and the script says so (Docs and the identity work without them).
 
