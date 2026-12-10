@@ -31,6 +31,8 @@ spec:
       values:
         backend: {replicas: 1}
         frontend: {replicas: 1}
+    fileScanner:                     # since operator v0.8: one scanner for the uploads of Docs and Drive (opt-in, default false)
+      enabled: true
     messages:                        # no inbound mail until operator v0.9: the operator turns pymta and its spam filter off
       enabled: true
       hostname: messages-demo.__DOMAIN__

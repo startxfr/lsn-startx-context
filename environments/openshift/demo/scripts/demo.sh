@@ -22,7 +22,7 @@ for a in "$@"; do case $a in --dry-run) DRY=yes ;; -h|--help) sed -n '2,20p' "${
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); DEMO=$(dirname "$HERE"); OS=$(dirname "$DEMO")
 PLATFORM_NS=${PLATFORM_NS:-lasuite-demo}; SUITE_NS=${SUITE_NS:-lasuite-demo-suite}
 REGION=${REGION:-eu-north-1}; PREFIX=${PREFIX:-startx-lsnsno-demo}
-SUITE_VERSION=${SUITE_VERSION:-2027.1.0-alpha.5}; RHBK_CSV=${RHBK_CSV:-rhbk-operator.v26.6.9-opr.2}
+SUITE_VERSION=${SUITE_VERSION:-2027.1.0-alpha.8}; RHBK_CSV=${RHBK_CSV:-rhbk-operator.v26.6.9-opr.2}
 SECRETS_FILE=${SECRETS_FILE:-$HOME/.config/lsn/secrets/lsn-demo.env}
 S3_ENDPOINT=${S3_ENDPOINT:-https://s3.$REGION.amazonaws.com}      # any S3-compatible endpoint; the default is AWS
 TIMEOUT=${TIMEOUT:-900}
@@ -88,15 +88,15 @@ preflight() {
   return $bad
 }
 
-# The demo needs lsn-operator v0.7 or later: the Suite creates its apps. Read only: the version of the installed CSV (OLM); a release candidate of v0.7 counts as v0.7.
-OPERATOR_MIN=0.7.0
+# The demo needs lsn-operator v0.8 or later: the Suite creates its apps and its file scanner (alpha.8). Read only: the version of the installed CSV (OLM); a release candidate of v0.8 counts as v0.8.
+OPERATOR_MIN=0.8.0
 operator_version_check() {
   local names v
   names=$(oc get csv -A -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null | grep '^lsn-operator\.v' || true)
   if [ -z "$names" ]; then warn "no lsn-operator CSV found (installed without OLM?): check by hand that the operator is v$OPERATOR_MIN or later"; return 0; fi
   v=$(printf '%s\n' "$names" | sed 's/^lsn-operator\.v//; s/-.*//' | sort -uV | tail -1)
   if [ "$(printf '%s\n%s\n' "$OPERATOR_MIN" "$v" | sort -V | head -1)" = "$OPERATOR_MIN" ]; then ok "lsn-operator v$v (v$OPERATOR_MIN or later: the Suite creates its apps)"; return 0; fi
-  warn "MISSING: lsn-operator v$OPERATOR_MIN or later (installed: v$v). Upgrade the operator first; a demo of v0.6 is moved in place, see the README"; return 1
+  warn "MISSING: lsn-operator v$OPERATOR_MIN or later (installed: v$v). Upgrade the operator first; an older demo is moved in place, see the README"; return 1
 }
 
 secret_present() { oc -n "$1" get secret "$2" >/dev/null 2>&1; }
