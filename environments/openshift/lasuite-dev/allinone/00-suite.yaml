@@ -10,7 +10,7 @@ metadata:
   namespace: lasuite-dev-allinone
 spec:
   platformRef: {name: dev}
-  version: "2027.1.0-alpha.5"       # the suite release of v0.7: the Suite deploys the three apps itself
+  version: "2027.1.0-alpha.8"       # the suite release of v0.8: the Suite deploys the three apps and the file scanner itself (../v0.8-gate.md)
   domain: apps.lsnsno.startx.fr
   deletionPolicy: Retain             # never deletes the realm or the data; the buckets are never deleted by anything of this repository
   identity:
@@ -31,6 +31,8 @@ spec:
       values:
         backend: {replicas: 1}
         frontend: {replicas: 1}
+    fileScanner:                     # since operator v0.8: one scanner for the uploads of Docs and Drive (opt-in, default false)
+      enabled: true
     messages:                        # no inbound mail until operator v0.9: the operator turns pymta and its spam filter off
       enabled: true
       hostname: messages-aio.apps.lsnsno.startx.fr
