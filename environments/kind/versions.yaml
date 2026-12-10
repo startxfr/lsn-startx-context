@@ -34,8 +34,8 @@ docs:
   chart: 6.1.1             # upstream released chart, https://suitenumerique.github.io/docs/ (chartSource: upstream)
   startx:
     chart: oci://quay.io/startx_lsn/charts/docs   # public, anonymous pull
-    version: 6.1.1-startx.11  # <upstream version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
-    digest: sha256:67bc6ca3be794d9313f6e8cab42a470ef81e62bd56fe4742f4c1a64a9be068c6   # the chart is pulled by this digest (helmfile accepts it); version is the readable name
+    version: 6.1.1-startx.12  # <upstream version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
+    digest: sha256:5daa9cdc5f39c002b46a747e6aa88386caa3fcb6a98d16e57e6c091abc610d2a   # the chart is pulled by this digest (helmfile accepts it); version is the readable name
   imageTag: v6.1.1         # lasuite/impress-{frontend,y-provider,yhub} (the backend is the STARTX build below)
   images:                  # the backend is a STARTX build (SESSION_ENGINE, WP-0013): upstream v6.1.1 plus the settings change of 55686336, so the back-channel logout can use database sessions
     backend: {repository: quay.io/startx_lsn/docs-backend, tag: "6.1.1-startx.1@sha256:bdbfe5fd3c0939389133f0e71119738df542c996b355fec5f47dcd4426bf6b07"}   # tag@digest: the Docs chart has no digest field
@@ -45,8 +45,8 @@ docs:
 drive:                      # the STARTX chart of lsn-drive devel, published as OCI on quay.io/startx_lsn (ADR-0015, WP-0005), with the media proxy on
   startx:
     chart: oci://quay.io/startx_lsn/charts/drive   # public, anonymous pull
-    version: 1.2.0-startx.5  # <upstream version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
-    digest: sha256:9227f596b902c3ac0e89e0ff413919fa3a4c5f6a0d1c63804d8c6ef67b5c5a37   # the chart is pulled by this digest; version is the readable name
+    version: 1.2.0-startx.6  # <upstream version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
+    digest: sha256:4030173b44184f31b0f4b9b7a3151e6941b0d5bab181231336ac936735247e5d   # the chart is pulled by this digest; version is the readable name
   imageTag: v1.2.0         # lasuite/drive-frontend (the backend is the STARTX build below)
   images:                  # the backend is a STARTX build (SESSION_ENGINE, WP-0013 C2): the chart default cached_db and its clearsessions CronJob need it
     backend: {repository: quay.io/startx_lsn/drive-backend, tag: "1.2.0-startx.1@sha256:df2d9ae06e82bebfaf79571d1d37180ae03855dcaa35362a25be54ff2d0308d3"}   # tag@digest: the Drive chart has no digest field
@@ -56,8 +56,8 @@ drive:                      # the STARTX chart of lsn-drive devel, published as 
 messages:                   # the STARTX chart of lsn-messages devel, published as OCI on quay.io/startx_lsn (ADR-0015, WP-0006)
   startx:
     chart: oci://quay.io/startx_lsn/charts/messages   # public, anonymous pull
-    version: 0.1.0-startx.10  # <chart version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
-    digest: sha256:d3871af300e9cb3644ed711ab2281befa84fa25a8f1d4d2c9eae056727a6212b   # the chart is pulled by this digest; version is the readable name
+    version: 0.1.0-startx.11  # <chart version>-startx.<run number> (ADR-0017), from the summary of the "STARTX chart to Quay" run
+    digest: sha256:e50fa6797b2deabca13de380c42c3411c93e05217cba15dd1cd8a9387a005dc5   # the chart is pulled by this digest; version is the readable name
   images:                   # every image by digest; only the backend is a STARTX build (OPENSEARCH_INDEX_PREFIX, multipart upload ids, SESSION_ENGINE), amd64
     backend: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.4, digest: "sha256:632e5b5765ad443f730f2646e2ca138773f880a5205ebb81917b6e774b1b7011"}
     frontend: {repository: ghcr.io/suitenumerique/messages-frontend, tag: main, digest: "sha256:8f7a73c3366cb59b111f09aae2a149aa201675bbbbff7f76d0e99ba75a8c6208"}
