@@ -1,0 +1,56 @@
+# Which workflow builds which image or chart, from which ref
+
+Rule of thumb: **before counting on a published image or chart to carry a change of `devel`, find its row here.** Read on 2026-12-10 from `.github/workflows/` of each fork.
+Lesson behind this page: the Docs backend image is built from the upstream tag v6.1.1 plus patch files, not from `devel`, so the first S1 push (webhook route,
+`SECURE_REDIRECT_EXEMPT`) was in the Docs chart and `devel` but not in the image (found on 2026-12-10, fixed by patch 0002).
+
+Common to every row: workflows run on `startxfr/*` only (guard `github.repository`), publish to `quay.io/startx_lsn`, and tag `<version>-startx.<run number>` (ADR-0017).
+The run number counts the runs of **that workflow**, so two artifacts of the same version have different `startx.N`. A run is triggered by a push to `devel` that touches the listed paths:
+a change outside them publishes nothing. The digest is read from the run summary, never assumed from the tag.
+
+## lsn-docs
+
+| Artifact | Workflow | Source built | Triggered by paths | Version base |
+|---|---|---|---|---|
+| chart `charts/docs` | `startx-chart-oci.yml` | `devel`, `src/helm/impress` | `src/helm/impress/**` | `version` of `Chart.yaml` |
+| image `docs-backend` | `startx-docs-backend-quay.yml` | **upstream tag v6.1.1 (by commit) plus `.github/startx/docs-backend/*.patch`**, target `backend-production` | the patch folder and the workflow only: **`src/backend/**` of `devel` does not trigger it and is not built** | `6.1.1` |
+| frontend, y-provider, yhub | none | upstream images `lasuite/impress-*` on Docker Hub, pinned by digest in the suite release | | |
+
+A backend change in `devel` reaches the image only as a patch file in that folder.
+
+## lsn-drive
+
+| Artifact | Workflow | Source built | Triggered by paths | Version base |
+|---|---|---|---|---|
+| chart `charts/drive` | `startx-chart-oci.yml` | `devel`, `src/helm/drive` | `src/helm/drive/**` | `version` of `Chart.yaml` |
+| image `drive-backend` | `startx-images-quay.yml` | `devel` at the pushed commit (label `org.opencontainers.image.revision`), target `backend-production` | `src/backend/**`, `Dockerfile`, `docker/**`, `src/helm/drive/Chart.yaml` | `version` of `Chart.yaml` |
+| frontend | none | upstream `lasuite/drive-frontend` | | |
+
+## lsn-messages
+
+| Artifact | Workflow | Source built | Triggered by paths | Version base |
+|---|---|---|---|---|
+| chart `charts/messages` | `startx-chart-oci.yml` (tests: `startx-chart-test.yml`, also on pull requests) | `devel`, `src/helm/messages` | `src/helm/messages/**` | `version` of `Chart.yaml` |
+| image `messages-backend` | `startx-images-quay.yml` | `devel` at the pushed commit, target `runtime-prod` of `src/backend/Dockerfile` on the base `deploy/python-uv` | `src/backend/**`, `deploy/python-uv/**`, `src/helm/messages/Chart.yaml` | `appVersion` of `Chart.yaml` |
+| frontend, pymta | none | upstream images on `ghcr.io/suitenumerique` | | |
+
+## lsn-file-scanner
+
+| Artifact | Workflow | Source built | Triggered by paths | Version base |
+|---|---|---|---|---|
+| chart `charts/file-scanner` | `startx-chart-oci.yml` (job `test` also on pull requests, job `publish` on `devel` only) | `devel`, `deploy/helm/file-scanner` | `deploy/helm/file-scanner/**`, `pyproject.toml` | `version` of `pyproject.toml` |
+| scanner, worker image | none | upstream `ghcr.io/suitenumerique/file-scanner` (chart default, tag = appVersion) | | |
+| clamav, exav, redis | none | `clamav/clamav`, `ghcr.io/sylvinus/exav`, `redis` (chart defaults) | | |
+
+`scanner-ghcr.yml` is upstream's and runs on `main`: promoting `devel` to `main` would make it try to push to ghcr (guard to add at the next commit of this fork).
+
+## Forks with no STARTX workflow
+
+`lsn-meet`, `lsn-people`, `lsn-conversations`, `lsn-django-lasuite`: nothing is published from them. No chart or image of theirs is built by a STARTX workflow.
+`lsn-django-lasuite` is a library: a change there is built into the image of every app that pins it (ADR-0022).
+
+## Checks before relying on an artifact
+
+1. Find its row: is the source `devel`, or an upstream ref plus patches?
+2. Did the push touch the trigger paths? If not, no run exists, whatever the commit says.
+3. Read the revision or base label of the image (`skopeo inspect`) and compare it with the commit that holds the change.
