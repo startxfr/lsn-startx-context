@@ -1,5 +1,5 @@
 # Overlay of the Messages chart for the demo Suite (ADR-0022, WP-0013 L2): namespace __SUITE_NS__, host messages-demo.__DOMAIN__, in the ONE realm `demo` shared with Docs and Drive.
-# Installed by `make demo-deploy` (by hand until operator v0.7), on the Secrets the Suite `demo` writes. No inbound mail, no spam filter, its own dedicated OpenSearch (30-opensearch.yaml).
+# Installed by `make demo-deploy` (by hand until operator v0.7), on the Secrets the Suite `demo` writes. No inbound mail, no spam filter, the shared OpenSearch of the platform.
 # The placeholders __ ... __ are filled by the script; the chart (MESSAGES_CHART in scripts/demo.sh) and the backend image are published and pinned.
 openshift: true
 host: messages-demo.__DOMAIN__
@@ -44,11 +44,14 @@ celery:
   broker:
     existingSecret: demo-messages-durable-cache   # tasks, db 3, append-only file
     urlKey: url
-# The dedicated OpenSearch of this namespace (30-opensearch.yaml); the URL with the admin credentials is in the Secret messages-opensearch, made by the script
+# The shared OpenSearch of the platform (10-platform.yaml, run by the operator): the Secret demo-messages-search is written in this namespace by the operator, with the keys `url` (the
+# user of the Suite and its password are in the URL), `indexPrefix` and `ca.crt` (the certificate only, never the CA key). The chart reads the prefix from a value, not from the Secret:
+# it is <namespace>_<suite>_, the prefix of the role of the Suite, and the role allows no other index. (The placeholder is followed by `_demo_`.)
 opensearch:
   enabled: true
-  existingSecret: messages-opensearch
-  caSecret: opensearch-ca        # only ca.crt is mounted, never the CA key that sits in the same Secret
+  existingSecret: demo-messages-search
+  caSecret: demo-messages-search
+  indexPrefix: __SUITE_NS___demo_
 s3:
   endpoint: __S3_ENDPOINT__
   region: __REGION__

@@ -9,7 +9,8 @@
 # Settings, with their defaults (environment, no secret in any of them):
 #   KUBECONFIG         the cluster; the script prints its API server and asks before acting. Never your default kubeconfig by accident: set it.
 #   PLATFORM_NS=lasuite-demo   SUITE_NS=lasuite-demo-suite   DOMAIN=<the router wildcard domain of the cluster>   REGION=eu-north-1   PREFIX=startx-lsnsno-demo
-#   S3_ENDPOINT=https://s3.<REGION>.amazonaws.com (any S3-compatible endpoint)   SUITE_VERSION=2027.1.0-alpha.2   RHBK_CSV=rhbk-operator.v26.6.9-opr.2   DRIVE_CHART=<oci reference with a digest>   MESSAGES_CHART=<same>   (a chart left at PIN is skipped)
+#   S3_ENDPOINT=https://s3.<REGION>.amazonaws.com (any S3-compatible endpoint)   SUITE_VERSION=2027.1.0-alpha.3   RHBK_CSV=rhbk-operator.v26.6.9-opr.2   DRIVE_CHART=<oci reference with a digest>   MESSAGES_CHART=<same>   (a chart left at PIN is skipped)
+# Needs lsn-operator v0.6 or later (the shared OpenSearch, the client per platform, the single sign-on settings); there is no path for v0.5.
 # Secrets: the S3 Secret `lasuite-s3` is made by the person with AWS access (environments/openshift/s3/create-s3-set.sh demo); the lab user password is generated on first use into
 # ~/.config/lsn/secrets/lsn-demo.env (mode 600), the other Secrets at random through pipes. Nothing is printed, nothing goes to the repository.
 # Touches only: the namespaces $PLATFORM_NS and $SUITE_NS (with the RHBK Subscription and OperatorGroup of the first) and the cluster-scoped SuitePlatform `demo`.
@@ -17,11 +18,11 @@ set -euo pipefail
 
 CMD=${1:-}; [ $# -gt 0 ] && shift || true
 DRY=no
-for a in "$@"; do case $a in --dry-run) DRY=yes ;; -h|--help) sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;; *) echo "unknown option: $a" >&2; exit 2 ;; esac; done
+for a in "$@"; do case $a in --dry-run) DRY=yes ;; -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;; *) echo "unknown option: $a" >&2; exit 2 ;; esac; done
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); DEMO=$(dirname "$HERE"); OS=$(dirname "$DEMO")
 PLATFORM_NS=${PLATFORM_NS:-lasuite-demo}; SUITE_NS=${SUITE_NS:-lasuite-demo-suite}
 REGION=${REGION:-eu-north-1}; PREFIX=${PREFIX:-startx-lsnsno-demo}
-SUITE_VERSION=${SUITE_VERSION:-2027.1.0-alpha.2}; RHBK_CSV=${RHBK_CSV:-rhbk-operator.v26.6.9-opr.2}
+SUITE_VERSION=${SUITE_VERSION:-2027.1.0-alpha.3}; RHBK_CSV=${RHBK_CSV:-rhbk-operator.v26.6.9-opr.2}
 DRIVE_CHART=${DRIVE_CHART:-oci://quay.io/startx_lsn/charts/drive@sha256:01b6bcbc38dde07968e13798ea0d11552f0442675012f221983eecc81cdc8da4}          # chart 1.2.0-startx.4
 MESSAGES_CHART=${MESSAGES_CHART:-oci://quay.io/startx_lsn/charts/messages@sha256:0dedb0d54448b6bf06a2cc01b681bd5443c635c29d379e6bd4d03de6b00d614c}   # chart 0.1.0-startx.9
 SECRETS_FILE=${SECRETS_FILE:-$HOME/.config/lsn/secrets/lsn-demo.env}
@@ -99,7 +100,7 @@ deploy() {
    1. the namespaces $PLATFORM_NS and $SUITE_NS, the RHBK operator in $PLATFORM_NS (OperatorGroup, Subscription $RHBK_CSV, its InstallPlan approved)
    2. the SuitePlatform 'demo' (cluster-scoped): a managed Keycloak and its database
    3. the Suite 'demo' with Docs, Drive and Messages in the realm 'demo', and the Docs resource
-   4. a dedicated OpenSearch and the random Secrets of Drive and Messages
+   4. the random Secrets of Drive and Messages; the shared OpenSearch of the platform is run by the operator (its ServiceAccount and SCC binding are applied in $PLATFORM_NS before the platform)
    5. Drive and Messages from their charts (skipped while their chart or image is not pinned)
    6. the lab user 'demo' in the realm, its password in $SECRETS_FILE
    Needs, from the person with AWS access: the Secret 'lasuite-s3' in $SUITE_NS (environments/openshift/s3/create-s3-set.sh demo).
@@ -125,27 +126,22 @@ EOP
     die "the Secret lasuite-s3 is missing in $SUITE_NS. Ask the person with AWS access to run:  $OS/s3/create-s3-set.sh demo   (the first time; with --secret-only once the bucket set exists), then run this again"
   else ok "lasuite-s3 in $SUITE_NS"; fi
 
-  say "3. The platform and its Keycloak"
+  say "3. The platform, its Keycloak and its OpenSearch"
+  if [ "$DRY" = no ]; then
+    sed "s/__NAMESPACE__/$PLATFORM_NS/g" "$OS/opensearch/rbac-per-namespace.yaml" | oc apply -f -        # the ServiceAccount `opensearch` and its SCC binding, BEFORE the platform asks for the cluster (ADR-0020)
+  else act "oc apply the RBAC of the OpenSearch ServiceAccount in $PLATFORM_NS"; fi
   apply "$DEMO/manifests/10-platform.yaml"
   wait_for "the platform identity (IdentityReady)" "[ \"\$(oc get suiteplatform demo -o jsonpath='{.status.conditions[?(@.type==\"IdentityReady\")].status}')\" = True ]"
 
-  say "4. The Suite, Docs, OpenSearch and the Secrets"
+  say "4. The Suite, Docs and the Secrets"
   apply "$DEMO/manifests/20-suite.yaml"
   if [ "$DRY" = no ]; then
-    sed "s/__NAMESPACE__/$SUITE_NS/g" "$OS/opensearch/rbac-per-namespace.yaml" | oc apply -f -        # before the OpenSearch cluster, never after (ADR-0020)
     if ! secret_present "$SUITE_NS" drive-secrets; then oc -n "$SUITE_NS" create secret generic drive-secrets --from-file=django-secret-key=<(rnd 32) --from-file=server-to-server-token=<(rnd 16); fi
     if ! secret_present "$SUITE_NS" messages-secrets; then oc -n "$SUITE_NS" create secret generic messages-secrets --from-file=DJANGO_SECRET_KEY=<(rnd 32) --from-file=MDA_API_SECRET=<(rnd 16) --from-file=SALT_KEY=<(rnd 32); fi
-    if ! secret_present "$SUITE_NS" opensearch-admin; then
-      pw=$(rnd 16)
-      oc -n "$SUITE_NS" create secret generic opensearch-admin --from-literal=username=admin --from-file=password=<(printf %s "$pw")
-      oc -n "$SUITE_NS" create secret generic messages-opensearch --from-file=url=<(printf 'https://admin:%s@opensearch.%s.svc:9200' "$pw" "$SUITE_NS")
-      unset pw
-    fi
-  else act "oc apply the RBAC of the OpenSearch ServiceAccount, create drive-secrets, messages-secrets, opensearch-admin, messages-opensearch (random, through pipes)"; fi
-  apply "$DEMO/manifests/30-opensearch.yaml"
+  else act "create drive-secrets and messages-secrets (random, through pipes)"; fi
   wait_for "the Suite identity (the realm and its clients)" "[ \"\$(oc -n $SUITE_NS get suite demo -o jsonpath='{.status.conditions[?(@.type==\"IdentityReady\")].status}')\" = True ]"
   wait_for "the Docs resource (Available)" "[ \"\$(oc -n $SUITE_NS get docs docs -o jsonpath='{.status.conditions[?(@.type==\"Available\")].status}')\" = True ]"
-  wait_for "OpenSearch (not red)" "oc -n $SUITE_NS get opensearchcluster opensearch -o jsonpath='{.status.health}' | grep -qE 'green|yellow'"
+  wait_for "the shared OpenSearch (SearchReady: the cluster, the user of the Suite, the Secret demo-messages-search)" "[ \"\$(oc -n $SUITE_NS get suite demo -o jsonpath='{.status.conditions[?(@.type==\"SearchReady\")].status}')\" = True ]"
 
   say "5. Drive and Messages (charts by hand until operator v0.7)"
   install_chart drive "$DRIVE_CHART" "$DEMO/manifests/drive-overlay.yaml"

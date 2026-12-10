@@ -10,8 +10,9 @@ lsn-operator before. Names such as `apps.example.com` are placeholders: replace 
 > **Status.** The guide follows the scripts of [environments/openshift/demo](../../environments/openshift/demo/README.md)
 > ([WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md), L2). The scripts were checked with
 > `--dry-run`, and the prerequisites come from the STARTX lab. The whole demo has **not been run end to end
-> yet**: the first real run waits for lsn-operator `v0.6` and for the published Drive and Messages charts
-> and images. Treat a step that does not match what you see as a bug in the guide, and report it.
+> yet**. An earlier version of the demo (suite release `2027.1.0-alpha.2`, its own OpenSearch) was deployed on
+> the STARTX lab cluster and worked, but its Messages sign-in was not checked, and the version written here,
+> which needs lsn-operator `v0.6` and uses the OpenSearch that the operator runs, has not been deployed yet. Treat a step that does not match what you see as a bug in the guide, and report it.
 
 ## What you get
 
@@ -22,7 +23,8 @@ lsn-operator before. Names such as `apps.example.com` are placeholders: replace 
 | Docs, deployed by lsn-operator | `https://docs-demo.<domain>` |
 | Drive and Messages, installed by the script from their STARTX charts (the operator takes them over in `v0.7`) | `https://drive-demo.<domain>`, `https://messages-demo.<domain>` |
 | Keycloak | `https://auth-demo.<domain>` |
-| PostgreSQL and Valkey for the three apps, and a dedicated OpenSearch for the search of Messages | in `lasuite-demo-suite`, run by the operator or by the script |
+| PostgreSQL and Valkey for the three apps | in `lasuite-demo-suite`, run by the operator |
+| One OpenSearch, `demo-opensearch`, for the search of Messages (the `Suite` gets its own user and its own index prefix) | in `lasuite-demo`, run by the operator |
 | A lab user `demo` (`demo@example.com`) and, in Messages, its mailbox | the realm `demo` |
 
 `<domain>` is the wildcard domain of your router, for example `apps.example.com`. The script reads it
@@ -57,8 +59,8 @@ The person who creates the S3 buckets also needs the AWS CLI (see [S3](#s3-bucke
 | The `redhat-operators` catalog | The script installs the Red Hat build of Keycloak (RHBK) from it | `oc -n openshift-marketplace get packagemanifest rhbk-operator` |
 | CloudNativePG | The operator creates the PostgreSQL clusters with it | `oc get crd clusters.postgresql.cnpg.io` |
 | cert-manager | The OpenSearch operator and the inbound mail of Messages need certificates | `oc get crd certificates.cert-manager.io` |
-| The OpenSearch operator and the SCC `lsn-opensearch` | The search of Messages | `oc get crd opensearchclusters.opensearch.org` and `oc get scc lsn-opensearch` |
-| lsn-operator, `v0.6` or later | It runs the platform, the Keycloak, the realm and Docs | `oc get crd suiteplatforms.lasuite.startx.fr` |
+| The OpenSearch operator and the SCC `lsn-opensearch` | The OpenSearch that lsn-operator runs for the search of Messages | `oc get crd opensearchclusters.opensearch.org` and `oc get scc lsn-opensearch` |
+| lsn-operator, **`v0.6` or later** (no earlier release works) | It runs the platform, the Keycloak, the realm, Docs and the OpenSearch | `oc get crd suiteplatforms.lasuite.startx.fr` |
 | An S3 endpoint with three buckets, their CORS and an access key | Each app stores its files there | See [S3](#s3-buckets-and-a-key) |
 
 `make demo-preflight` runs these checks for you, read only, once the operators are installed. You do not
@@ -104,7 +106,11 @@ helm upgrade --install opensearch-operator opensearch-operator \
 ```
 
 Check that the profile is applied (`oc get profile`) and that the CRD exists. The per-namespace RBAC of
-the OpenSearch ServiceAccount is applied by `make demo-deploy` itself, before the OpenSearch cluster.
+the OpenSearch ServiceAccount `opensearch` and its binding to the SCC are applied by `make demo-deploy` itself in the
+platform namespace `lasuite-demo`, before the platform asks for the cluster: lsn-operator creates neither of them,
+and creates no OpenSearch cluster until it finds them (the platform then reports `ProviderMissing`). If you do not
+use the script, apply them once with
+`sed 's/__NAMESPACE__/lasuite-demo/g' rbac-per-namespace.yaml | oc apply -f -`, from the same folder.
 
 #### lsn-operator
 
@@ -240,11 +246,12 @@ In order, it:
 2. checks that the Secret `lasuite-s3` is in `lasuite-demo-suite`, and **stops with the command to run if
    not**: run `NAMESPACE=lasuite-demo-suite ../s3/create-s3-set.sh demo --secret-only`, then `make demo-deploy`
    again;
-3. applies the `SuitePlatform` `demo` and waits for `IdentityReady`: the Keycloak database first, then
+3. applies the RBAC of the OpenSearch ServiceAccount in `lasuite-demo`, then the `SuitePlatform` `demo` (its
+   Keycloak and its `opensearch` component) and waits for `IdentityReady`: the Keycloak database first, then
    Keycloak, then the operator's own client;
-4. applies the `Suite` and the Docs resource, the RBAC of OpenSearch, the random Secrets of Drive and
-   Messages and the OpenSearch cluster, then waits for the realm and its clients, for Docs (`Available`) and for
-   OpenSearch;
+4. applies the `Suite` and the Docs resource and the random Secrets of Drive and Messages, then waits for the
+   realm and its clients, for Docs (`Available`) and for the search (`SearchReady`: the cluster `demo-opensearch`
+   runs, the `Suite` has its user and role, and the Secret `demo-messages-search` is written);
 5. installs the Drive and Messages charts, when pinned;
 6. creates the user `demo` in the realm. The Messages mailbox of that user cannot exist yet (see below): the
    script ends with a **NEXT** block that tells you the one step left by hand.
@@ -343,11 +350,13 @@ as it was, apart from the buckets, the IAM user and the operators.
 
 From the README of the demo, "Not tested yet", and from the scripts:
 
-- **Nothing was run for real yet.** The scripts were checked with `--dry-run` on the STARTX lab. The real run
-  waits for the release candidate of lsn-operator `v0.6` and for the published charts and images.
-- **Points to check on the first run:** the approval of the InstallPlan in a fresh namespace, the name of the
-  OpenSearch CA Secret (`opensearch-ca`) that the OpenSearch operator creates, and the name of the Keycloak
-  pod (`demo-keycloak-0`) that the script uses to create the user.
+- **The current version was not run end to end yet.** The scripts were checked with `--dry-run` on the STARTX
+  lab, and an earlier version of the demo ran there (see the status at the top). It needs lsn-operator `v0.6` or
+  later: there is no path for `v0.5`. To move a demo deployed by the earlier version (its own OpenSearch in
+  `lasuite-demo-suite`), run `make demo-destroy`, then `make demo-deploy`: the buckets are kept.
+- **Points to check on the first run:** the approval of the InstallPlan in a fresh namespace, that the Secret
+  `demo-messages-search` carries the CA of the OpenSearch cluster (the chart mounts only its `ca.crt`), and the
+  name of the Keycloak pod (`demo-keycloak-0`) that the script uses to create the user.
 - **OpenShift only, not OKD.** The RHBK operator comes from the Red Hat catalog. OKD has no equivalent in the
   demo.
 - **The S3 helper is for AWS.** `create-s3-set.sh` uses the AWS CLI. The demo itself takes any S3-compatible
@@ -356,7 +365,7 @@ From the README of the demo, "Not tested yet", and from the scripts:
 - **Drive and Messages are installed by the script**, from charts you pin, until lsn-operator `v0.7`. Without
   the pins they are skipped.
 - **Messages has no inbound mail** in the demo: the SMTP server and the spam filter are off in the overlay, so
-  there is no public port and nothing to filter. Search works through the dedicated OpenSearch. For inbound
+  there is no public port and nothing to filter. Search works through the OpenSearch of the platform. For inbound
   mail see [Install Messages on OpenShift](messages-on-openshift.md).
 - **One replica of every component**, and no backups or NetworkPolicies: it is a demo, not a platform.
 - **No single sign-on between two `Suite`s**, by design, and the `sid` limit of the walk-through.

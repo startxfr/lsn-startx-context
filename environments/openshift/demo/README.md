@@ -6,8 +6,8 @@ after a failure. The guide for a person starting from an empty cluster is `docs/
 
 | What | Name |
 |---|---|
-| platform (cluster-scoped `SuitePlatform`) | `demo`, namespace **`lasuite-demo`**: the RHBK operator (an `OperatorGroup` and a `Subscription`, Manual approval, pinned CSV), the managed Keycloak `demo-keycloak` and its database |
-| Suite | `demo`, namespace **`lasuite-demo-suite`**: Docs (the operator deploys it), Drive and Messages (their charts, by hand until operator `v0.7`), a dedicated OpenSearch, the realm **`demo`** |
+| platform (cluster-scoped `SuitePlatform`) | `demo`, namespace **`lasuite-demo`**: the RHBK operator (an `OperatorGroup` and a `Subscription`, Manual approval, pinned CSV), the managed Keycloak `demo-keycloak` and its database, and the shared OpenSearch `demo-opensearch` |
+| Suite | `demo`, namespace **`lasuite-demo-suite`**: Docs (the operator deploys it), Drive and Messages (their charts, by hand until operator `v0.7`), the realm **`demo`**, and the OpenSearch user and role of the Suite |
 | hosts | `auth-demo`, `docs-demo`, `drive-demo`, `messages-demo` under the router wildcard domain of the cluster (read from `ingresses.config/cluster`, or `DOMAIN`) |
 | S3 | the three buckets `startx-lsnsno-demo-docs`, `-drive`, `-messages` (`PREFIX`, `REGION`), created once by the person with AWS access ([../s3/s3-sets.md](../s3/s3-sets.md), set `demo`); their Secret `lasuite-s3` is in `lasuite-demo-suite` |
 | lab user | `demo` (`demo@example.com`) in the realm, with a password generated into `~/.config/lsn/secrets/lsn-demo.env` (mode 600, key `DEMO_USER_PASSWORD`) on first use, and a Messages mailbox |
@@ -15,7 +15,7 @@ after a failure. The guide for a person starting from an empty cluster is `docs/
 ## Before the first run
 
 1. **The cluster**: OpenShift 4.22, `cluster-admin`, a default `StorageClass`, the router wildcard domain; `KUBECONFIG` pointing at it (the script refuses to guess and refuses `~/.kube/config`).
-2. **The operators and the SCC, once**: lsn-operator (its `CatalogSource` and `Subscription`), CloudNativePG, cert-manager, the OpenSearch operator, and the SCC `lsn-opensearch` of ADR-0020 ([../opensearch/](../opensearch/README.md)). The RHBK operator is
+2. **The operators and the SCC, once**: lsn-operator **`v0.6` or later** (its `CatalogSource` and `Subscription`; there is no path for `v0.5`, and the script does not check the version: read `oc get csv -n lasuite-operator`), CloudNativePG, cert-manager, the OpenSearch operator, and the SCC `lsn-opensearch` of ADR-0020 ([../opensearch/](../opensearch/README.md)). The RHBK operator is
    installed by the demo itself, in `lasuite-demo`.
 3. **The S3 buckets and their Secret**, by the person with AWS access: `AWS_PROFILE=... ../s3/create-s3-set.sh demo` (buckets, CORS, IAM user and policy; it creates the Secret `lasuite-s3` in `lasuite-demo-suite` if that namespace
    exists, else run `NAMESPACE=lasuite-demo-suite ../s3/create-s3-set.sh demo --secret-only` after the first `make demo-deploy` has created the namespace, then run `make demo-deploy` again).
@@ -36,9 +36,8 @@ make demo-destroy                                  # asks for confirmation; CONF
 
 1. Creates the two namespaces, the `OperatorGroup` and the `Subscription` of the RHBK operator in `lasuite-demo`, **approves the one InstallPlan of the pinned CSV** (any other plan is left for you) and waits for the CSV.
 2. Checks that the Secret `lasuite-s3` is in `lasuite-demo-suite`, and stops with the command to run if not.
-3. Applies the `SuitePlatform` `demo` and waits for `IdentityReady` (the database, then Keycloak, then the `lsn-operator` client).
-4. Applies the `Suite` and the Docs resource, the RBAC of the OpenSearch ServiceAccount (**before** the OpenSearch cluster, ADR-0020), the random Secrets (`drive-secrets`, `messages-secrets`, `opensearch-admin`, `messages-opensearch`,
-   through pipes), and the OpenSearch cluster; waits for the realm and its clients, for Docs and for OpenSearch.
+3. Applies the RBAC of the OpenSearch ServiceAccount in `lasuite-demo` (**before** the platform asks for the cluster, ADR-0020), then the `SuitePlatform` `demo` (its managed Keycloak and its `opensearch` component, one node of 500m CPU and 2 Gi) and waits for `IdentityReady` (the database, then Keycloak, then the `lsn-operator` client).
+4. Applies the `Suite` and the Docs resource and the random Secrets (`drive-secrets`, `messages-secrets`, through pipes); waits for the realm and its clients, for Docs and for `SearchReady` (the operator runs `demo-opensearch`, gives the Suite its user and role, and writes the Secret `demo-messages-search`, read by the Messages overlay).
 5. Installs the Drive and Messages charts with the overlays, when pinned.
 6. Creates the user `demo` in the realm with `kcadm.sh` inside the Keycloak pod (the password goes through the standard input, never to a file of the repository) and the Messages mailbox of the user.
 
@@ -52,6 +51,4 @@ make demo-destroy                                  # asks for confirmation; CONF
 
 ## Not tested yet
 
-Nothing here has been applied: the script was checked with `--dry-run` on the SNO (the preflight, the plan, and server-side validation of the manifests where the namespaces exist). The real run waits for the `v0.6` release
-candidate of lsn-operator (O1 to O4: the owner tag, the back-channel logout URL, `extraClients`, the Docs values) and for the published charts and images. Known gaps to check on the first run: the approval of the InstallPlan in a fresh
-namespace, the name of the OpenSearch CA Secret (`opensearch-ca`) created by the OpenSearch operator, and the Keycloak pod name `demo-keycloak-0`.
+The version of this folder for operator `v0.6` (the shared OpenSearch run by the operator) has not been deployed: the script was checked with `bash -n` and the manifests parse, no more. An earlier version (suite release `2027.1.0-alpha.2`, its own OpenSearch) was deployed on the SNO on 2026-12-10 and worked; its Messages sign-in was not checked. It needs lsn-operator `v0.6` or later and the suite release `2027.1.0-alpha.3` or later (the default of `SUITE_VERSION`). Known gaps to check on the first run: the approval of the InstallPlan in a fresh namespace, that the Secret `demo-messages-search` holds the CA of the OpenSearch cluster (`ca.crt`, the only key of it that the chart mounts), the index prefix `lasuite-demo-suite_demo_` in `manifests/messages-overlay.yaml` (the namespace, then `_demo_`), and the Keycloak pod name `demo-keycloak-0`. Moving a demo of the earlier version: `make demo-destroy`, then `make demo-deploy` (the buckets are kept).

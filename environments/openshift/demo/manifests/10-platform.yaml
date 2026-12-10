@@ -1,4 +1,6 @@
-# The demo platform: its own managed Keycloak (RHBK, on its own CloudNativePG database), shared PostgreSQL and Valkey defaults for the Suites.
+# The demo platform: its own managed Keycloak (RHBK, on its own CloudNativePG database), shared PostgreSQL and Valkey defaults for the Suites, and the shared OpenSearch
+# `demo-opensearch` in the platform namespace (operator v0.6): one node, sized for a demo. The ServiceAccount `opensearch` with the SCC binding of ADR-0020 must exist in that
+# namespace first (`make demo-deploy` applies ../../opensearch/rbac-per-namespace.yaml before this file); the OpenSearch operator, the SCC and the node settings are cluster prerequisites.
 # Cluster-scoped: `make demo-destroy` deletes exactly this object, then the namespaces.
 apiVersion: lasuite.startx.fr/v1alpha1
 kind: SuitePlatform
@@ -14,3 +16,4 @@ spec:
   components:
     - {kind: postgresql, managed: true, provider: cnpg, instances: 1, storage: {size: 5Gi}}
     - {kind: valkey, managed: true, provider: builtin, storage: {size: 1Gi}}
+    - {kind: opensearch, managed: true, instances: 1, storage: {size: 10Gi}, resources: {requests: {cpu: 500m, memory: 2Gi}, limits: {memory: 2Gi}}}
