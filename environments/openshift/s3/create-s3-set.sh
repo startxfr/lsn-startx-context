@@ -83,13 +83,24 @@ policy_doc() { # one policy for the three buckets of the set
   for a in "${APPS[@]}"; do l="$l${l:+,}\"arn:aws:s3:::$(bucket $a)\""; o="$o${o:+,}\"arn:aws:s3:::$(bucket $a)/*\""; done
   printf '{"Version":"2012-10-17","Statement":[{"Sid":"ListTheBuckets","Effect":"Allow","Action":["s3:ListBucket","s3:GetBucketLocation","s3:ListBucketMultipartUploads","s3:GetBucketCORS"],"Resource":[%s]},{"Sid":"ObjectsOfTheBuckets","Effect":"Allow","Action":["s3:GetObject","s3:PutObject","s3:DeleteObject","s3:AbortMultipartUpload","s3:ListMultipartUploadParts"],"Resource":[%s]}]}' "$l" "$o"
 }
-secret_exists() { oc -n "$NAMESPACE" get secret "$SECRET" >/dev/null 2>&1; }
+# oc_found <oc get arguments>: 0 when the object exists, 1 only when the API answers NotFound. Any other answer (an expired token, no route to the
+# cluster, Forbidden) stops the script: "I could not ask" must never be read as "it does not exist".
+oc_found() { local err
+  if err=$(oc get "$@" 2>&1 >/dev/null); then return 0; fi
+  case $err in *NotFound*) return 1 ;; esac
+  echo "oc get $*: $err" >&2; echo "   the cluster did not answer the question (this is not 'missing'): check oc login, then run again" >&2; exit 1; }
+# the Secrets are in the cluster of KUBECONFIG, and the script must know it can read it before it changes anything in AWS
+cluster_login() { local server
+  server=$(oc whoami --show-server 2>/dev/null || true)
+  oc whoami --request-timeout=20s >/dev/null 2>&1 || { echo "not logged in to ${server:-the cluster of KUBECONFIG}: run oc login, then run again" >&2; exit 1; }; }
+secret_exists() { oc_found -n "$NAMESPACE" secret "$SECRET"; }
 bucket_exists() { aws s3api head-bucket --bucket "$1" >/dev/null 2>&1; }
 user_exists()   { aws iam get-user --user-name "$IAMUSER" >/dev/null 2>&1; }
 
 need aws; [ "$CHECK" = 1 ] || [ "$NOSECRET" = 1 ] || need oc
 if [ "$SET" = demo ] && [ "$NOSECRET" = 0 ] && [ -z "${KUBECONFIG:-}" ]; then echo "set KUBECONFIG to the cluster of the demo (the Secret goes there), or use --no-secret" >&2; exit 2; fi
 for f in bucket-policy.json encryption.json lifecycle.json iam-policy.json; do [ -f "$HERE/$f" ] || { echo "missing $HERE/$f: run from a checkout of lsn-startx-context" >&2; exit 1; }; done
+if [ "$NOSECRET" = 0 ] && command -v oc >/dev/null && [ -n "${KUBECONFIG:-}" ]; then cluster_login; fi   # before the first AWS action
 
 if [ "$SET" = demo ] && [ "$CHECK" = 0 ] && [ "$DRY" = 0 ]; then
   echo "About to create, for the set 'demo':"
@@ -162,9 +173,10 @@ fi
 if [ "$NOSECRET" = 1 ]; then say "3. Secret skipped (--no-secret)"; exit 0; fi
 say "3. Secret $SECRET in $NAMESPACE (the key is piped, never printed)"
 if [ "$DRY" = 1 ]; then echo "   [dry-run] $( [ "$SET" = aio ] && [ "$NEWKEY" = 0 ] && echo "copy the Secret of $COPY_FROM" || echo "aws iam create-access-key | oc create secret" ) into $NAMESPACE"; exit 0; fi
-if ! oc get namespace "$NAMESPACE" >/dev/null 2>&1; then echo "   the namespace $NAMESPACE does not exist yet: create it (or let the platform create it), then run again with --secret-only"; exit 0; fi
+if ! oc_found namespace "$NAMESPACE"; then echo "   the namespace $NAMESPACE does not exist yet: create it (or let the platform create it), then run again with --secret-only"; exit 0; fi
 if secret_exists && [ "$ROTATE" = 0 ]; then ok "Secret $NAMESPACE/$SECRET already exists: left alone (--rotate for the demo user)"; exit 0; fi
 if [ "$SET" = aio ] && [ "$NEWKEY" = 0 ]; then
+  oc_found -n "$COPY_FROM" secret "$SECRET" || { echo "   the Secret $SECRET of $COPY_FROM, the source of the copy, does not exist: stop (or use --new-key)" >&2; exit 1; }
   oc -n "$COPY_FROM" get secret "$SECRET" -o json | python3 -c '
 import json,sys
 s=json.load(sys.stdin)
