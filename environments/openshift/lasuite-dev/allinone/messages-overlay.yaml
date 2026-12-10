@@ -3,7 +3,7 @@
 # Same as ../messages/messages-overlay.yaml, with these differences: names, host, bucket startx-lsnsno-aio-messages, the realm, the OpenSearch index prefix, no inbound mail
 # (no pymta, no spam filter), the new STARTX backend image. The frontend image keeps the digest of the dev overlay. The chart and the backend image are published and pinned (WP-0013 C3, C4); install after the
 # checklist of README.md:
-#   helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:0dedb0d54448b6bf06a2cc01b681bd5443c635c29d379e6bd4d03de6b00d614c -n lasuite-dev-allinone -f messages-overlay.yaml   # chart 0.1.0-startx.9
+#   helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:d3871af300e9cb3644ed711ab2281befa84fa25a8f1d4d2c9eae056727a6212b -n lasuite-dev-allinone -f messages-overlay.yaml   # chart 0.1.0-startx.10
 openshift: true
 host: messages-aio.apps.lsnsno.startx.fr
 

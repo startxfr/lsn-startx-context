@@ -2,7 +2,7 @@
 # The chart is installed by hand until operator v0.7, on the Secrets the Suite `allinone` writes (<suite>-<app>-<connection>: allinone-drive-database, -cache, ...), in the ONE
 # realm `allinone` shared with Docs and Messages. Same as ../drive/drive-overlay.yaml, with these differences: names, host, bucket startx-lsnsno-aio-drive, the realm, and the
 # STARTX backend image. The chart and the image are published and pinned (WP-0013 C2, C4); install after the checklist of README.md:
-#   helm upgrade --install drive oci://quay.io/startx_lsn/charts/drive@sha256:01b6bcbc38dde07968e13798ea0d11552f0442675012f221983eecc81cdc8da4 -n lasuite-dev-allinone -f drive-overlay.yaml   # chart 1.2.0-startx.4
+#   helm upgrade --install drive oci://quay.io/startx_lsn/charts/drive@sha256:9227f596b902c3ac0e89e0ff413919fa3a4c5f6a0d1c63804d8c6ef67b5c5a37 -n lasuite-dev-allinone -f drive-overlay.yaml   # chart 1.2.0-startx.5
 openshift: true` makes the chart render Routes, a restricted security context without UID and the media proxy for /media/ and /media/preview/.
 openshift: true
 
