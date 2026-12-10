@@ -1,6 +1,6 @@
 # WP-0013: Single sign-on and global logout across the apps of a Suite
 
-- Status: done (released in `v0.6.0`, 2026-12-10, five weeks before the target 2027-01-15; one sub-item of L2, `make demo-destroy`, stays open and does not block)
+- Status: done (released in `v0.6.0`, 2026-12-10, five weeks before the target 2027-01-15)
 - Owner: Christophe Larue; coordinated by lsn-main (operator tasks: lsn-operator; charts, forks and lab: lsn-assist; guides: lsn-documentaliste)
 - Created: 2026-12-09 · Updated: 2026-12-10
 - Related: [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md) (the decisions), [ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md),
@@ -109,7 +109,7 @@ Lab and demo (lsn-assist; SNO `KUBECONFIG=~/.kube/lsnsno.kubeconfig` only):
   - Messages without public inbound mail (the inbound Service stays on `lasuite-dev-messages`);
   - manifests and README under `environments/openshift/lasuite-dev/allinone/`.
 - [x] **L2, the demo use case.** `make demo-deploy` done: the demo runs on the SNO, in place on `alpha.4` since 2026-12-10, `CONFIRM=yes make demo-deploy` exit 0 ([v0.6-gate.md](../../environments/openshift/lasuite-dev/v0.6-gate.md), the Demo rows).
-  - [ ] `make demo-destroy` **not run yet** (it does not block the release; left open on purpose): it deletes the Secret `lasuite-s3`, which lives in `lasuite-demo-suite`, and only the person with AWS access can recreate it. Run it once, then recreate the Secret with `create-s3-set.sh demo --secret-only`, to prove that the cluster is left as it was.
+  - [x] `make demo-destroy` **run on 2026-12-10**, then `make demo-deploy` again from nothing: destroy exit 0 (both namespaces and the RHBK operator removed, the buckets kept); the first deploy stopped at the S3 Secret as designed; the user ran `create-s3-set.sh demo --secret-only` after a fresh `oc login` (it rotated the IAM key); the second deploy exit 0, the platform on a new RHBK (InstallPlan `install-hg7m7`), the `Suite` on `2027.1.0-alpha.4` with every condition `True`, all pods ready, the three apps answering 200 ([v0.6-gate.md](../../environments/openshift/lasuite-dev/v0.6-gate.md), row Demo, clean install). The first Messages sign-in and mailbox on it are still to do (not part of L2).
   - Platform `demo` (namespace `lasuite-demo`) with its own managed Keycloak and database, and one `Suite` with the three apps.
   - `make demo-deploy` and `make demo-destroy` in `environments/openshift/demo/`, idempotent:
     - `demo-destroy` deletes the `Suite`, then the platform, with `deletionPolicy: Delete`, then the namespaces;

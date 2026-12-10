@@ -8,18 +8,22 @@ The guide is written for a person with `cluster-admin` on an OpenShift 4.22 clus
 lsn-operator before. Names such as `apps.example.com` are placeholders: replace them with your own.
 
 > **Status.** The guide follows the scripts of [environments/openshift/demo](../../environments/openshift/demo/README.md)
-> ([WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md), L2). The scripts were checked with
-> `--dry-run`, and the prerequisites come from the STARTX lab. The whole demo has **not been run end to end
-> yet**. An earlier version of the demo (suite release `2027.1.0-alpha.2`, its own OpenSearch) was deployed on
-> the STARTX lab cluster and worked. On 2026-12-10 the version written here (lsn-operator `v0.6`, the OpenSearch
-> that the operator runs) was applied over it, in place, and then again with the suite release `2027.1.0-alpha.4`
-> and the charts Drive `1.2.0-startx.5` and Messages `0.1.0-startx.10`: the `Suite` and Docs are on
-> `2027.1.0-alpha.4` with every condition `True`, `demo-opensearch` runs, Messages reads `demo-messages-search`,
-> the three backends run `SESSION_ENGINE=cached_db` and the `OIDC_OP_URL` of the realm `demo`, and the script
-> found the Messages mailbox of the demo user, so that user has signed in to Messages once. The global logout of
-> the three apps has been proven on the all-in-one `Suite` of the lab and traced on the demo itself (a logout
-> started at Docs: back-channel `204` from the three apps, then `401` for both sessions), the user checked Docs, Drive and
-> Messages in a browser on the demo, and a clean install of this version has not been run. The tested operator version is `v0.6.0`: the demo ran on `v0.6.0-rc.2`, and after the lab moved to `v0.6.0` its hosts still answered 200. Screenshots of the demo and of the console are in [docs/assets/v0.6/](../assets/v0.6/README.md). Treat a step that does not match what you see as a bug in the guide, and report it.
+> ([WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md), L2). **A clean install has been run end to end on
+> the STARTX lab cluster on 2026-12-10** (lsn-operator `v0.6.0`, suite release `2027.1.0-alpha.4`): `make demo-destroy`
+> (exit 0: both namespaces and the RHBK operator removed, the buckets kept), `make demo-deploy` (it stops at the S3
+> Secret, as designed), `create-s3-set.sh demo --secret-only`, then `make demo-deploy` again (exit 0). The `Suite` is
+> on `2027.1.0-alpha.4` with every condition `True` (`SearchReady` included), all pods are ready, the three apps
+> answer 200 and `auth-demo` answers 302. What is still to do on that install is the first sign-in to Messages and
+> its mailbox (`make demo-mailbox`).
+> Before that, an earlier version of the demo (suite release `2027.1.0-alpha.2`, its own OpenSearch) was updated in
+> place twice the same day (`alpha.3`, then `alpha.4` with the charts Drive `1.2.0-startx.5` and Messages
+> `0.1.0-startx.10`); the three backends run `SESSION_ENGINE=cached_db` and the `OIDC_OP_URL` of the realm `demo`.
+> The global logout of the three apps has been proven on the all-in-one `Suite` of the lab and traced on the demo
+> itself on that in-place install (a logout started at Docs: back-channel `204` from the three apps, then `401` for
+> both sessions), and the user checked Docs, Drive and Messages in a browser on it. The tested operator version is
+> `v0.6.0`: the demo ran on `v0.6.0-rc.2`, and after the lab moved to `v0.6.0` its hosts still answered 200.
+> Screenshots of the demo and of the console are in [docs/assets/v0.6/](../assets/v0.6/README.md). Treat a step that
+> does not match what you see as a bug in the guide, and report it.
 
 ## What you get
 
@@ -197,6 +201,7 @@ S3-compatible service). If the namespace `lasuite-demo-suite` does not exist yet
 and tells you so; the first `make demo-deploy` creates the namespace, and then you run
 `NAMESPACE=lasuite-demo-suite ./create-s3-set.sh demo --secret-only` (see [Deploy](#deploy)). The key goes from
 `aws` into `oc` through a pipe: it is never printed or written to a file.
+Run `oc whoami` first: with an expired login the script stops (see [Known limits](#known-limits)).
 
 For an S3 service other than AWS, the buckets, CORS and key are the same: create them yourself (the script uses the
 AWS CLI, see [Known limits](#known-limits)), make the Secret `lasuite-s3` with the keys `AWS_ACCESS_KEY_ID` and
@@ -355,20 +360,22 @@ as it was, apart from the buckets, the IAM user and the operators.
 
 ## Known limits
 
-From the README of the demo, "Not tested yet", and from the scripts:
+From the README of the demo, "What was tested", and from the scripts:
 
-- **The current version was not run end to end yet.** The scripts were checked with `--dry-run` on the STARTX
-  lab, and an earlier version of the demo ran there (see the status at the top). It needs lsn-operator `v0.6` or
-  later: there is no path for `v0.5`. To move a demo deployed by the earlier version (its own OpenSearch in
-  `lasuite-demo-suite`) without a destroy, run `make demo-deploy` again (done on the STARTX lab on 2026-12-10, exit 0). The script does not
-  remove the old OpenSearch, so delete it by hand in `lasuite-demo-suite`: the `OpenSearchCluster` `opensearch`, the
+- **Tested on one cluster.** A clean install, `make demo-destroy` then `make demo-deploy`, ran on the STARTX lab on
+  2026-12-10 (see the status at the top). It needs lsn-operator `v0.6` or later: there is no path for `v0.5`. To move
+  a demo deployed by the earlier version (its own OpenSearch in `lasuite-demo-suite`) without a destroy, run
+  `make demo-deploy` again (done on the STARTX lab on 2026-12-10, exit 0). The script does not remove the old
+  OpenSearch, so delete it by hand in `lasuite-demo-suite`: the `OpenSearchCluster` `opensearch`, the
   `NetworkPolicy` `opensearch-in-cluster-only`, its volume claim, the Secrets `opensearch-admin`, `messages-opensearch`
   and `opensearch-ca`, and the ServiceAccount `opensearch`, the Role `use-scc-lsn-opensearch` and the RoleBinding
-  `use-scc-lsn-opensearch` that the old RBAC left in that namespace (the new ones are in `lasuite-demo`). A clean install with the current version stays untested until
-  a later destroy and deploy.
-- **Points to check on the first run:** the approval of the InstallPlan in a fresh namespace, that the Secret
-  `demo-messages-search` carries the CA of the OpenSearch cluster (the chart mounts only its `ca.crt`), and the
-  name of the Keycloak pod (`demo-keycloak-0`) that the script uses to create the user.
+  `use-scc-lsn-opensearch` that the old RBAC left in that namespace (the new ones are in `lasuite-demo`).
+- **Check `oc whoami` before you run `create-s3-set.sh` again.** The token of `kube:admin` lasts 24 hours. With an
+  expired token the script used to report the namespace as missing; since `f5c0fc8` it stops on an unreadable cluster.
+  Run `oc login` first. The script also **rotates the IAM key** of the demo user: the oldest of its two keys is deleted.
+- **Points not shown yet:** the first sign-in to Messages and its mailbox on the clean install (`make demo-mailbox`
+  after the sign-in), and that the Secret `demo-messages-search` carries the CA of the OpenSearch cluster (the chart
+  mounts only its `ca.crt`; `SearchReady` is `True` and the pods are ready).
 - **OpenShift only, not OKD.** The RHBK operator comes from the Red Hat catalog. OKD has no equivalent in the
   demo.
 - **The S3 helper is for AWS.** `create-s3-set.sh` uses the AWS CLI. The demo itself takes any S3-compatible
