@@ -11,8 +11,10 @@ lsn-operator before. Names such as `apps.example.com` are placeholders: replace 
 > ([WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md), L2). The scripts were checked with
 > `--dry-run`, and the prerequisites come from the STARTX lab. The whole demo has **not been run end to end
 > yet**. An earlier version of the demo (suite release `2027.1.0-alpha.2`, its own OpenSearch) was deployed on
-> the STARTX lab cluster and worked, but its Messages sign-in was not checked, and the version written here,
-> which needs lsn-operator `v0.6` and uses the OpenSearch that the operator runs, has not been deployed yet. Treat a step that does not match what you see as a bug in the guide, and report it.
+> the STARTX lab cluster and worked. On 2026-12-10 the version written here (lsn-operator `v0.6`, the OpenSearch
+> that the operator runs) was applied over it, in place: the `Suite` and Docs are on `2027.1.0-alpha.3` with every
+> condition `True`, `demo-opensearch` runs, and Messages reads `demo-messages-search`. The sign-in of the demo
+> user to Messages has not been checked, and a clean install of this version has not been run. Treat a step that does not match what you see as a bug in the guide, and report it.
 
 ## What you get
 
@@ -353,9 +355,11 @@ From the README of the demo, "Not tested yet", and from the scripts:
 - **The current version was not run end to end yet.** The scripts were checked with `--dry-run` on the STARTX
   lab, and an earlier version of the demo ran there (see the status at the top). It needs lsn-operator `v0.6` or
   later: there is no path for `v0.5`. To move a demo deployed by the earlier version (its own OpenSearch in
-  `lasuite-demo-suite`) without a destroy, run `make demo-deploy` again, then delete the old OpenSearch by hand in
-  `lasuite-demo-suite`: the `OpenSearchCluster` `opensearch`, the `NetworkPolicy` `opensearch-in-cluster-only` and the
-  Secrets `opensearch-admin` and `messages-opensearch`. A clean install with the current version stays untested until
+  `lasuite-demo-suite`) without a destroy, run `make demo-deploy` again (done on the STARTX lab on 2026-12-10, exit 0). The script does not
+  remove the old OpenSearch, so delete it by hand in `lasuite-demo-suite`: the `OpenSearchCluster` `opensearch`, the
+  `NetworkPolicy` `opensearch-in-cluster-only`, its volume claim, the Secrets `opensearch-admin`, `messages-opensearch`
+  and `opensearch-ca`, and the ServiceAccount, Role and RoleBinding `opensearch` that the old RBAC left in that
+  namespace (the new ones are in `lasuite-demo`). A clean install with the current version stays untested until
   a later destroy and deploy.
 - **Points to check on the first run:** the approval of the InstallPlan in a fresh namespace, that the Secret
   `demo-messages-search` carries the CA of the OpenSearch cluster (the chart mounts only its `ca.crt`), and the
