@@ -8,7 +8,8 @@ implements it today, and where the charts differ.
 The executable definition is each chart's `tests/openshift.sh`, which runs `helm template` only, with no
 cluster. When this page and a test disagree, the test is right. This page was read on the `devel` branch
 of the forks: `lsn-docs` `f5980b67` (chart `src/helm/impress`), `lsn-drive` `a0c2a2e0` (`src/helm/drive`)
-and `lsn-messages` `f56c07e5` (`src/helm/messages`).
+and `lsn-messages` `f56c07e5` (`src/helm/messages`). The section on single sign-on and global logout was read
+later, at `lsn-docs` `5b80d4067`, `lsn-drive` `6cf29b45` and `lsn-messages` `d91796e3`.
 
 The page is for people who write values for these charts, for lsn-operator developers, and for anyone who
 changes one of the charts.
@@ -20,6 +21,7 @@ changes one of the charts.
 | `openshift: auto\|true\|false` | yes | yes | yes |
 | `route.*` next to `ingress.*` | yes, one Route per Ingress | yes, one Route per Ingress | yes, one Route to the frontend |
 | `oidc.preset`, `issuer`, `internalIssuer`, `existingSecret` | yes | yes | yes, plus `oidc.createUser` |
+| `oidc.silentLogin`, `oidc.sessionEngine`, `OIDC_OP_URL`, `backend.clearSessions.*` (single sign-on and global logout) | yes | yes, with the STARTX backend image | yes, with the STARTX backend image |
 | `mediaProxy.*` | yes, `/media/` and an internal door to the backend | yes, `/media/` and `/media/preview/` | not needed |
 | Placement keys on every pod spec | yes | yes | yes |
 | `existingSecret` for connection details | OIDC; the rest through `envVars` `valueFrom` | OIDC; the rest through `envVars` `valueFrom` | every block: `secrets`, `database`, `redis`, `celery.broker`, `opensearch`, `s3`, `oidc`, `smtp`, `pymta.tls` |
@@ -83,6 +85,49 @@ What the tests guarantee:
 - The client credentials reach the pods of the backend image, not only the backend: the Celery worker in
   Docs, the workers, beat, Jobs and CronJobs in Drive, and every pod of the backend image in Messages.
 - `proconnect` asks for `acr_values=eidas1`.
+
+## Single sign-on and global logout
+
+[ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md) and [WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md):
+inside one realm, a user signed in to one app gets into the others without a click, and signing out of one app
+signs the user out of all of them. The three charts carry the same values for it. They apply **only with the
+`keycloak` preset**, and a variable set in the backend environment (`envVars`) wins over them.
+
+| Value | Default | What it sets |
+|---|---|---|
+| `oidc.silentLogin` | `true` | `FRONTEND_SILENT_LOGIN_ENABLED=True`: the frontend tries a `prompt=none` login, so a user already signed in to the realm gets in without a click. `false` leaves the backend default, which is off. |
+| `oidc.sessionEngine` | `django.contrib.sessions.backends.cached_db` | `SESSION_ENGINE`. The sessions are kept in the database, which the OIDC back-channel logout needs to find and end a session. Use the engine of the application (`…backends.cache` in Docs and Messages, `core.authentication.sessions` in Drive) to go back to the Redis sessions: then there is no back-channel logout. Changing the engine signs the current users out once. |
+| (derived from `oidc.issuer`) | | `OIDC_OP_URL`, the public URL of the realm without a trailing slash. django-lasuite compares it, as a string, with the `iss` of every back-channel logout token, so it is **never** `oidc.internalIssuer`. Without it the logout endpoint answers 400. |
+| `backend.clearSessions.enabled`, `backend.clearSessions.schedule` | `true`, `17 3 * * *` | A `CronJob` that runs `python manage.py clearsessions` when `SESSION_ENGINE` is `db` or `cached_db`. Without it the session table only grows. It is not rendered with a cache engine. |
+
+What the tests guarantee: the three values reach the backend pods with the `keycloak` preset, turning
+`silentLogin` off removes the variable, an `envVars` entry wins, and the `CronJob` appears and disappears with
+the engine.
+
+**The backend image must read the engine.** Docs, Drive and Messages upstream hard-code `SESSION_ENGINE`, so
+their images ignore the variable and the back-channel logout answers 400 ("requires database-backed sessions").
+The charts need the STARTX backend images, which read it from the environment (WP-0013 C1 to C3):
+
+| App | STARTX backend image that reads `SESSION_ENGINE` | Chart that sets the values |
+|---|---|---|
+| Docs | `docs-backend:6.1.1-startx.1` | the suite release `2027.1.0-alpha.4` pins it, with its chart |
+| Drive | `drive-backend:1.2.0-startx.1` | `1.2.0-startx.5` |
+| Messages | `messages-backend:0.10.0-startx.4` | `0.1.0-startx.10` |
+
+Known limits, kept on purpose (details in ADR-0022):
+
+- **`sid`.** django-lasuite stores the `sid` of the token endpoint response, which has none, so every session
+  has `oidc_sid` empty and one back-channel logout ends **all** the sessions of the user in that app, not only
+  the one that signed out (WP-0013 C5). The fix is ready in the fork of the library and is in no image.
+- **`RefreshOIDCAccessToken` must stay off (WP-0013 C6).** After a refresh, that middleware of django-lasuite
+  stores `id_token = None`, which erases the stored ID token and turns the next logout into a local-only
+  one (WP-0013 C6): it ends the session of that app and does not go through the realm. The apps use it
+  through a decorator on a few views (the search through Drive in Messages, the search through Find in Drive,
+  and Docs only when `OIDC_STORE_REFRESH_TOKEN` is true). No STARTX chart sets `OIDC_STORE_REFRESH_TOKEN`, and its
+  default is `false` in the three apps. Do not set it to `true`, and do not add the middleware to `MIDDLEWARE`,
+  in a `Suite` that wants the global logout. This is read from the code, not tried on the lab.
+- A logout started at ProConnect does not reach Keycloak ([WP-0007](../wp/WP-0007-identity-keycloak-realm.md),
+  `v0.8`), and there is no single sign-on between two `Suite`s: one realm per `Suite`.
 
 ## `mediaProxy.*`
 

@@ -380,6 +380,11 @@ From the README of the demo, "Not tested yet", and from the scripts:
   mail see [Install Messages on OpenShift](messages-on-openshift.md).
 - **One replica of every component**, and no backups or NetworkPolicies: it is a demo, not a platform.
 - **No single sign-on between two `Suite`s**, by design, and the `sid` limit of the walk-through.
+- **Keep the refresh of the access token off.** The global logout depends on the ID token that the apps keep in
+  the session. django-lasuite's `RefreshOIDCAccessToken` overwrites it with nothing after a refresh, which turns
+  the next logout into a local-only one (WP-0013 C6). The STARTX charts do not enable it and `OIDC_STORE_REFRESH_TOKEN`
+  stays `false`: do not turn it on in the demo, or the walk-through above stops working for that app. See
+  [the values contract](startx-charts-values-contract.md#single-sign-on-and-global-logout).
 - **A logout started at ProConnect** does not reach Keycloak: ProConnect is not part of the demo
   (`v0.8`, [WP-0007](../wp/WP-0007-identity-keycloak-realm.md)).
 
