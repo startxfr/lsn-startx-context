@@ -41,6 +41,24 @@ helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:
 Then create the lab user in the realm `allinone` with `kcadm.sh` in `dev-keycloak-0` (the operator creates no user), with a generated password in a Secret that the user reads (as `lasuite-dev/lab-users`), and the
 Messages mailbox of `docs1` ([messages/README.md](../messages/README.md), item 5).
 
+## Applied on 2026-12-10 (v0.6 gate, step 5)
+
+Run on `v0.6.0-rc.1` with the suite release `2027.1.0-alpha.3` (`00-suite.yaml` and `10-docs.yaml` were still on `alpha.2`, on which Messages does not declare `opensearch-index-prefix` and the Suite
+never becomes `SearchReady`; moved to `alpha.3` before applying).
+
+- The `Suite`: `Available`, `ProviderAvailable`, `InfrastructureReady`, `SearchReady` and `IdentityReady` all `True`, `Progressing` and `Degraded` `False`. The Secrets `allinone-<app>-*` are there, with
+  `allinone-messages-search` (the user `lasuite-dev-allinone.allinone` and its role on the indices `lasuite-dev-allinone_allinone_*` of `dev-opensearch`). `Docs`: `Available`.
+- The realm `allinone` and its clients `docs`, `drive`, `messages` carry the owner tag `lasuite-dev-allinone/allinone` (O1) and the back-channel URL
+  `https://<host>/api/v1.0/backchannel-logout/` with `backchannel.logout.session.required` (O2). Drive and Messages from the overlays (pinned chart digests of the checklist), all pods `Running`.
+- The lab user `docs1` (`docs1@example.com`) created in the realm with `kcadm.sh` and the password of `lasuite-dev/lab-users`; its mailbox `docs1@mail-aio.lsnsno.startx.fr` created in the Django shell on the
+  technical domain of this overlay (`mail-aio`, not the `mail` domain of `lasuite-dev-messages`).
+- Messages search: the index `lasuite-dev-allinone_allinone_messages` exists; the role stops at its prefix (a read of `lasuite-dev-messages_*` is a 403).
+- **Silent login, traced** (`curl`-like script, one password prompt): sign-in to Docs, then `GET /api/v1.0/authenticate/?silent=true` on Drive and on Messages with the same cookie jar: each goes to Keycloak with
+  `prompt=none`, comes back with a `code` and a session, no login form, and `/api/v1.0/users/me/` answers 200 for `docs1@example.com` (401 before). The control, a fresh jar with no Keycloak cookie, comes back with
+  `error=login_required` and no session. All three `/api/v1.0/config/` answer `FRONTEND_SILENT_LOGIN_ENABLED: true`.
+- **Global logout: record only until `2027.1.0-alpha.4`.** The Drive and Messages backends run `SESSION_ENGINE=cached_db`; the Docs backend receives the variable but the upstream image `v6.1.1` ignores it (cache
+  sessions), and no chart of this checklist sets `OIDC_OP_URL` yet (chart versions after `startx.4` and `startx.9` do): the logout token cannot be accepted by any of the three until then.
+
 ## What it proves (L4, with the user's browser)
 
 1. Sign in to Docs; open Drive and Messages: no prompt, no click (silent login).

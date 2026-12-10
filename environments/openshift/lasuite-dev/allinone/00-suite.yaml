@@ -1,6 +1,6 @@
 # The all-in-one Suite of the dev platform (ADR-0022, WP-0013 L1): ONE `Suite` that serves Docs, Drive and Messages in ONE realm, so that a user signed in to one app
 # is signed in to the other two (silent login) and signing out of one signs out of all (back-channel logout). Namespace `lasuite-dev-allinone`, hosts `*-aio`.
-# Not applied before: the buckets and the Secret `lasuite-s3` (../../s3/s3-sets.md, `create-s3-set.sh aio`), the published charts and images (see README.md).
+# Applied on 2026-12-10 (v0.6 gate, step 5, ../v0.6-gate.md), after the buckets and the Secret `lasuite-s3` (../../s3/s3-sets.md, `create-s3-set.sh aio`) and the published charts and images (README.md).
 # The dev Suites (`docs`, `drive`, `messages`, one realm each) stay as they are: SSO holds inside a Suite, never between Suites (ADR-0022).
 apiVersion: lasuite.startx.fr/v1alpha1
 kind: Suite
@@ -9,7 +9,7 @@ metadata:
   namespace: lasuite-dev-allinone
 spec:
   platformRef: {name: dev}
-  version: "2027.1.0-alpha.2"       # moves to the suite release that pins the charts of WP-0013 (2027.1.0-alpha.3, v0.6)
+  version: "2027.1.0-alpha.3"       # the suite release of v0.6 (WP-0013): with alpha.2 Messages does not declare opensearch-index-prefix and the Suite never gets SearchReady
   domain: apps.lsnsno.startx.fr
   deletionPolicy: Retain             # never deletes the realm or the data; the buckets are never deleted by anything of this repository
   identity:

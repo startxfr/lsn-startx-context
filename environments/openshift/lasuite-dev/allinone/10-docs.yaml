@@ -8,7 +8,7 @@ metadata:
   name: docs
   namespace: lasuite-dev-allinone
 spec:
-  version: "2027.1.0-alpha.2"       # the same suite release as the Suite
+  version: "2027.1.0-alpha.3"       # the same suite release as the Suite
   hostname: docs-aio.apps.lsnsno.startx.fr
   connections:
     database: {name: allinone-docs-database}
