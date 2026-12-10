@@ -2,7 +2,7 @@
 
 Written 2026-12-10 by lsn-documentaliste from figures sent by lsn-assist, for lsn-main's review. The figures were read from the
 GitHub API with a read-only script; nothing was re-run for this page. Runner-minutes are the sum of the jobs; wall clock is
-the time of the whole push. Identity, the split of the identity job, is item 5 and is left to lsn-operator's step S5b.
+the time of the whole push. Item 5 of the speed-up, the split of the identity job, is left to lsn-operator's step S5b.
 
 ## Results
 
@@ -11,7 +11,6 @@ the time of the whole push. Identity, the split of the identity job, is item 5 a
 | Queue before a job starts (the six e2e jobs) | 4 to 5 min | 3 to 6 s |
 | Runner-minutes of the five e2e jobs other than identity | 42.4 | 20.1 |
 | Runner-minutes of the new image job | not there | 4.1 (3.5 on the first run, cache cold) |
-| Runner-minutes of the e2e workflow, total | 58.8 (six jobs) | 24.2 (five jobs and the image job; identity not comparable) |
 | Change on the five jobs themselves | | about 53 % less |
 | Wall clock of the whole push | 20.7 min | not read |
 | Identity job (e2e) | 16.4 min | 31.3 min, failed: not comparable (see below) |
