@@ -5,6 +5,11 @@ It uses the STARTX Helm chart `oci://quay.io/startx_lsn/charts/messages`. Every 
 single-node lab (SNO) on 2026-12-09. The test log is in [WP-0006](../wp/WP-0006-messages-helm-chart.md), and
 the test bed files are in [environments/openshift/lasuite-dev/messages](../../environments/openshift/lasuite-dev/messages/).
 
+> **With lsn-operator, a `Suite` deploys Messages itself** (from operator `v0.7`: the operator renders this chart; see its
+> [deploying apps guide](https://github.com/startxfr/lsn-operator/blob/main/docs/user-guide/deploying-apps.md)). This guide stays for a hand
+> installation without the operator. The OpenSearch shared per platform that the operator runs since `v0.6` is described in its
+> [infrastructure guide](https://github.com/startxfr/lsn-operator/blob/main/docs/user-guide/infrastructure.md#opensearch).
+
 The guide is written for a platform engineer who knows `oc` and Helm. Names such as `messages.example.com` are
 placeholders: replace them with your own.
 
