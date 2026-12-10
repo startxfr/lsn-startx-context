@@ -6,7 +6,7 @@ Called by lsn-progress.sh --html; run it through that script. It reads:
   --state      baseline of the previous report (.progress.state), optional
   --actions    JSON written by the agent that makes the report: summary, changes, actions, waiting,
                risks (see .claude/skills/lsn-progress/SKILL.md), optional
-and the repository: docs/wp/WP-0010 (roadmap) and ../lsn-operator/docs/wp (operator WPs).
+and the repository: docs/wp/WP-0010 (roadmap) and ../lsn-operator/docs/wp (operator WPs) and ../lsn-socle/docs/wp (socle WPs).
 It writes one self-contained HTML file (no script, no external resource), outside any Git
 repository: the report is never versioned.
 """
@@ -212,19 +212,24 @@ def parse_roadmap(root):
             undated.append(dict(name=cells[0].strip("`"), note=cells[1], milestone=milestone))
             continue
         op = cells[3]
+        # a Markdown link keeps its text only: a WP cited as [WP-0002](https://.../WP-0002-x.md) must count once, and its URL must not count at all
+        wp_cell = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", cells[4])
         released = re.match(r"Released (\d{4}-\d{2}-\d{2})", milestone)
         releases.append(dict(
             name=cells[0].strip("`"), date=datetime.date.fromisoformat(d.group(0)),
             released=datetime.date.fromisoformat(released.group(1)) if released else None,
             milestone=milestone,
-            ctx=sorted(set("WP-" + n for n in re.findall(r"(?<!operator )WP-(\d{4})", cells[4]))),
+            # "WP-0004" is a context WP; "socle WP-0002" is a lsn-socle WP; "hand-over WP-0012" is a pointer to a WP that was taken over, not counted
+            ctx=sorted(set("WP-" + n for n in re.findall(r"(?<!operator )(?<!socle )(?<!hand-over )WP-(\d{4})", wp_cell))),
+            socle=sorted(set("WP-" + n for n in re.findall(r"socle WP-(\d{4})", wp_cell))),
             op=sorted(set("WP-" + n for n in re.findall(r"operator WP-(\d{4})", op))),
         ))
     return phases, releases, undated
 
 
-def release_state(rel, ctx_wps, op_wps, today, L):
-    items = [("ctx", i, ctx_wps[i]) for i in rel["ctx"] if i in ctx_wps] + [("op", i, op_wps[i]) for i in rel["op"] if i in op_wps]
+def release_state(rel, ctx_wps, op_wps, socle_wps, today, L):
+    items = ([("ctx", i, ctx_wps[i]) for i in rel["ctx"] if i in ctx_wps] + [("op", i, op_wps[i]) for i in rel["op"] if i in op_wps]
+             + [("socle", i, socle_wps[i]) for i in rel["socle"] if i in socle_wps])
     rel["items"] = items
     if not items:
         rel.update(pct=None, state="done" if rel.get("released") else "nowp", days=(rel["date"] - today).days)
@@ -367,9 +372,10 @@ def render(args):
     actions = analyse_actions(list(data.get("actions", [])))
     ctx = {r["id"]: r for r in inv if r["kind"] == "WP"}
     op = operator_wps(os.path.abspath(os.path.join(root, "..", "lsn-operator")))
+    socle = operator_wps(os.path.abspath(os.path.join(root, "..", "lsn-socle")))
     phases, releases, undated = parse_roadmap(root)
     for r in releases:
-        release_state(r, ctx, op, today, L)
+        release_state(r, ctx, op, socle, today, L)
 
     adrs = [r for r in inv if r["kind"] == "ADR"]
     wps = [r for r in inv if r["kind"] == "WP"]
@@ -439,7 +445,7 @@ def render(args):
             cls, icon, key = STATE_CHIP[r["state"]]
             days = (r["date"] - today).days
             wpl = "<br>".join('<span class="small" title="%s">%s%s</span>' % (
-                esc(w["title"]), esc(("op " if k == "op" else "ctx ") + i), esc(" %d/%d" % (w["done"], w["total"]) if w["total"] else ""))
+                esc(w["title"]), esc({"op": "op ", "socle": "socle "}.get(k, "ctx ") + i), esc(" %d/%d" % (w["done"], w["total"]) if w["total"] else ""))
                 for k, i, w in r["items"]) or '<span class="small">–</span>'
             h.append('<tr><td><b>%s</b></td><td class="num">%s</td><td class="num small">%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>' % (
                 esc(r["name"]), esc(r["date"]), esc("" if r["state"] == "done" else ("%+d" % days) + " " + L["days"]), esc(r["milestone"]), wpl,
