@@ -63,6 +63,12 @@ releases:
       - {{ .Values.devBackend.namespace }}/postgresql
       - {{ .Values.devBackend.namespace }}/redis
       - {{ .Values.devBackend.namespace }}/minio
+    hooks:
+      # the finished Jobs of a release cannot be patched (their pod template is immutable): they go before an upgrade. Completed ones only, a running Job is left alone
+      - events: [presync]
+        showlogs: true
+        command: kubectl
+        args: [--context, "kind-{{ .Values.cluster.name }}", -n, "{{ $docs.namespace }}", delete, job, -l, "app.kubernetes.io/instance=docs", --field-selector, status.successful=1, --ignore-not-found]
     values: [values/docs.yaml.gotmpl]
 
   # Drive (WP-0005): the STARTX chart of lsn-drive, by digest. Its database, bucket and Keycloak client are made by the Jobs of
@@ -85,6 +91,11 @@ releases:
         showlogs: true
         command: kubectl
         args: [--context, "kind-{{ .Values.cluster.name }}", -n, "{{ .Values.devBackend.namespace }}", wait, --for=condition=complete, --timeout=300s, job/drive-prereq-db, job/drive-prereq-bucket, job/drive-prereq-client]
+      # the finished Jobs of a release cannot be patched (their pod template is immutable): they go before an upgrade. Completed ones only, a running Job is left alone
+      - events: [presync]
+        showlogs: true
+        command: kubectl
+        args: [--context, "kind-{{ .Values.cluster.name }}", -n, "{{ $drive.namespace }}", delete, job, -l, "app.kubernetes.io/instance=drive", --field-selector, status.successful=1, --ignore-not-found]
     values: [values/drive.yaml.gotmpl]
 
   # Messages (WP-0006): the STARTX chart of lsn-messages, by digest. Its database, bucket, Keycloak client and a small OpenSearch are made by
@@ -111,9 +122,9 @@ releases:
         showlogs: true
         command: kubectl
         args: [--context, "kind-{{ .Values.cluster.name }}", -n, "{{ $messages.namespace }}", rollout, status, deploy/opensearch, --timeout=300s]
-      # the Jobs of a release cannot be patched (their pod template is immutable): the previous ones go before an upgrade
+      # the finished Jobs of a release cannot be patched (their pod template is immutable): they go before an upgrade. Completed ones only, a running Job is left alone
       - events: [presync]
         showlogs: true
         command: kubectl
-        args: [--context, "kind-{{ .Values.cluster.name }}", -n, "{{ $messages.namespace }}", delete, job, -l, "app.kubernetes.io/instance=messages", --ignore-not-found]
+        args: [--context, "kind-{{ .Values.cluster.name }}", -n, "{{ $messages.namespace }}", delete, job, -l, "app.kubernetes.io/instance=messages", --field-selector, status.successful=1, --ignore-not-found]
     values: [values/messages.yaml.gotmpl]

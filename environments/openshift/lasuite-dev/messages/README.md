@@ -41,10 +41,11 @@ The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets
   resources with a fixed name and `ttlSecondsAfterFinished: 300`. While they still exist, an upgrade that changes their pod template (a new environment variable, a new chart) is refused: `Job.batch … is invalid:
   spec.template … field is immutable`, the release goes to `failed` and some workloads were already rolled. The way out, done here: `oc delete job messages-backend-migrate` and `messages-backend-search-index`
   (they are finished, the chart recreates them), then the same `helm upgrade`. After the five minutes the Jobs are gone and nothing happens, which is why the upgrade of `lasuite-dev-messages` the day before went through.
-  **Proposed, not done (a task for the chart, C-task of WP-0013 if the team agrees)**: give the Jobs a name that carries a hash of their pod template (`messages-backend-migrate-<8 characters>`), so that a change makes a new Job
-  and the old one expires by itself. That keeps the order of the install (the Jobs are normal resources, applied with the rest) and needs no hook. Making them Helm hooks (`post-install,post-upgrade`,
-  `before-hook-creation`) would also work but runs them after the manifests are applied, and the ConfigMaps and Secrets of the chart would have to exist for a `pre-` hook. The Docs and Drive charts have the same fixed
-  Job names; not checked.
+  **Rule until v0.7: before a hand `helm upgrade`, delete the finished Jobs of the release** (`oc -n lasuite-dev-messages delete job -l app.kubernetes.io/instance=messages --field-selector status.successful=1`; completed
+  ones only, never a running Job). It stays valid until v0.7 recreates the dev Suites under the operator and the hand installs go away. Docs and Drive have the same fixed Job names, so the rule holds for them too
+  (`-l app.kubernetes.io/instance=<release>`; the three charts set that label on their Jobs, checked on the cluster with a server dry run on 2026-12-10).
+  **The charts keep fixed names on purpose** (decision of `lsn-main`, 2026-12-10): lsn-operator never patches a Job, it recreates it by render hash (see [WP-0006](../../../../docs/wp/WP-0006-messages-helm-chart.md#jobs-and-upgrades)),
+  and a name with a hash of the pod template would widen the gap with upstream, change the operator goldens and drop the Argo CD `Replace=true,Force=true` semantics upstream relies on.
 
 - **The OpenSearch operator (3.0.0) creates the bootstrap pod `opensearch-bootstrap-0` only at the first reconcile.** The cluster was applied before the ServiceAccount `opensearch` and its SCC grant existed:
   the StatefulSet could not create its pod, the bootstrap pod was never created afterwards, and `opensearch-nodes-0` waited for ever for the cluster manager `opensearch-bootstrap-0` ("cluster-manager not
@@ -54,7 +55,7 @@ The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets
   the `migrate` Job. On a first install the scheduler process failed on `django_celery_beat_crontabschedule` (`UndefinedTable`), the worker around it stayed `Running` and Ready, and no periodic task ran (no
   `process-pending-reindex`, so a delivered mail was never indexed). `oc rollout restart deploy/messages-worker-beat` after the `migrate` Job fixes it. Chart `0.1.0-startx.6` fixes it: the beat has an init container
   `wait-for-migrations` that waits for `manage.py migrate --check` (`lsn-messages` `d54f45eb`). With startx.5, restart the beat by hand after the first install. Proven on the dev platform on 2026-12-09: upgraded from startx.5, the beat pod's init container ends after one try (schema already up to date) and the scheduler sends `process-pending-reindex`; the wait itself was run against a fake failing `migrate --check` under `dash`, not against a real empty database.
-- **Upgrade with `helm upgrade ... --reset-then-reuse-values`, not `--reuse-values`.** `--reuse-values` keeps the old values of a whole map such as `workers` and drops the defaults a new chart version adds: the first upgrade to startx.6 rendered no `wait-for-migrations` init container until it was redone with `--reset-then-reuse-values` (Helm 3.14 or later). Delete the old Jobs of the release first, and set the source range of the NLB with `--set-json` if the values do not hold it.
+- **Upgrade with `helm upgrade ... --reset-then-reuse-values`, not `--reuse-values`.** `--reuse-values` keeps the old values of a whole map such as `workers` and drops the defaults a new chart version adds: the first upgrade to startx.6 rendered no `wait-for-migrations` init container until it was redone with `--reset-then-reuse-values` (Helm 3.14 or later). Delete the finished Jobs of the release first (rule above), and set the source range of the NLB with `--set-json` if the values do not hold it.
 
 ## Search on the shared OpenSearch (v0.6 gate, 2026-12-10)
 

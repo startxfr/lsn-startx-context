@@ -101,6 +101,19 @@ Reconciled with the Notes on 2026-12-09: a ticked task is shown in the Progress 
 
 The effort is estimated at about 10–14 person-days for this scope.
 
+## Jobs and upgrades
+
+Found on `lasuite-dev-allinone` (2026-12-10): a `helm upgrade` that changes the pod template of a Job still inside its `ttlSecondsAfterFinished` is refused (`spec.template: field is immutable`).
+The Jobs of the three charts (Docs `migrate`, `createsuperuser`, `jwt-keys`, `init-db`; Drive `migrate`, `createsuperuser`, `configure-wopi`; Messages `migrate`, `search-index`, `createsuperuser`) have fixed names.
+
+- **The operator never hits it.** `internal/apply` removes the TTL, stamps the Job with the hash of its render (`lasuite.startx.fr/render-hash`) and, when the hash changes, deletes the Job and creates it again;
+  it never patches one. Prune deletes a Job that a render drops (only if it carries the label of the app), once every phase is done.
+- **So the charts keep fixed names on purpose.** A name with a hash of the pod template would widen the gap with upstream, change the operator goldens and drop the `Replace=true,Force=true`
+  semantics upstream relies on (Argo CD). Decision of `lsn-main`, 2026-12-10.
+- **Where Helm still drives** (hand installs of `lasuite-dev` until v0.7, kind): delete the finished Jobs before the upgrade. On kind a presync hook of each release does it
+  (`kubectl delete job -l app.kubernetes.io/instance=<release> --field-selector status.successful=1`, completed Jobs only); by hand, see the READMEs of `environments/openshift/lasuite-dev/{messages,drive}`.
+  A Job that failed (backoff exhausted) is not completed: delete it by hand.
+
 ## Audit (2026-12-09)
 
 Read on the fork `lsn-messages` at `b8602af0` (the commit audited in [messages.md](../analysis/openshift-readiness/messages.md); nothing has been synced since) plus the WP-0009 change (`7d49b314`),

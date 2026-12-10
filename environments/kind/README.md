@@ -116,7 +116,7 @@ Backends in namespace `lasuite-dev` (the platform namespace of the dev layout, [
   the beat, no spam filter. There is no LoadBalancer on kind: the inbound SMTP server is reached with `kubectl --context kind-lsn -n lasuite-dev-messages port-forward svc/messages-pymta 2525:25`, then any SMTP client on `localhost:2525`
   (a mailbox must exist in the database: the domain `messages.127.0.0.1.nip.io`, created in a Django shell or by the admin).
   Memory (measured 2026-12-09 on the workstation, working sets): about **2.1 GiB** for the namespace `lasuite-dev-messages` (OpenSearch 0.9 GiB, backend 0.5, worker 0.36, beat 0.26, pymta 0.04, frontend 0.01),
-  and the kind node container went from 6.3 to 8.9 GiB with Messages up. The Jobs of the release are deleted by a presync hook before each upgrade (their pod template cannot be patched).
+  and the kind node container went from 6.3 to 8.9 GiB with Messages up. The finished Jobs of the release are deleted by a presync hook before each upgrade (their pod template cannot be patched); the Docs and Drive releases have the same hook, and a running Job is never deleted.
   The secrets are in the top-level `envVars` of `values/messages.yaml.gotmpl`, not under `backend`: the workers and the Jobs read the top-level ones, a pod reads only its own component's.
 - **Docs chart source** (`docs.chartSource` in `versions.yaml`). `startx` (default): the chart of `lsn-docs` `devel`, published as OCI on
   `quay.io/startx_lsn/charts/docs` ([ADR-0015](../../docs/adr/ADR-0015-startx-artifact-registry.md), WP-0004), pinned by version
