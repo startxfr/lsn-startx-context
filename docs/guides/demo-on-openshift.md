@@ -12,9 +12,13 @@ lsn-operator before. Names such as `apps.example.com` are placeholders: replace 
 > `--dry-run`, and the prerequisites come from the STARTX lab. The whole demo has **not been run end to end
 > yet**. An earlier version of the demo (suite release `2027.1.0-alpha.2`, its own OpenSearch) was deployed on
 > the STARTX lab cluster and worked. On 2026-12-10 the version written here (lsn-operator `v0.6`, the OpenSearch
-> that the operator runs) was applied over it, in place: the `Suite` and Docs are on `2027.1.0-alpha.3` with every
-> condition `True`, `demo-opensearch` runs, and Messages reads `demo-messages-search`. The sign-in of the demo
-> user to Messages has not been checked, and a clean install of this version has not been run. Treat a step that does not match what you see as a bug in the guide, and report it.
+> that the operator runs) was applied over it, in place, and then again with the suite release `2027.1.0-alpha.4`
+> and the charts Drive `1.2.0-startx.5` and Messages `0.1.0-startx.10`: the `Suite` and Docs are on
+> `2027.1.0-alpha.4` with every condition `True`, `demo-opensearch` runs, Messages reads `demo-messages-search`,
+> the three backends run `SESSION_ENGINE=cached_db` and the `OIDC_OP_URL` of the realm `demo`, and the script
+> found the Messages mailbox of the demo user, so that user has signed in to Messages once. The global logout of
+> the three apps has been proven on the all-in-one `Suite` of the lab with the same releases, but **not traced on
+> the demo itself**, and a clean install of this version has not been run. Treat a step that does not match what you see as a bug in the guide, and report it.
 
 ## What you get
 
