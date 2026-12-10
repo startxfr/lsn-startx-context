@@ -9,8 +9,7 @@ lsn-operator before. Names such as `apps.example.com` are placeholders: replace 
 
 > **Status.** The guide follows the scripts of [environments/openshift/demo](../../environments/openshift/demo/README.md)
 > ([WP-0013](../wp/WP-0013-single-sign-on-and-global-logout.md), L2). **The text below describes the demo for lsn-operator
-> `v0.7`, where the `Suite` creates Docs, Drive and Messages itself; that version has not run yet** (`bash -n`, a dry
-> run and the preflight pass). The runs reported next were made with the previous version of the folder, for operator
+> `v0.7`, where the `Suite` creates Docs, Drive and Messages itself; that version has run once on the STARTX lab on 2026-12-10, in place over a demo made with `v0.6` (operator `v0.7.0-rc.1`: the `Suite` on `2027.1.0-alpha.5` with every condition `True`, `AppsReady` included, the three apps answering 200), and a clean install of it has not run yet**. The runs reported next were made with the previous version of the folder, for operator
 > `v0.6`, where Drive and Messages were installed with Helm. A demo made with `v0.6` is moved by the steps of
 > [Upgrade a demo made with operator v0.6](../../environments/openshift/demo/README.md#upgrade-a-demo-made-with-operator-v06). **A clean install has been run end to end on
 > the STARTX lab cluster on 2026-12-10** (lsn-operator `v0.6.0`, suite release `2027.1.0-alpha.4`): `make demo-destroy`
@@ -360,7 +359,7 @@ From the README of the demo, "What was tested", and from the scripts:
 
 - **Tested on one cluster, with the version for operator `v0.6`.** A clean install, `make demo-destroy` then
   `make demo-deploy`, ran on the STARTX lab on 2026-12-10 (see the status at the top). The version for `v0.7` needs
-  lsn-operator `v0.7` or later and has not run yet; a demo made with `v0.6` is moved by the README of the demo
+  lsn-operator `v0.7` or later; it ran once, in place over a demo made with `v0.6`, and not yet as a clean install; a demo made with `v0.6` is moved by the README of the demo
   ([Upgrade a demo made with operator v0.6](../../environments/openshift/demo/README.md#upgrade-a-demo-made-with-operator-v06)).
   To move a demo deployed by the version before `v0.6` (its own OpenSearch in `lasuite-demo-suite`) without a destroy, run
   `make demo-deploy` again (done on the STARTX lab on 2026-12-10, exit 0). The script does not remove the old
