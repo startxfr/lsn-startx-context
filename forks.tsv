@@ -10,3 +10,4 @@ lsn-people	suitenumerique/people	startxfr/lsn-people	main
 lsn-conversations	suitenumerique/conversations	startxfr/lsn-conversations	main
 lsn-messages	suiteterritoriale/messages	startxfr/lsn-messages	main
 lsn-django-lasuite	suitenumerique/django-lasuite	startxfr/lsn-django-lasuite	main
+lsn-file-scanner	suitenumerique/file-scanner	startxfr/lsn-file-scanner	main
