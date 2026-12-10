@@ -34,3 +34,4 @@ ADR pointing to them ([rule R7](../rules.md#r7-adrs-and-work-packages-live-here-
 | [ADR-0022](ADR-0022-single-sign-on-and-global-logout.md) | Single sign-on and global logout across the apps of a Suite | accepted | 2026-12-09 |
 | [ADR-0023](ADR-0023-release-cadence-from-v0-7.md) | Release cadence and gates from v0.7 | accepted, amended 2026-12-10 (patch gates) | 2026-12-10 |
 | [ADR-0024](ADR-0024-lsn-socle.md) | `lsn-socle`: the infrastructure layer under the suite (OpenTofu, Ansible) | accepted | 2026-12-10 |
+| [ADR-0025](ADR-0025-docs-keeps-a-file-on-unknown-verdict.md) | Docs keeps a file when the scan verdict is unknown | accepted | 2026-12-11 |
