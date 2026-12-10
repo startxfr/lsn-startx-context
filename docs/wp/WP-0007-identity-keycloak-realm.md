@@ -1,6 +1,6 @@
 # WP-0007: Keycloak realm and ProConnect brokering
 
-- Status: in progress (started 2026-12-08, needed by `v0.5`, 2027-01-08, WP-0010; the ProConnect part moved to `v0.8` on 2026-12-09, first planned for `v0.6`, then to `v0.11` on 2026-12-10)
+- Status: in progress (started 2026-12-08, needed by `v0.5`, 2027-01-08, WP-0010; the ProConnect part is in `v0.11` by the user decision of 2026-12-10; planned for `v0.6`, then moved to `v0.8` on 2026-12-09)
 - Owner: Christophe Larue; work done by lsn-assist (Claude session, coordinated by lsn-main)
 - Created: 2026-12-07 · Updated: 2026-12-09
 - Related: [ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md),

@@ -238,7 +238,7 @@ and the pull requests are opened by hand (rule R5).
   - `v0.7.0`: released 2026-12-10, eight days ahead of the plan (Fri 2026-12-18). The `Suite` creates and owns the `Docs`, `Drive` and `Messages` resources
     ([operator ADR-0017](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0017-suite-composition.md), operator WP-0005 S0–S7), with app values on the `Suite` and on the app, the
     Secret `<app>-values`, `AppsReady` and `status.apps`; Messages gets `DRIVE_BASE_URL`; Messages inbound mail stays off until `v0.9`; suite release `2027.1.0-alpha.5` (Docs `6.1.1-startx.12`,
-    Drive `1.2.0-startx.6`, Messages `0.1.0-startx.11`, images unchanged, `minOperatorVersion` 0.7.0, not enforced before `v0.10`). Release candidate `v0.7.0-rc.1` came first (InstallPlan `install-phrfv`).
+    Drive `1.2.0-startx.6`, Messages `0.1.0-startx.11`, images unchanged, `minOperatorVersion` 0.7.0, not enforced before `v0.10`). Release candidate `v0.7.0-rc.1` came first (InstallPlan `install-phrfv`). Tag on lsn-operator `5512a85`.
     - Release run 48573135056; the GitHub release is not a pre-release; cosign v3 verification passed for the three images (`lsn-operator@sha256:7f4dc8d7…`, bundle `0e9d3151…`, catalog `f0e279bc…`).
     - SNO: OLM upgrade `v0.7.0-rc.1` → `v0.7.0` (InstallPlan `install-mrfrh`, CSV `Succeeded`); every `Suite` `Available` with `AppsReady`, no operator error, Keycloak not restarted, the app pods not rolled.
       The gate is in [v0.7-gate.md](../../environments/openshift/lasuite-dev/v0.7-gate.md); the demo moved in place with its data kept ([demo README](../../environments/openshift/demo/README.md#what-was-tested)).
@@ -271,5 +271,7 @@ and the pull requests are opened by hand (rule R5).
     `v1.2`, Conversations, Dictaphone, Collabora and ClamAV for Messages form `v1.3`. `v2.0.0` has no date.
   - lsn-operator closed its WP-0003 and WP-0004 (done in `v0.6.0` and `v0.7.0`) and moved their open tasks to its WP-0005 and WP-0007 and to three new WPs: WP-0008 (ProConnect, `v0.11`), WP-0009 (managed object storage, `v0.12`) and WP-0010 (hardening before `v1.0`, `v0.12`). Column 4 of the table cites them as "operator WP-NNNN"; **operator WP-0010 is not this WP-0010**.
   - The phases A to C of the first table were rewritten to this calendar; `scripts/lsn-progress-html.py` reads them and reads no row without a date.
+- The v0.8 plan rests on the [study of 2026-12-10](../analysis/v0.8-filescanner-and-networkpolicies.md) (FileScanner wiring, flows of the NetworkPolicies); the gate page will be
+  `environments/openshift/lasuite-dev/v0.8-gate.md`.
 - Waves are milestones, not OLM channels (see [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md)).
 - The content of the minors is a plan. Adjust it in this WP as the work shows what fits.
