@@ -37,6 +37,15 @@ The STARTX Messages chart, installed by hand until operator v0.7, on the Secrets
 
 ## Pitfalls found on the dev platform
 
+- **A chart upgrade within five minutes of the previous run fails on the finished Jobs** (found on `lasuite-dev-allinone`, 2026-12-10). The Jobs `messages-backend-migrate` and `messages-backend-search-index` are ordinary
+  resources with a fixed name and `ttlSecondsAfterFinished: 300`. While they still exist, an upgrade that changes their pod template (a new environment variable, a new chart) is refused: `Job.batch … is invalid:
+  spec.template … field is immutable`, the release goes to `failed` and some workloads were already rolled. The way out, done here: `oc delete job messages-backend-migrate` and `messages-backend-search-index`
+  (they are finished, the chart recreates them), then the same `helm upgrade`. After the five minutes the Jobs are gone and nothing happens, which is why the upgrade of `lasuite-dev-messages` the day before went through.
+  **Proposed, not done (a task for the chart, C-task of WP-0013 if the team agrees)**: give the Jobs a name that carries a hash of their pod template (`messages-backend-migrate-<8 characters>`), so that a change makes a new Job
+  and the old one expires by itself. That keeps the order of the install (the Jobs are normal resources, applied with the rest) and needs no hook. Making them Helm hooks (`post-install,post-upgrade`,
+  `before-hook-creation`) would also work but runs them after the manifests are applied, and the ConfigMaps and Secrets of the chart would have to exist for a `pre-` hook. The Docs and Drive charts have the same fixed
+  Job names; not checked.
+
 - **The OpenSearch operator (3.0.0) creates the bootstrap pod `opensearch-bootstrap-0` only at the first reconcile.** The cluster was applied before the ServiceAccount `opensearch` and its SCC grant existed:
   the StatefulSet could not create its pod, the bootstrap pod was never created afterwards, and `opensearch-nodes-0` waited for ever for the cluster manager `opensearch-bootstrap-0` ("cluster-manager not
   discovered yet", then a failed startup probe). Nothing in the status says so. The way out, while the cluster holds no data: `oc delete opensearchcluster opensearch`, delete the PVC

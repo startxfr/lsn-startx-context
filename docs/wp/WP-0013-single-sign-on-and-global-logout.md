@@ -88,13 +88,16 @@ Charts and forks (lsn-assist; gitmoji, sign-off; each published chart pinned on 
   - Check that the mobile session handoff and the custom logout views still work with `cached_db`.
   - The chart sets the engine and silent login with the `keycloak` preset.
 - [ ] **C4, `clearsessions`.** Each chart gets a `CronJob` (daily by default) running `python manage.py clearsessions` whenever the session engine is database-backed. Without it, the session table only grows.
-- [ ] **C5, the `sid` check** on the lab.
-  - Does `session["oidc_sid"]` get a value with Keycloak?
-  - If not, a back-channel logout from one device deletes every session of the user. Record it.
-  - Write the upstream issue and fix for `suitenumerique/django-lasuite`: read `sid` from the ID token. Prepare the fix in the fork `lsn-django-lasuite`
-    (a branch on its `devel`, with tests). The user opens the issue and the pull request, under WP-0011 (rules R1, R5, R6).
-  - Do **not** ship a fork build of the library to the apps for this gap: that means rebuilding every app image. Ship from the fork only for a security flaw
-    or a change we cannot avoid (user decision of 2026-12-09). Until upstream releases the fix, the behaviour is documented as a known limitation.
+- [x] **C5, the `sid` check** on the lab. **Gap confirmed on 2026-12-10**, on Drive and Messages of `lasuite-dev-allinone`, with Keycloak `26.6.9`:
+  - The logout token **has a `sid`** (the Drive log prints it: "Back-channel logout successful for sub=…, sid=…").
+  - But django-lasuite stores `self._token_info.get("sid")`, the **token endpoint response**, which has no `sid`: the claim is in the ID token. So `session["oidc_sid"]` is `None` in every session, while the
+    stored ID token of the same session has a `sid` claim. Read in the Django shell of both backends.
+  - With no `sid` in the session, `logout_user_sessions` takes its "delete all the sessions of the user" branch. **One sign-out ends every session of the user in that app.** Proven on Drive with two cookie
+    jars for `docs1`: the sign-out of session A at Drive ended the Drive session of B, whose Keycloak session was still alive (trace in [allinone/README.md](../environments/openshift/lasuite-dev/allinone/README.md#applied-on-2026-12-10-v06-gate-step-5)).
+  - **The fix is ready in the fork, in no image**: `lsn-django-lasuite` `devel`, commit `eea37d1` (the `sid` comes from the verified ID token claims, with the token response as a fallback), five tests (three fail without
+    the change), `ruff` clean, the whole `tests/oidc_login` passes (195). `upstream/main` of django-lasuite (`d97654b`, 2026-12-09) still has the line. No fork build of the library is made: the gap stays a known limitation
+    in `v0.6`, as [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md) decided.
+  - **Still to do, by a person**: the upstream issue and pull request, from the fork `main` after `lsn-promote` (rules R1, R5, R6), once the team has decided it here under [WP-0011](WP-0011-upstream-contributions.md).
 - [ ] **C6, refresh-token side effect.** django-lasuite's `RefreshOIDCAccessToken` overwrites the stored ID token with `None` after a refresh, which turns the next logout into a local-only one. No STARTX chart enables that middleware: keep it off, and note it in the guides.
 
 Lab and demo (lsn-assist; SNO `KUBECONFIG=~/.kube/lsnsno.kubeconfig` only):
@@ -147,12 +150,15 @@ Guides (lsn-documentaliste):
 ## Upstream contribution
 
 - `suitenumerique/docs`, `suitenumerique/drive`, `suiteterritoriale/messages`: a configurable session engine for Drive and Messages, and the chart values. They are candidates for [WP-0011](WP-0011-upstream-contributions.md), after `v1.0.0`.
-- `suitenumerique/django-lasuite`: the `sid` fix if C5 confirms the gap. That is an issue first, written here and opened by a person (rules R1, R5).
+- `suitenumerique/django-lasuite`: the `sid` fix (C5 confirmed): commit `eea37d1` of the fork, an issue first, written here and opened by a person (rules R1, R5). Candidate for WP-0011; the team decision is to be recorded here.
+- `suiteterritoriale/messages`: the setting `OIDC_OP_URL`, which is **missing on upstream `main`** (`f52d4c41`, 2026-12-09, checked): django-lasuite reads `settings.OIDC_OP_URL` to validate every back-channel logout
+  token, so with upstream Messages the endpoint fails with an `AttributeError` and answers 400 whatever the configuration. Fork commit `d91796e3` (the setting, a test), found on the lab on 2026-12-10. Second
+  candidate for WP-0011, small and independent of the session engine; Docs and Drive define it already.
 
 ## Notes
 
 - Study of 2026-12-09, read from the code. The facts and their file references are in [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md). Three of them are not verified on a lab yet:
-  - `sid` in the token answer of Keycloak;
+  - `sid` in the token answer of Keycloak (**checked on 2026-12-10**: it is not there, it is in the ID token, see C5);
   - the Keycloak default for `frontchannelLogout` on clients created through the Admin API;
   - Drive's runtime `mozilla-django-oidc`.
 - Silent login per app:

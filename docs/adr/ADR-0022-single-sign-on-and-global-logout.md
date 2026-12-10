@@ -25,7 +25,7 @@ A user who signs in to one app of a tenant should be signed in to its other apps
   (`/api/v1.0/backchannel-logout/`), but it only works with database sessions: Docs uses cache sessions by default (configurable), Drive and Messages hard-code
   cache sessions (Redis), and lsn-operator registers no back-channel URL on the clients. No app implements front-channel logout.
 - **Precision of the back-channel logout.** django-lasuite finds the session by `sid`, read from the token endpoint answer where Keycloak most likely does not put it
-  (Keycloak puts `sid` in the ID token); it then falls back to `sub` and deletes **every** session of that user in the app. Not verified on a lab yet.
+  (Keycloak puts `sid` in the ID token); it then falls back to `sub` and deletes **every** session of that user in the app. **Verified on the lab on 2026-12-10** (see the consequences).
 - **Ownership of a realm.** The operator tags its realms and clients `lasuite.startx.fr/managed: "true"`, without naming the owning `Suite`: two `Suite`s that set the
   same `spec.identity.realm` would both reconcile it, undo each other's clients, and either one could delete it.
 - **Apps outside the `Suite`.** Drive and Messages are installed by hand until `v0.7`, and a customer may add another OIDC app. They need a client in the `Suite`
@@ -71,7 +71,9 @@ User decisions of 2026-12-09, all for `v0.6`:
 - Good: back-channel logout is the OIDC standard and already in django-lasuite; ProConnect brokering (`v0.8`) keeps working, since the apps only talk to Keycloak.
 - Good: the owner tag closes the shared-realm hole found in `v0.5`.
 - Bad: database sessions add a write per session change and need `clearsessions` on a schedule; Drive and Messages carry a fork change until upstream takes it.
-- Bad: until the `sid` fix, signing out on one device signs the user out on all their devices, in every app of the `Suite`.
+- Bad: until the `sid` fix, signing out on one device signs the user out on all their devices, in every app of the `Suite`. **Proven on 2026-12-10** on Drive with two sessions of one user: the logout token
+  has a `sid`, but `oidc_sid` is `None` in every session (the library reads it from the token endpoint response; it is a claim of the ID token). The fix is ready in the fork `lsn-django-lasuite`
+  (commit `eea37d1`), proposed upstream through WP-0011, and is in **no image**: the gap is accepted in `v0.6`, as decided above.
 - Bad: no SSO between `Suite`s, by design; the dev lab shows SSO only in its all-in-one `Suite`.
 - Bad: a logout started at ProConnect does not reach Keycloak unless ProConnect calls it back; out of scope here (WP-0007, `v0.8`).
 - Bad, handled (found 2026-12-09 while writing the e2e): the back-channel logout needs Keycloak to trust the certificate of each app, which it calls at its
