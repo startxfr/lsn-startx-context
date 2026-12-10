@@ -19,7 +19,7 @@ lsn-operator before. Names such as `apps.example.com` are placeholders: replace 
 > found the Messages mailbox of the demo user, so that user has signed in to Messages once. The global logout of
 > the three apps has been proven on the all-in-one `Suite` of the lab and traced on the demo itself (a logout
 > started at Docs: back-channel `204` from the three apps, then `401` for both sessions), the user checked Docs, Drive and
-> Messages in a browser on the demo, and a clean install of this version has not been run. Treat a step that does not match what you see as a bug in the guide, and report it.
+> Messages in a browser on the demo, and a clean install of this version has not been run. The tested operator version is `v0.6.0`: the demo ran on `v0.6.0-rc.2`, and after the lab moved to `v0.6.0` its hosts still answered 200. Screenshots of the demo and of the console are in [docs/assets/v0.6/](../assets/v0.6/README.md). Treat a step that does not match what you see as a bug in the guide, and report it.
 
 ## What you get
 

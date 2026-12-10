@@ -32,7 +32,7 @@ Still open: DNS for inbound mail from the Internet (step 5, only if the lab doma
 
 The `v0.5` gate is closed ([v0.5-gate.md](v0.5-gate.md), steps 1 to 10): the three browser sign-ins as `docs1` on the realms of the operator were done, so the Drive and Messages sign-in rows above hold on the managed Keycloak.
 
-State on 2026-12-10: lsn-operator **v0.6.0-rc.2** runs on the SNO (the `v0.6` gate is in progress: [v0.6-gate.md](v0.6-gate.md)). Next: the rest of the `v0.6` gate, then `v0.6.0` ([WP-0010](../../../docs/wp/WP-0010-release-roadmap.md)).
+State on 2026-12-10: lsn-operator **v0.6.0** runs on the SNO (OLM upgrade from `v0.6.0-rc.2`, InstallPlan `install-jpgwc`); the `v0.6` gate is closed ([v0.6-gate.md](v0.6-gate.md), steps 1 to 8). Next: `v0.7` ([WP-0010](../../../docs/wp/WP-0010-release-roadmap.md)).
 
 ## Known behaviour: API outages during certificate rotation
 
