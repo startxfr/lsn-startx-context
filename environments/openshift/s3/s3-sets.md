@@ -10,7 +10,7 @@ Nothing here is run by Claude, and Claude never handles a key ([README](README.m
 | CORS (`PUT`, `ETag` exposed) | drive and messages only, for `https://drive-aio.apps.lsnsno.startx.fr` and `https://messages-aio.apps.lsnsno.startx.fr` | the same for `drive-demo` and `messages-demo` |
 | IAM user | the existing `lsnsno-s3` | a new `lsnsno-s3-demo` |
 | IAM policy | one **managed** policy `startx-lsnsno-aio-access` for the three buckets, attached to the user | one managed policy `startx-lsnsno-demo-access`, attached to its user |
-| Secret `lasuite-s3` | in `lasuite-dev-allinone`, copied from `lasuite-dev-docs` (same user, same key; that namespace was retired on 2026-12-10, so use `--new-key` or `COPY_FROM=<a namespace that holds the Secret>`) | in `lasuite-demo-suite` (the namespace of the Suite), with a new key of `lsnsno-s3-demo` |
+| Secret `lasuite-s3` | in `lasuite-dev-allinone`, with a new key of `lsnsno-s3` (or copied from a namespace named in `COPY_FROM`: same user, same key) | in `lasuite-demo-suite` (the namespace of the Suite), with a new key of `lsnsno-s3-demo` |
 | Lifetime | kept with the lab | created once; `make demo-destroy` empties the buckets and never deletes them |
 
 Why a managed policy, not three more inline ones: IAM inline policies of a user share a 2048-character limit (white space not counted). The three dev policies take about 1300 characters, a grouped policy
@@ -32,7 +32,7 @@ export AWS_PROFILE=<your profile>
 
 - The key goes from `aws` into `oc` through a pipe: not printed, not in a file, not in a process list. The script sets `KUBECONFIG=~/.kube/lsnsno.kubeconfig` itself.
 - If the namespace of the Secret does not exist yet (`lasuite-dev-allinone` or `lasuite-demo-suite` come with the Suite or `make demo-deploy`), it tells you and stops after the buckets: run it again with `--secret-only` later.
-- It can be run again: buckets and the policy are updated, an existing Secret is left alone. `--rotate` (demo) replaces the key; `--new-key` (aio) creates a new key of `lsnsno-s3` instead of copying the Secret; `--no-secret` skips the Secret.
+- It can be run again: buckets and the policy are updated, an existing Secret is left alone. `--rotate` (demo) replaces the key; for `aio` the Secret holds a new key of `lsnsno-s3` unless `COPY_FROM=<namespace>` names a namespace that holds the Secret to copy (`--new-key` forces a new key even then); `--no-secret` skips the Secret.
 - Other names or domain: `PREFIX=... IAMUSER=... DOMAIN=... NAMESPACE=... ./create-s3-set.sh demo`.
 
 ## Option B: the consoles
@@ -66,13 +66,15 @@ Per bucket, follow steps 1 to 3 of [backup-bucket.md](backup-bucket.md) with the
 
 **The Secret `lasuite-s3`** (keys `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`), with `KUBECONFIG=~/.kube/lsnsno.kubeconfig`:
 
-- **aio**, copy the existing one (no key is typed or shown):
+- **aio**, copy an existing one, if a namespace still holds it (no key is typed or shown; `<namespace>` is that namespace):
 
   ```bash
-  oc -n lasuite-dev-docs get secret lasuite-s3 -o json \
+  oc -n <namespace> get secret lasuite-s3 -o json \
     | python3 -c 'import json,sys; s=json.load(sys.stdin); print(json.dumps({"apiVersion":"v1","kind":"Secret","metadata":{"name":"lasuite-s3","namespace":"lasuite-dev-allinone"},"type":s.get("type","Opaque"),"data":s["data"]}))' \
     | oc apply -f -
   ```
+
+  Otherwise create a new access key of `lsnsno-s3` (IAM, *Users*, `lsnsno-s3`, *Security credentials*, *Create access key*; a user has two keys at most) and store it as for the demo below, in `lasuite-dev-allinone`.
 
 - **demo**, with the new key on screen, in the OpenShift console (project `lasuite-demo-suite`, *Workloads*, *Secrets*, *Create*, *Key/value secret*, name `lasuite-s3`), or with prompts:
 

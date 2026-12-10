@@ -11,17 +11,20 @@
 #     --dry-run      print the commands that would run, run none
 #     --secret-only  do not touch AWS buckets or IAM: only (re)create the Secret in the namespace (use it once the namespace exists)
 #     --no-secret    buckets and IAM only
-#     --rotate       demo only: replace the access key of the demo user (new key stored first, old keys deleted after)
+#     --rotate       replace the access key of the user (new key stored first, old keys deleted after): for `demo`, and for `aio` when `lsnsno-s3` already has two keys (AWS allows two) -
+#                    then the OLDEST key of that shared user is deleted, check first what still uses it
+#     --new-key      aio only: create a new key even when COPY_FROM is set
 # What each set is (change with the variables below):
 #   aio   buckets startx-lsnsno-aio-{docs,drive,messages}; IAM user `lsnsno-s3` (the existing one of the dev buckets, it must exist) with ONE managed
 #         policy startx-lsnsno-aio-access (the three inline policies of the dev buckets leave no room for three more under the 2048-character limit);
-#         CORS (PUT) for https://drive-aio.<DOMAIN> and https://messages-aio.<DOMAIN>; Secret `lasuite-s3` in `lasuite-dev-allinone`, COPIED
-#         from the one of `lasuite-dev-docs` (the same user, so the same key); with --new-key a new key of the user is created instead.
+#         CORS (PUT) for https://drive-aio.<DOMAIN> and https://messages-aio.<DOMAIN>; Secret `lasuite-s3` in `lasuite-dev-allinone`, with a NEW access key of
+#         `lsnsno-s3` (the default since 2026-12-10, when the namespace that held the old Secret was retired: a user has two keys at most, see --rotate). With COPY_FROM=<namespace>
+#         set, the Secret is COPIED from the one of that namespace instead (the same user, so the same key); --new-key forces a new key even then.
 #   demo  buckets startx-lsnsno-demo-{docs,drive,messages}; its own IAM user `lsnsno-s3-demo` (created) with the managed policy
 #         startx-lsnsno-demo-access; CORS for https://drive-demo.<DOMAIN> and https://messages-demo.<DOMAIN>; Secret `lasuite-s3` in `lasuite-demo-suite`
 #         with a NEW key of that user.
 # Environment (defaults in brackets): REGION [eu-north-1]  DOMAIN [apps.lsnsno.startx.fr]  KUBECONFIG [~/.kube/lsnsno.kubeconfig for `aio`]
-#   PREFIX, IAMUSER, NAMESPACE, COPY_FROM (namespace to copy the aio Secret from, [lasuite-dev-docs], a namespace retired on 2026-12-10: when it is gone, use --new-key or set COPY_FROM) can be overridden.
+#   PREFIX, IAMUSER, NAMESPACE, COPY_FROM (namespace to copy the aio Secret from, [none: a new key]) can be overridden.
 #   The lab defaults (PREFIX startx-lsnsno-demo, DOMAIN apps.lsnsno.startx.fr, KUBECONFIG) are for the STARTX lab only. S3 bucket names are global to AWS: for `demo` on any other
 #   cluster, PREFIX (a name nobody else uses), DOMAIN (the router wildcard domain of the cluster) and KUBECONFIG must be set explicitly, and the script prints them and asks for
 #   confirmation (CONFIRM=yes to skip). `demo` uses the lab defaults only when KUBECONFIG points at the lab cluster (https://api.lsnsno.startx.fr:6443).
@@ -33,7 +36,7 @@ CHECK=0 DRY=0 SECRETONLY=0 NOSECRET=0 ROTATE=0 NEWKEY=0
 for a in "$@"; do
   case $a in
     --check) CHECK=1 ;; --dry-run) DRY=1 ;; --secret-only) SECRETONLY=1 ;; --no-secret) NOSECRET=1 ;; --rotate) ROTATE=1 ;; --new-key) NEWKEY=1 ;;
-    -h|--help) sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $a (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -42,7 +45,7 @@ case $SET in
   demo) PREFIX=${PREFIX:-};                   IAMUSER=${IAMUSER:-lsnsno-s3-demo}; CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-demo-suite};   HOSTSUFFIX=demo ;;
   *) echo "usage: $0 aio|demo [--check|--dry-run|--secret-only|--no-secret|--rotate|--new-key]" >&2; exit 2 ;;
 esac
-REGION=${REGION:-eu-north-1}; COPY_FROM=${COPY_FROM:-lasuite-dev-docs}
+REGION=${REGION:-eu-north-1}; COPY_FROM=${COPY_FROM:-}
 LAB_SERVER=https://api.lsnsno.startx.fr:6443
 if [ "$SET" = demo ]; then
   # the demo set: the lab defaults only on the lab cluster; anywhere else the names must be given
@@ -172,10 +175,10 @@ fi
 
 if [ "$NOSECRET" = 1 ]; then say "3. Secret skipped (--no-secret)"; exit 0; fi
 say "3. Secret $SECRET in $NAMESPACE (the key is piped, never printed)"
-if [ "$DRY" = 1 ]; then echo "   [dry-run] $( [ "$SET" = aio ] && [ "$NEWKEY" = 0 ] && echo "copy the Secret of $COPY_FROM" || echo "aws iam create-access-key | oc create secret" ) into $NAMESPACE"; exit 0; fi
+if [ "$DRY" = 1 ]; then echo "   [dry-run] $( [ "$SET" = aio ] && [ "$NEWKEY" = 0 ] && [ -n "$COPY_FROM" ] && echo "copy the Secret of $COPY_FROM" || echo "aws iam create-access-key | oc create secret" ) into $NAMESPACE"; exit 0; fi
 if ! oc_found namespace "$NAMESPACE"; then echo "   the namespace $NAMESPACE does not exist yet: create it (or let the platform create it), then run again with --secret-only"; exit 0; fi
 if secret_exists && [ "$ROTATE" = 0 ]; then ok "Secret $NAMESPACE/$SECRET already exists: left alone (--rotate for the demo user)"; exit 0; fi
-if [ "$SET" = aio ] && [ "$NEWKEY" = 0 ]; then
+if [ "$SET" = aio ] && [ "$NEWKEY" = 0 ] && [ -n "$COPY_FROM" ]; then
   oc_found -n "$COPY_FROM" secret "$SECRET" || { echo "   the Secret $SECRET of $COPY_FROM, the source of the copy, does not exist: stop (or use --new-key)" >&2; exit 1; }
   oc -n "$COPY_FROM" get secret "$SECRET" -o json | python3 -c '
 import json,sys
