@@ -5,6 +5,8 @@ Assets to install and test the infrastructure operators of the suite on OpenShif
 [ADR-0010](../../docs/adr/ADR-0010-infrastructure-providers.md),
 [WP-0003](../../docs/wp/WP-0003-openshift-platform-baseline.md)). First lab: SNO on AWS.
 
+**This baseline is being moved to [`lsn-socle`](https://github.com/startxfr/lsn-socle)**, the infrastructure layer of the suite, block by block ([lsn-socle ADR-0005](https://github.com/startxfr/lsn-socle/blob/main/docs/adr/ADR-0005-openshift-baseline-from-lsn-startx-context.md), [ADR-0024](../../docs/adr/ADR-0024-lsn-socle.md)). The hand-built baseline here, the lab and the operator gates stay current until a block has its role there and lsn-main has validated the move; nothing is removed before that.
+
 **Status: drafts.** Nothing here has been applied to a cluster. The first actions on a cluster are
 read-only, and `lsn-main` validates the batch before anything is installed.
 

@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-10
+- Amended: 2026-12-10, the list of targets follows the [`lsn-socle` README](https://github.com/startxfr/lsn-socle#targets), which keeps the decisions of its own scope (lsn-main)
 - Deciders: STARTX La Suite numérique team (user decisions of 2026-12-10)
 - Related: [ADR-0007](ADR-0007-lsn-operator.md), [ADR-0009](ADR-0009-openshift-target-platforms.md),
   [ADR-0010](ADR-0010-infrastructure-providers.md), [ADR-0016](ADR-0016-devel-branch-in-startx-repositories.md),
@@ -27,8 +28,9 @@ base): a STARTX repository, not a fork, that provisions the infrastructure layer
 - **Targets:**
   - OpenShift managed by a cloud provider: ROSA (AWS), ARO (Azure);
   - Kubernetes managed by a cloud provider: EKS, AKS, GKE, Scaleway Kapsule, OVHcloud Managed
-    Kubernetes, Hetzner;
-  - OpenShift on bare metal instances of a cloud (AWS, Azure, GCP, Scaleway Elastic Metal);
+    Kubernetes, and Hetzner only if a managed offer exists (to check);
+  - OpenShift on bare metal instances of a cloud (AWS, Azure, GCP, Scaleway Elastic Metal, OVHcloud bare metal,
+    Hetzner dedicated servers);
   - OpenShift on premises, through the OpenShift installers: Agent-based Installer (ABI), IPI on
     bare metal, and UPI when needed.
   - **No self-managed Kubernetes on premises:** Kubernetes only as a managed service of a cloud
