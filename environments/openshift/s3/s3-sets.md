@@ -91,3 +91,8 @@ Per bucket, follow steps 1 to 3 of [backup-bucket.md](backup-bucket.md) with the
 - Tell `lsn-main` when a Secret exists. For `aio`, lsn-assist then runs L1; for `demo`, `make demo-deploy` (L2) reads the Secret.
 - **Another cluster** (the demo guide, L3): the same buckets, CORS, policy, user and Secret anywhere with an S3 endpoint; only the names, the region (`REGION`) and the origins (`DOMAIN`) change.
 - **Clean-up** of a set: empty each bucket (S3 console, *Empty*), delete it, delete the managed policy after detaching it, delete the user and its key (demo), and the Secret. `make demo-destroy` never does it for you.
+
+## What the lab buckets hold (read only)
+
+`bucket-report.sh` lists, for each lab bucket (the three dev buckets of the retired Suites, the sets `aio` and `demo`, the backup bucket), whether it exists, its versioning, its number of objects and its size. It changes and deletes nothing;
+run it with `AWS_PROFILE=<profile> ./bucket-report.sh`, on your workstation (Claude never runs it).
