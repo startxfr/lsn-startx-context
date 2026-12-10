@@ -45,7 +45,7 @@ clone, and changes are committed directly on it
 GitHub default branch of every repository.
 
 The STARTX repositories without upstream listed in [`repos.tsv`](../repos.tsv)
-(`lsn-startx-context`, `lsn-operator`) follow the same model without the upstream
+(`lsn-startx-context`, `lsn-operator`, `lsn-socle`) follow the same model without the upstream
 steps ([ADR-0016](adr/ADR-0016-devel-branch-in-startx-repositories.md)):
 
 - `main` only moves through `lsn-promote`, and stays their GitHub default branch.
@@ -98,7 +98,7 @@ Documents, code, comments, commit messages, ADRs and WPs are written in English
 - In `lsn-*` forks: the upstream convention, today
   `<gitmoji>(<scope>) <lowercase title>` (gitlint-checked, 80 characters max),
   with `--signoff`, signed when a key is configured.
-- In STARTX repositories (`lsn-startx-context`, `lsn-operator`):
+- In STARTX repositories (`lsn-startx-context`, `lsn-operator`, `lsn-socle`):
   [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat(scope): ...`, `docs: ...`), signed with `-S`, without sign-off.
 

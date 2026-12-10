@@ -16,6 +16,9 @@ The workspace is the folder that contains this repository. Next to it:
   Change it only for a security flaw or a fix we cannot avoid: any change means rebuilding the images
   of every app that uses it (user decision of 2026-12-09, ADR-0022).
 - `lsn-operator/`: STARTX Kubernetes operator (Go), its own ADRs and WPs.
+- `lsn-socle/`: STARTX infrastructure layer (OpenTofu and Ansible, MIT): provisions an OpenShift or
+  managed Kubernetes cluster with the suite prerequisites, on cloud managed services, cloud bare
+  metal, or on premises with the OpenShift installers (ADR-0024); its own ADRs and WPs.
 
 ## Rules (summary)
 
@@ -27,8 +30,8 @@ The workspace is the folder that contains this repository. Next to it:
    (updated by `lsn-sync`, receives `devel` by `lsn-promote`, source of PRs to
    upstream) and `devel` is the single working branch, checked out in every clone
    (ADR-0019). Never commit on `main`; never push `main` or `devel` by hand.
-   Every new fork gets a `devel` branch; `main` stays the GitHub default branch. `lsn-startx-context` and `lsn-operator`
-   (listed in `repos.tsv`) follow the same model without upstream (ADR-0016):
+   Every new fork gets a `devel` branch; `main` stays the GitHub default branch. `lsn-startx-context`, `lsn-operator` and
+   `lsn-socle` (listed in `repos.tsv`) follow the same model without upstream (ADR-0016):
    `main` only moves by `lsn-promote` and stays the GitHub default branch.
 4. Work directly on `devel` (ADR-0019): commit with `lsn-push <repo> --local -m ...`,
    push `devel` with `lsn-push <repo>` once reviewed. Stage only your own files
@@ -41,11 +44,11 @@ The workspace is the folder that contains this repository. Next to it:
    follows the upstream `CONTRIBUTING.md` (gitmoji commits, `--signoff`, `-S`,
    changelog, tests).
 7. ADRs and WPs go in `docs/adr/` and `docs/wp/` here, except for STARTX projects
-   without upstream equivalent (`lsn-operator`), which keep their own and are only
+   without upstream equivalent (`lsn-operator`, `lsn-socle`), which keep their own and are only
    referenced by a lightweight ADR here.
 8. Write everything in English.
 9. Commits: upstream convention in forks; Conventional Commits in
-   `lsn-startx-context` and `lsn-operator`.
+   `lsn-startx-context`, `lsn-operator` and `lsn-socle`.
 10. Never bypass the guardrails (disabled upstream push URL, guard hook, the
     secret-scanning pre-commit hook of ADR-0018, `--no-verify`). Never commit
     credentials. If a rule is in the way, propose an ADR.
@@ -73,7 +76,7 @@ also available as `make` targets in this repository (`make help`).
   [docs/adr/README.md](docs/adr/README.md).
 - WP: copy [docs/wp/template.md](docs/wp/template.md), file name
   `WP-NNNN-kebab-title.md`, add it to [docs/wp/README.md](docs/wp/README.md).
-- Keep ADRs short; decisions about `lsn-operator` internals belong in that repository.
+- Keep ADRs short; decisions about `lsn-operator` or `lsn-socle` internals belong in that repository.
 
 ## Reference
 
