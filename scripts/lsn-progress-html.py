@@ -36,7 +36,7 @@ LABELS = {
         "r_done": "terminé", "r_late": "en retard", "r_risk": "à risque", "r_track": "en bonne voie", "r_upcoming": "à venir", "r_nowp": "pas de WP rattaché",
         "legend_release": "État d'une release : terminé = tous les WP rattachés terminés ; en retard = échéance passée ; à risque (heuristique) = échéance dans 14 jours ou moins avec moins de 50 % des tâches faites ; à venir = rien de commencé, échéance au-delà de 14 jours.",
         "legend_actions": "Tri : priorité (P1 d'abord), puis importance (nombre d'actions que celle-ci débloque, directement ou non), puis échéance. ~ = estimation supposée.",
-        "totals": "Totaux estimés", "guess": "supposé", "unlock_n": "{n} action(s)", "phase": "Phase",
+        "totals": "Totaux estimés", "guess": "supposé", "unlock_n": "{n} action(s)", "phase": "Phase", "undated": "Sans date :",
         "generated": "Généré le {d} à {t} depuis la branche {b} ({c}). Rapport local, non versionné.",
         "ctx": "contexte", "op": "opérateur", "tasks_of": "{d}/{t}", "no_actions": "Aucune liste d'actions fournie : relancer avec --actions.",
         "p1": "P1", "p2": "P2", "p3": "P3", "new": "nouveau", "removed": "retiré", "status": "statut", "tasks_word": "tâches",
@@ -57,7 +57,7 @@ LABELS = {
         "r_done": "done", "r_late": "late", "r_risk": "at risk", "r_track": "on track", "r_upcoming": "upcoming", "r_nowp": "no WP linked",
         "legend_release": "Release state: done = every linked WP done; late = due date passed; at risk (heuristic) = due within 14 days with less than 50% of tasks done; upcoming = nothing started, due after 14 days.",
         "legend_actions": "Order: priority (P1 first), then importance (number of actions this one unlocks, directly or not), then due date. ~ = guessed estimate.",
-        "totals": "Estimated totals", "guess": "guess", "unlock_n": "{n} action(s)", "phase": "Phase",
+        "totals": "Estimated totals", "guess": "guess", "unlock_n": "{n} action(s)", "phase": "Phase", "undated": "No date:",
         "generated": "Generated on {d} at {t} from branch {b} ({c}). Local report, not versioned.",
         "ctx": "context", "op": "operator", "tasks_of": "{d}/{t}", "no_actions": "No action list given: run again with --actions.",
         "p1": "P1", "p2": "P2", "p3": "P3", "new": "new", "removed": "removed", "status": "status", "tasks_word": "tasks",
@@ -190,10 +190,11 @@ def operator_wps(opdir):
 
 
 def parse_roadmap(root):
+    """Phases, dated releases, and the release rows that have no date (for example v2.0.0)."""
     path = os.path.join(root, "docs", "wp", "WP-0010-release-roadmap.md")
-    phases, releases = [], []
+    phases, releases, undated = [], [], []
     if not os.path.isfile(path):
-        return phases, releases
+        return phases, releases, undated
     for line in open(path, encoding="utf-8"):
         m = re.match(r"\| ([ABC])\. (.+?) \| (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2}) \|", line)
         if m:
@@ -204,24 +205,29 @@ def parse_roadmap(root):
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) < 6:
             continue
+        # a Markdown link keeps its text only, a table cell is not the place for a URL
+        milestone = re.sub(r"\*\*", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", cells[2]))
         d = re.search(r"\d{4}-\d{2}-\d{2}", cells[1])
         if not d:
+            undated.append(dict(name=cells[0].strip("`"), note=cells[1], milestone=milestone))
             continue
         op = cells[3]
+        released = re.match(r"Released (\d{4}-\d{2}-\d{2})", milestone)
         releases.append(dict(
             name=cells[0].strip("`"), date=datetime.date.fromisoformat(d.group(0)),
-            milestone=re.sub(r"\*\*", "", cells[2]),
+            released=datetime.date.fromisoformat(released.group(1)) if released else None,
+            milestone=milestone,
             ctx=sorted(set("WP-" + n for n in re.findall(r"(?<!operator )WP-(\d{4})", cells[4]))),
             op=sorted(set("WP-" + n for n in re.findall(r"operator WP-(\d{4})", op))),
         ))
-    return phases, releases
+    return phases, releases, undated
 
 
 def release_state(rel, ctx_wps, op_wps, today, L):
     items = [("ctx", i, ctx_wps[i]) for i in rel["ctx"] if i in ctx_wps] + [("op", i, op_wps[i]) for i in rel["op"] if i in op_wps]
     rel["items"] = items
     if not items:
-        rel.update(pct=None, state="nowp")
+        rel.update(pct=None, state="done" if rel.get("released") else "nowp", days=(rel["date"] - today).days)
         return
     d = t = 0
     for _, _, w in items:
@@ -230,7 +236,7 @@ def release_state(rel, ctx_wps, op_wps, today, L):
         t += b
     pct = 100.0 * d / t
     days = (rel["date"] - today).days
-    if all(w["status"] == "done" for _, _, w in items):
+    if rel.get("released") or all(w["status"] == "done" for _, _, w in items):
         state = "done"
     elif days < 0:
         state = "late"
@@ -309,33 +315,41 @@ def timeline(phases, releases, today, L):
     start = min(p["start"] for p in phases)
     end = max(p["end"] for p in phases)
     span = float((end - start).days) or 1.0
-    W, H, X0, X1 = 1000, 112, 20, 980
+    W, X0, X1 = 1000, 20, 980
+    ROWS = [72, 61, 50, 39, 28, 17]      # label baselines, nearest to the bar first
+    BAR, CY, H = 84, 94, 146             # top of the phase bar, centre of the markers, height
 
     def x(d):
         return X0 + (X1 - X0) * max(0.0, min(1.0, (d - start).days / span))
 
     out = ['<svg class="tl" viewBox="0 0 %d %d" role="img" aria-label="%s">' % (W, H, esc(L["sec_roadmap"]))]
-    for i, p in enumerate(phases):
+    for p in phases:
         x0, x1 = x(p["start"]), x(p["end"])
-        out.append('<rect x="%.1f" y="46" width="%.1f" height="20" fill="var(--band)" stroke="var(--surface)" stroke-width="2"><title>%s</title></rect>' % (
-            x0, max(x1 - x0, 1), esc("%s %s: %s → %s" % (L["phase"], p["letter"], p["start"], p["end"]))))
-        out.append('<text x="%.1f" y="90" text-anchor="middle">%s %s</text>' % ((x0 + x1) / 2, esc(L["phase"]), esc(p["letter"])))
-    for i, r in enumerate(releases):
+        out.append('<rect x="%.1f" y="%d" width="%.1f" height="20" fill="var(--band)" stroke="var(--surface)" stroke-width="2"><title>%s</title></rect>' % (
+            x0, BAR, max(x1 - x0, 1), esc("%s %s: %s → %s" % (L["phase"], p["letter"], p["start"], p["end"]))))
+        out.append('<text x="%.1f" y="%d" text-anchor="middle">%s %s</text>' % ((x0 + x1) / 2, BAR + 38, esc(L["phase"]), esc(p["letter"])))
+    ends = [-1e9] * len(ROWS)            # right end of the last label of each row
+    last = -1e9                          # markers of the same date are moved apart (the tooltip keeps the exact date)
+    for r in sorted(releases, key=lambda r: r["date"]):
         st = r["state"]
-        cx = x(r["date"])
-        row = 30 if i % 2 == 0 else 18
+        cx = max(x(r["date"]), last + 9)
+        last = cx
         fill = {"done": "var(--good)", "late": "var(--critical)", "risk": "var(--warning)", "track": "var(--bar)"}.get(st, "var(--surface)")
         stroke = "var(--ink)" if st in ("upcoming", "nowp") else fill
         short = {"v1.0.0-rc.1": "rc1", "v1.0.0": "v1.0", "v2.0.0": "v2.0"}.get(r["name"], r["name"])
-        bold = " lbl" if r["milestone"] else ""
-        out.append('<line x1="%.1f" x2="%.1f" y1="%d" y2="56" stroke="var(--axis)"/>' % (cx, cx, row + 2))
-        out.append('<circle cx="%.1f" cy="56" r="5" fill="%s" stroke="%s" stroke-width="1.5"><title>%s</title></circle>' % (
-            cx, fill, stroke, esc("%s, %s, %s" % (r["name"], r["date"], L[STATE_CHIP[st][2]]))))
-        out.append('<text x="%.1f" y="%d" text-anchor="middle" class="%s">%s</text>' % (cx, row, bold.strip(), esc(short)))
+        half = 3.2 * len(short) + 3        # half the width of a 10 px label
+        k = next((i for i, e in enumerate(ends) if cx - half > e), len(ROWS) - 1)
+        ends[k] = cx + half
+        row = ROWS[k]
+        cls = "lbl" if r["milestone"] and not r["milestone"].startswith("Released") else ""
+        out.append('<line x1="%.1f" x2="%.1f" y1="%d" y2="%d" stroke="var(--axis)"/>' % (cx, cx, row + 2, CY))
+        out.append('<circle cx="%.1f" cy="%d" r="5" fill="%s" stroke="%s" stroke-width="1.5"><title>%s</title></circle>' % (
+            cx, CY, fill, stroke, esc("%s, %s, %s" % (r["name"], r["date"], L[STATE_CHIP[st][2]]))))
+        out.append('<text x="%.1f" y="%d" text-anchor="middle" class="%s">%s</text>' % (cx, row, cls, esc(short)))
     tx = x(today)
-    out.append('<line x1="%.1f" x2="%.1f" y1="8" y2="72" stroke="var(--ink)" stroke-width="2"/>' % (tx, tx))
+    out.append('<line x1="%.1f" x2="%.1f" y1="8" y2="%d" stroke="var(--ink)" stroke-width="2"/>' % (tx, tx, BAR + 22))
     anchor = "start" if tx < 70 else ("end" if tx > X1 - 70 else "middle")
-    out.append('<text x="%.1f" y="104" text-anchor="%s" class="lbl">%s</text>' % (tx, anchor, esc(L["today"])))
+    out.append('<text x="%.1f" y="%d" text-anchor="%s" class="lbl">%s</text>' % (tx, BAR + 52, anchor, esc(L["today"])))
     out.append("</svg>")
     return "".join(out)
 
@@ -353,7 +367,7 @@ def render(args):
     actions = analyse_actions(list(data.get("actions", [])))
     ctx = {r["id"]: r for r in inv if r["kind"] == "WP"}
     op = operator_wps(os.path.abspath(os.path.join(root, "..", "lsn-operator")))
-    phases, releases = parse_roadmap(root)
+    phases, releases, undated = parse_roadmap(root)
     for r in releases:
         release_state(r, ctx, op, today, L)
 
@@ -361,7 +375,7 @@ def render(args):
     wps = [r for r in inv if r["kind"] == "WP"]
     tasks_done = sum(w["done"] for w in wps)
     tasks_total = sum(w["total"] for w in wps)
-    nxt = next((r for r in releases if r["date"] >= today), None)
+    nxt = next((r for r in sorted(releases, key=lambda r: r["date"]) if r["state"] != "done" and r["date"] >= today), None)
     branch = git(root, "branch", "--show-current").strip()
     commit = git(root, "rev-parse", "--short", "HEAD").strip()
     now = datetime.datetime.now()
@@ -417,6 +431,8 @@ def render(args):
     h.append("<h2>%s</h2>" % esc(L["sec_roadmap"]))
     if releases:
         h.append('<div class="card">%s</div>' % timeline(phases, releases, today, L))
+        if undated:
+            h.append('<p class="small">%s %s</p>' % (esc(L["undated"]), esc("; ".join("%s (%s)" % (u["name"], u["milestone"] or u["note"]) for u in undated))))
         h.append('<h3></h3><table><tr><th>%s</th><th>%s</th><th class="num"></th><th>%s</th><th>%s</th><th>%s</th><th>%s</th></tr>' % (
             esc(L["col_release"]), esc(L["col_date"]), esc(L["col_milestone"]), esc(L["col_wps"]), esc(L["col_progress"]), esc(L["col_state"])))
         for r in releases:
@@ -426,7 +442,7 @@ def render(args):
                 esc(w["title"]), esc(("op " if k == "op" else "ctx ") + i), esc(" %d/%d" % (w["done"], w["total"]) if w["total"] else ""))
                 for k, i, w in r["items"]) or '<span class="small">–</span>'
             h.append('<tr><td><b>%s</b></td><td class="num">%s</td><td class="num small">%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>' % (
-                esc(r["name"]), esc(r["date"]), esc(("%+d" % days) + " " + L["days"]), esc(r["milestone"]), wpl,
+                esc(r["name"]), esc(r["date"]), esc("" if r["state"] == "done" else ("%+d" % days) + " " + L["days"]), esc(r["milestone"]), wpl,
                 bar(r["pct"], mini=True) if r["pct"] is not None else '<span class="small">–</span>', chip(cls, L[key], icon)))
         h.append("</table>")
         h.append('<p class="small">%s</p>' % esc(L["legend_release"]))
