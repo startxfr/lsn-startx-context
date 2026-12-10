@@ -23,7 +23,7 @@ separate dev `Suite`s cannot show: Keycloak keeps one session per realm, and a `
 2. **The new charts and images are published** (2026-12-09) and pinned in the overlays; the suite release that lsn-operator renders for Docs (`2027.1.0-alpha.3`) is still to come:
    - Docs: the chart `6.1.1-startx.10` with `oidc.silentLogin`, `oidc.sessionEngine`, `backend.clearSessions` (lsn-docs `f43b5865`, `bc8c0a7d`, `9fd7c204`), through the suite release that lsn-operator renders (WP-0013 O4);
    - Drive: the chart `1.2.0-startx.5` and the STARTX backend image `quay.io/startx_lsn/drive-backend:1.2.0-startx.1` (published, pinned in `drive-overlay.yaml`);
-   - Messages: the chart `0.1.0-startx.10` and the STARTX backend image `quay.io/startx_lsn/messages-backend:0.10.0-startx.3` (published, pinned in `messages-overlay.yaml`).
+   - Messages: the chart `0.1.0-startx.10` and the STARTX backend image `quay.io/startx_lsn/messages-backend:0.10.0-startx.4` (published, pinned in `messages-overlay.yaml`; `startx.3` had no `OIDC_OP_URL` setting).
 3. **lsn-operator `v0.6` rc with O1 to O4**: the owner tag, the back-channel logout URL on every client (`https://<host>/api/v1.0/backchannel-logout/`), and the Docs values rendered. Without O2 the clients have no
    back-channel URL and the global logout cannot work.
 4. `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell only.
@@ -73,6 +73,22 @@ never becomes `SearchReady`; moved to `alpha.3` before applying).
     `self._token_info.get("sid")`, the token endpoint response, which has no `sid` (the claim is in the ID token). Without a `sid` in the session the back-channel deletes **every session of the user in that app**:
     session B of Drive was ended by the logout of session A, while the Keycloak session of B was still alive (cookie present). So a sign-out on one device signs the user out of the app everywhere. The fix is one line in
     `lasuite/oidc_login/backends.py` (take `sid` from the verified ID token claims); not made: ADR-0022 allows a change to django-lasuite only for a fix that cannot be avoided, and any fork build rebuilds every app.
+
+- **Messages re-pinned on 2026-12-10** to `messages-backend:0.10.0-startx.4` (`sha256:632e5b5765ad443f730f2646e2ca138773f880a5205ebb81917b6e774b1b7011`, built from lsn-messages `d91796e3`), chart unchanged
+  (`helm upgrade`, revision 4; no Job was left to delete, the 300 s TTL had removed them). Trace again, two cookie jars for `docs1`, in both directions (A signs in at the first app, silent login at the two others; B signs in at the
+  other app and gets the rest by silent login; then `GET /api/v1.0/logout/` with jar A):
+
+  | | sign-out at Drive | sign-out at Messages |
+  |---|---|---|
+  | `POST /api/v1.0/backchannel-logout/` at Drive (sent by Keycloak) | **204** | **204** |
+  | at Messages | **204** (was 400) | **204** |
+  | at Docs | 400 (image `v6.1.1`, cache sessions) | 400 (same) |
+  | `/users/me` of session A afterwards: Drive, Messages, Docs | 401, **401** (was 200), 200 | 401, 401, 200 |
+  | `/users/me` of session B afterwards: Drive, Messages, Docs | 401, 401, 200 | 401, 401, 200 |
+
+  - **Messages now ends its sessions** when the sign-out comes from either app: the `OIDC_OP_URL` setting is read, the `iss` of the logout token matches.
+  - **Session B is still ended** (C5, as before): neither backend image carries the `sid` fix (lsn-django-lasuite `eea37d1`, no build), so a sign-out ends every session of the user in each app, though the Keycloak session of B is alive.
+  - **Docs** waits for the suite release `alpha.4` (STARTX Docs backend `6.1.1-startx.1`, `cached_db` confirmed by the CI); not overridden by hand. The three-app proof is for then.
 
 ## What it proves (L4, with the user's browser)
 

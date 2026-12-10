@@ -10,7 +10,7 @@ host: messages-aio.apps.lsnsno.startx.fr
 backend:
   replicas: 1
   # The STARTX backend (WP-0013 C3): SESSION_ENGINE configurable, print_sessions follows it. Published and pinned here.
-  image: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.3, digest: "sha256:55881f8380a5fa42bc8f7e4b68b0d6ee4c6c72afd7a1e5de8318807e43288624"}
+  image: {repository: quay.io/startx_lsn/messages-backend, tag: 0.10.0-startx.4, digest: "sha256:632e5b5765ad443f730f2646e2ca138773f880a5205ebb81917b6e774b1b7011"}
   extraVolumes:
     # the CA of the CNPG cluster of the Suite, from its Secret, read by libpq on every pod of the backend image (the chart renders a secret volume in the Jobs too)
     - {name: db-ca, secret: {secretName: allinone-messages-database, items: [{key: ca.crt, path: ca.crt}]}}
