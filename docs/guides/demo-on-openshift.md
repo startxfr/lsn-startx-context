@@ -337,7 +337,7 @@ demo-destroy` shows the commands without running them.
 - **the S3 buckets and the objects in them.** It never deletes a bucket. To empty the three buckets (the objects
   only, with your AWS profile), add `EMPTY_BUCKETS=yes`. Delete the buckets yourself afterwards if you want
   them gone ([s3-sets.md](../../environments/openshift/s3/s3-sets.md), "Clean-up of a set");
-- **the IAM user, its policy and its key**, which belong to your AWS account;
+- **the IAM user, its policy and its key**, which belong to your AWS account. The Secret `lasuite-s3` is not kept: it lives in `lasuite-demo-suite` and goes with the namespace, so run `create-s3-set.sh demo --secret-only` again before the next `make demo-deploy`;
 - **the operators you installed** (lsn-operator, CloudNativePG, cert-manager, the OpenSearch operator) and the
   SCC `lsn-opensearch`;
 - the password file `~/.config/lsn/secrets/lsn-demo.env`.
@@ -353,7 +353,10 @@ From the README of the demo, "Not tested yet", and from the scripts:
 - **The current version was not run end to end yet.** The scripts were checked with `--dry-run` on the STARTX
   lab, and an earlier version of the demo ran there (see the status at the top). It needs lsn-operator `v0.6` or
   later: there is no path for `v0.5`. To move a demo deployed by the earlier version (its own OpenSearch in
-  `lasuite-demo-suite`), run `make demo-destroy`, then `make demo-deploy`: the buckets are kept.
+  `lasuite-demo-suite`) without a destroy, run `make demo-deploy` again, then delete the old OpenSearch by hand in
+  `lasuite-demo-suite`: the `OpenSearchCluster` `opensearch`, the `NetworkPolicy` `opensearch-in-cluster-only` and the
+  Secrets `opensearch-admin` and `messages-opensearch`. A clean install with the current version stays untested until
+  a later destroy and deploy.
 - **Points to check on the first run:** the approval of the InstallPlan in a fresh namespace, that the Secret
   `demo-messages-search` carries the CA of the OpenSearch cluster (the chart mounts only its `ca.crt`), and the
   name of the Keycloak pod (`demo-keycloak-0`) that the script uses to create the user.
