@@ -1,6 +1,6 @@
 ---
 name: lsn-status
-description: Show the state of the STARTX lsn-* forks of La Suite numérique and of the STARTX repositories (lsn-startx-context, lsn-operator): clone present, branch, uncommitted files, main versus upstream (or origin), devel versus main and the fork, feature branches and push state. Use when the user asks where the repositories stand, what needs syncing, or before starting work.
+description: Show the state of the STARTX lsn-* forks of La Suite numérique and of the STARTX repositories (lsn-startx-context, lsn-operator, lsn-socle): clone present, branch, uncommitted files, main versus upstream (or origin), devel versus main and the fork, feature branches and push state. Use when the user asks where the repositories stand, what needs syncing, or before starting work.
 ---
 
 # lsn-status
@@ -43,7 +43,7 @@ The script also (re)configures the remotes: `origin` = `startxfr/lsn-<name>`,
 Summarise the result for the user as a short table (fork, main, devel, feature
 branches needing attention) rather than pasting the raw output.
 
-## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`, `lsn-socle`)
 
 The same script works on the repositories listed in `lsn-startx-context/repos.tsv`. They have no
 upstream, so the upstream steps are skipped (ADR-0016):
@@ -53,4 +53,4 @@ upstream, so the upstream steps are skipped (ADR-0016):
 - Like the forks, both commit directly on `devel` (ADR-0019); `lsn-push.sh <repo> --local`
   commits, `lsn-push.sh <repo>` pushes `devel`. Feature branches are optional.
 
-Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).
+Name them `startx-context`, `operator` and `socle` (or `lsn-startx-context`, `lsn-operator`, `lsn-socle`).

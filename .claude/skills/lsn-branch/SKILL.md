@@ -1,6 +1,6 @@
 ---
 name: lsn-branch
-description: Start an optional local feature branch in a STARTX lsn-* fork, or in lsn-startx-context / lsn-operator, from a freshly synced devel, with the <type>/<slug> naming rule enforced. Changes normally go directly on devel (ADR-0019); use this only for an experiment that may be dropped, or when the user asks for a branch.
+description: Start an optional local feature branch in a STARTX lsn-* fork, or in lsn-startx-context / lsn-operator / lsn-socle, from a freshly synced devel, with the <type>/<slug> naming rule enforced. Changes normally go directly on devel (ADR-0019); use this only for an experiment that may be dropped, or when the user asks for a branch.
 ---
 
 # lsn-branch
@@ -34,7 +34,7 @@ lsn-startx-context/scripts/lsn-branch.sh --no-sync docs fix/typo-in-readme
 Then commit and push with the **lsn-push** skill, and merge into `devel` with the
 **lsn-merge** skill.
 
-## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`, `lsn-socle`)
 
 The same script works on the repositories listed in `lsn-startx-context/repos.tsv`. They have no
 upstream, so the upstream steps are skipped (ADR-0016):
@@ -44,4 +44,4 @@ upstream, so the upstream steps are skipped (ADR-0016):
 - Like the forks, both commit directly on `devel` (ADR-0019); `lsn-push.sh <repo> --local`
   commits, `lsn-push.sh <repo>` pushes `devel`. Feature branches are optional.
 
-Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).
+Name them `startx-context`, `operator` and `socle` (or `lsn-startx-context`, `lsn-operator`, `lsn-socle`).

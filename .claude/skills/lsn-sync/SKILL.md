@@ -1,6 +1,6 @@
 ---
 name: lsn-sync
-description: Update the STARTX lsn-* forks and the STARTX repositories (lsn-startx-context, lsn-operator). In a fork, bring upstream (suitenumerique / suiteterritoriale) into main, then main into devel; in a STARTX repository, fast-forward from origin and merge main into devel. Push the result to startxfr, and optionally rebase a feature branch on devel. Use when the user wants to update a fork or repository, get upstream updates, or rebase their work.
+description: Update the STARTX lsn-* forks and the STARTX repositories (lsn-startx-context, lsn-operator, lsn-socle). In a fork, bring upstream (suitenumerique / suiteterritoriale) into main, then main into devel; in a STARTX repository, fast-forward from origin and merge main into devel. Push the result to startxfr, and optionally rebase a feature branch on devel. Use when the user wants to update a fork or repository, get upstream updates, or rebase their work.
 ---
 
 # lsn-sync
@@ -49,7 +49,7 @@ the **lsn-push** skill (`lsn-push.sh <fork>`), which does it.
   (`git log --oneline --left-right main...origin/main`) and ask before any
   `reset`. Never force-push `main` or `devel`.
 
-## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`, `lsn-socle`)
 
 The same script works on the repositories listed in `lsn-startx-context/repos.tsv`. They have no
 upstream, so the upstream steps are skipped (ADR-0016):
@@ -59,4 +59,4 @@ upstream, so the upstream steps are skipped (ADR-0016):
 - Like the forks, both commit directly on `devel` (ADR-0019); `lsn-push.sh <repo> --local`
   commits, `lsn-push.sh <repo>` pushes `devel`. Feature branches are optional.
 
-Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).
+Name them `startx-context`, `operator` and `socle` (or `lsn-startx-context`, `lsn-operator`, `lsn-socle`).

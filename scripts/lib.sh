@@ -8,7 +8,7 @@ LSN_CONTEXT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Workspace = the directory that holds lsn-startx-context and every lsn-* clone.
 LSN_WORKSPACE="${LSN_WORKSPACE:-$(dirname "$LSN_CONTEXT_DIR")}"
 LSN_REGISTRY="$LSN_CONTEXT_DIR/forks.tsv"
-# STARTX repositories without upstream (lsn-startx-context, lsn-operator), ADR-0016.
+# STARTX repositories without upstream (lsn-startx-context, lsn-operator, lsn-socle), ADR-0016.
 LSN_OWN_REGISTRY="$LSN_CONTEXT_DIR/repos.tsv"
 LSN_FORK_OWNER="${LSN_FORK_OWNER:-startxfr}"
 LSN_FORK_PREFIX="lsn-"

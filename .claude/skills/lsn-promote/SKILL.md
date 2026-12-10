@@ -1,6 +1,6 @@
 ---
 name: lsn-promote
-description: Promote the devel branch to main (fast-forward only) in a STARTX lsn-* fork, or in lsn-startx-context / lsn-operator, and push main to startxfr. For a fork, also give the user the compare URL to open the pull request towards upstream by hand. Use when merged work in devel must be published on main or proposed upstream.
+description: Promote the devel branch to main (fast-forward only) in a STARTX lsn-* fork, or in lsn-startx-context / lsn-operator / lsn-socle, and push main to startxfr. For a fork, also give the user the compare URL to open the pull request towards upstream by hand. Use when merged work in devel must be published on main or proposed upstream.
 ---
 
 # lsn-promote
@@ -37,7 +37,7 @@ The script:
 Give the user the compare URL; never create the pull request. Record the PR link
 in the Work Package once it is opened.
 
-## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`, `lsn-socle`)
 
 The same script works on the repositories listed in `lsn-startx-context/repos.tsv`. They have no
 upstream, so the upstream steps are skipped (ADR-0016):
@@ -47,4 +47,4 @@ upstream, so the upstream steps are skipped (ADR-0016):
 - Like the forks, both commit directly on `devel` (ADR-0019); `lsn-push.sh <repo> --local`
   commits, `lsn-push.sh <repo>` pushes `devel`. Feature branches are optional.
 
-Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).
+Name them `startx-context`, `operator` and `socle` (or `lsn-startx-context`, `lsn-operator`, `lsn-socle`).

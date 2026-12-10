@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the secret-scanning git pre-commit hook (ADR-0018) in the workspace repositories:
-# every registered fork and every STARTX repository (lsn-startx-context, lsn-operator).
+# every registered fork and every STARTX repository (lsn-startx-context, lsn-operator, lsn-socle).
 # The hook lives in .git/hooks, so it is never committed and never reaches upstream.
 #
 # Usage: lsn-hooks.sh [--check] [repo ...]

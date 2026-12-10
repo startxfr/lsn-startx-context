@@ -1,6 +1,6 @@
 ---
 name: lsn-push
-description: Commit on devel (the single working branch, ADR-0019) and push it to startxfr, or commit only with --local. In a STARTX lsn-* fork, the commit follows the upstream gitmoji convention and is signed off; in lsn-startx-context / lsn-operator it uses Conventional Commits. Also works on an optional local feature branch. Use whenever a change in a fork or STARTX repository is ready to be committed, and again to push devel once reviewed.
+description: Commit on devel (the single working branch, ADR-0019) and push it to startxfr, or commit only with --local. In a STARTX lsn-* fork, the commit follows the upstream gitmoji convention and is signed off; in lsn-startx-context / lsn-operator / lsn-socle it uses Conventional Commits. Also works on an optional local feature branch. Use whenever a change in a fork or STARTX repository is ready to be committed, and again to push devel once reviewed.
 ---
 
 # lsn-push
@@ -60,7 +60,7 @@ optional review pull request opened by hand. When the change is finished, merge
 it into `devel` with the **lsn-merge** skill. Pull requests towards upstream
 start from `main`, see the **lsn-promote** skill.
 
-## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`, `lsn-socle`)
 
 The same script works on the repositories listed in `lsn-startx-context/repos.tsv`. They have no
 upstream, so the upstream steps are skipped (ADR-0016):
@@ -70,4 +70,4 @@ upstream, so the upstream steps are skipped (ADR-0016):
 - Like the forks, both commit directly on `devel` (ADR-0019); `lsn-push.sh <repo> --local`
   commits, `lsn-push.sh <repo>` pushes `devel`. Feature branches are optional.
 
-Name them `startx-context` and `operator` (or `lsn-startx-context`, `lsn-operator`).
+Name them `startx-context`, `operator` and `socle` (or `lsn-startx-context`, `lsn-operator`, `lsn-socle`).

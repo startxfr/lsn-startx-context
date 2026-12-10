@@ -28,7 +28,7 @@ flowchart LR
 Decision and trade-offs: [ADR-0008](adr/ADR-0008-devel-integration-branch.md),
 [ADR-0019](adr/ADR-0019-devel-single-working-branch.md).
 
-## STARTX repositories (`lsn-startx-context`, `lsn-operator`)
+## STARTX repositories (`lsn-startx-context`, `lsn-operator`, `lsn-socle`)
 
 These repositories have no upstream. They use the same branches and scripts
 without the upstream steps
