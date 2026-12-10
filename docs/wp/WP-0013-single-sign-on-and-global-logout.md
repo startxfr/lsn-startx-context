@@ -93,7 +93,7 @@ Charts and forks (lsn-assist; gitmoji, sign-off; each published chart pinned on 
   - But django-lasuite stores `self._token_info.get("sid")`, the **token endpoint response**, which has no `sid`: the claim is in the ID token. So `session["oidc_sid"]` is `None` in every session, while the
     stored ID token of the same session has a `sid` claim. Read in the Django shell of both backends.
   - With no `sid` in the session, `logout_user_sessions` takes its "delete all the sessions of the user" branch. **One sign-out ends every session of the user in that app.** Proven on Drive with two cookie
-    jars for `docs1`: the sign-out of session A at Drive ended the Drive session of B, whose Keycloak session was still alive (trace in [allinone/README.md](../environments/openshift/lasuite-dev/allinone/README.md#applied-on-2026-12-10-v06-gate-step-5)).
+    jars for `docs1`: the sign-out of session A at Drive ended the Drive session of B, whose Keycloak session was still alive (trace in [allinone/README.md](../../environments/openshift/lasuite-dev/allinone/README.md#applied-on-2026-12-10-v06-gate-step-5)).
   - **The fix is ready in the fork, in no image**: `lsn-django-lasuite` `devel`, commit `eea37d1` (the `sid` comes from the verified ID token claims, with the token response as a fallback), five tests (three fail without
     the change), `ruff` clean, the whole `tests/oidc_login` passes (195). `upstream/main` of django-lasuite (`d97654b`, 2026-12-09) still has the line. No fork build of the library is made: the gap stays a known limitation
     in `v0.6`, as [ADR-0022](../adr/ADR-0022-single-sign-on-and-global-logout.md) decided.
