@@ -14,6 +14,8 @@ Hosts are under `apps.lsnsno.startx.fr`. S3: the three lab buckets and the IAM u
 `retired-test-beds/` is the record of the old lab (`lsn-docs-test`, `lsn-drive-test`, `lsn-messages-test`, `lsn-kc-test`, `lsn-kc-pg`, `lasuite-prod`): the scripts there name namespaces that no longer exist.
 `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell of the work only, never `~/.kube/config`.
 
+[scripts/trace.sh](scripts/trace.sh): read-only BEFORE/AFTER trace of the pods (UIDs, restarts), Keycloak, operator, Suites and images, and `trace.sh compare BEFORE AFTER` to list what rolled; `--wait` for the operator to reconcile first.
+
 ## State (2026-12-09, evening, after the v0.5.0 release)
 
 *Historical: the table below is the proof of the per-app dev `Suite`s `docs`, `drive` and `messages`, retired on 2026-12-10 (see above); the facts hold for the apps, whoever deploys them.*
