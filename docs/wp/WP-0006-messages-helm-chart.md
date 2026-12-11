@@ -1,8 +1,8 @@
 # WP-0006: Messages Helm chart
 
-- Status: in progress (chart published and proven on the SNO 2026-12-09: all four done criteria shown; left: the kind half of the end-to-end test (`v0.9`, with inbound mail), NetworkPolicies (`v0.8`) and the real port 25 (`v0.9`), the `identity_sync` wiring in the overlay, and the upstream contribution)
+- Status: in progress (chart published and proven on the SNO 2026-12-09: all four done criteria shown; left: the kind half of the end-to-end test (`v0.9`, with inbound mail), the real port 25 (`v0.9`), the `identity_sync` wiring in the overlay, and the upstream contribution)
 - Owner: Christophe Larue
-- Created: 2026-12-07 · Updated: 2026-12-09
+- Created: 2026-12-07 · Updated: 2026-12-11
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
   [messages.md](../analysis/openshift-readiness/messages.md), fork `lsn-messages`, upstream issue
   [#630](https://github.com/suiteterritoriale/messages/issues/630)
@@ -71,7 +71,7 @@ Reconciled with the Notes on 2026-12-09: a ticked task is shown in the Progress 
       rspamd are not (rspamd is off on kind).
       Since the `v0.5` gate (2026-12-09) the SNO run also covers the sign-in on the realm that lsn-operator manages. The lab user needs a mailbox to get past
       "No access" (made by hand, [allinone/README.md](../../environments/openshift/lasuite-dev/allinone/README.md#the-lab-user-needs-a-mailbox)); the chart does not create one.
-- [ ] NetworkPolicies (lsn-operator, v0.8).
+- [x] NetworkPolicies (lsn-operator, v0.8). Done in `v0.8.0` (tag `3ef1189`, 2026-12-10), ingress only, as [operator ADR-0019](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0019-networkpolicies-of-a-suite.md) decides. Proof in the [v0.8 gate page](../../environments/openshift/lasuite-dev/v0.8-gate.md): 3.1 (policies of each `Suite`, a router policy for `messages-frontend`, none for `messages-backend`, which no `Route` points to), 3.2 (probe matrix; N7 the Messages route answers, N13 `messages-backend` reaches OpenSearch), 3.5 (`AppsReady` kept under the policies). Accepted gap of that page: 3.6 (policies switched off and on) not run, accepted by the user for `v0.8.0`.
 - [x] `identity_sync` settings against Keycloak (they go through `envVars`).
       Tested on 2026-12-09 against the real realm `messages` and its `serviceaccount-messages` ([findings](../analysis/openshift-readiness/keycloak-v0.5-lab-findings.md), section 1): the
       environment `IDENTITY_PROVIDER`, `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` and `KEYCLOAK_GROUP_PATH_PREFIX` (prefix `/`) created the group, the user
