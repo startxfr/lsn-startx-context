@@ -85,7 +85,7 @@ Roadmap tasks:
       (user decision of 2026-12-08), updated in the release-prep commit of each release; rows for
       `v0.1.0` and `v0.2.0` added on 2026-12-08. Stays open as a recurring task.
 - [ ] Compact cluster and OKD 4.22 ready for `v0.12` (2027-03-05; `v1.0.0-rc.1` keeps them in its bench gate). User decision of 2026-12-09: OKD is a single node on AWS, the compact 3-node cluster is set up in January 2027, no urgency.
-- [ ] Decide the `v1alpha1` to `v1beta1` conversion in lsn-operator ADR-0011, before `v1.0.0-rc.1`
+- [x] Decide the `v1alpha1` to `v1beta1` conversion in lsn-operator ADR-0011, before `v1.0.0-rc.1`
       (2027-03-19). Direction: same schema, both versions served, `v1beta1` stored, conversion
       strategy `None`, storage migration at operator start-up, `v1alpha1` removed in `v1.1` or later.
 - [ ] ADR on Meet/LiveKit exposure (MetalLB vs `hostnetwork-v2`), accepted before the Meet and LiveKit
@@ -96,6 +96,20 @@ Roadmap tasks:
 - [ ] After `v1.0.0` (2027-03-26): decide, topic by topic, which chart changes go upstream (rule R6).
 - [ ] After `v1.0.0`: the user opens the `community-operators-prod` pull request by hand.
 - [ ] Review the calendar at each minor ([ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md)); record changes in this WP.
+
+## Check of the open tasks, 2026-12-12
+
+Each open task of the list above was checked against the repositories. One is proposed for a tick; the others stay open, with the reason.
+
+| Task | Proposal | Evidence |
+|---|---|---|
+| Decide the `v1alpha1` to `v1beta1` conversion (lsn-operator ADR-0011) | **Ticked** | ADR-0011 is accepted (2026-12-07); its decision is option 1 (same schema, conversion `None`, the operator migrates), the direction of this task. |
+| Publish the compatibility matrix with each minor | Open (recurring) | The matrix lists `v0.8.0`, `v0.8.1` and `v0.9.0-rc.1` (on `2027.1.0-alpha.11`), updated by the release-prep commit `e0a4f52`. The `v0.9` row is final only with its tag. |
+| Compact cluster and OKD 4.22 ready for `v0.12` | Open | [WP-0012](WP-0012-openshift-baseline-compact-okd.md) is a draft. lsn-socle's OKD and compact code is done offline (its report `1e4511d`); nothing is installed on a compact cluster. The user decided that the 3-node cluster is set up in January 2027. |
+| ADR on Meet and LiveKit exposure (MetalLB or `hostnetwork-v2`) | Open | No such ADR exists in `docs/adr/` of either repository. |
+| After `v1.0.0`: decide topic by topic which chart changes go upstream (R6) | Open (after `v1.0.0`) | The candidates are recorded in [WP-0011](WP-0011-upstream-contributions.md) since 2026-12-12; the decisions come after `v1.0.0`. |
+| After `v1.0.0`: the user opens the `community-operators-prod` pull request | Open (after `v1.0.0`) | Named in lsn-operator [WP-0006](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0006-olm-packaging-and-publication.md). |
+| Review the calendar at each minor | Open (recurring) | The `v0.9` review is recorded in the Notes of 2026-12-12. The next review is at the `v0.10` minor. |
 
 ## Workstreams
 
@@ -136,7 +150,7 @@ and the pull requests are opened by hand (rule R5).
 
 - Progress and calendar review, 2026-12-12 (state of 2026-12-11 and 12, UTC; recorded for lsn-main):
   - `v0.8.1` is released (2026-12-10); its note is in the release list above. On 2026-12-11 both lab `Suite`s moved to suite release `2027.1.0-alpha.9` on operator `v0.8.1`.
-  - Suite releases of `v0.9`: the user decided on 2026-12-11 on two releases, `2027.1.0-alpha.10` (Docs re-scan capability) then `2027.1.0-alpha.11` (Drive re-scan capability, `drive-backend` `1.2.0-startx.4`). lsn-operator defines both in its release files (`d444d06`, `9525cc5`). Their publication as OCI artifacts is to confirm with lsn-operator: its compatibility matrix does not list them yet.
+  - Suite releases of `v0.9`: the user decided on 2026-12-11 on two releases, `2027.1.0-alpha.10` (Docs re-scan capability) then `2027.1.0-alpha.11` (Drive re-scan capability, `drive-backend` `1.2.0-startx.4`). lsn-operator defines both in its release files (`d444d06`, `9525cc5`). Correction of the same day: lsn-operator's release-prep commit `e0a4f52` (`chore(release): prepare v0.9.0-rc.1`) lists `v0.9.0-rc.1` on suite release `2027.1.0-alpha.11` in its compatibility matrix; there is no tag yet. Whether the rc is tagged and the suite releases are published is to confirm with lsn-operator. lsn-main's `68fbc83` records the move of both lab `Suite`s to `2027.1.0-alpha.11`.
   - `v0.9` work in devel (lsn-operator): the kind end-to-end test of the Messages mail (`579e04b`), the spam filter run as a non-root user on Kubernetes (`6b0d2c2`), the Drive re-scan every 20 minutes (`1e688c5`), the Docs and Drive re-scan CronJobs (`993109a`, `01f05cd`), the user guide for a scanner outage (`9ed6053`), the relay that checks its TLS certificate by default (`6a98f3a`) and its user guide (`71ba408`). In lsn-startx-context: the `v0.9` gate draft (untracked until the run), [ADR-0026](../adr/ADR-0026-drive-rescans-suspicious-items.md) for the Drive re-scan, and the upstream candidates of [WP-0011](WP-0011-upstream-contributions.md).
   - First lsn-socle run on AWS (2026-12-11, 01:17 UTC): an OpenShift 4.22 single node in `eu-north-1`, installed by the collection in 40 minutes (lsn-socle report `1e4511d`). Findings: the GitOps chart test, run on the published chart as the role installs it, found three faults before the first apply; an offline test found an OKD checksum expression that never matched; an install guard refused a second concurrent start; teardown is now checked by tag. These feed lsn-socle [WP-0001](https://github.com/startxfr/lsn-socle/blob/main/docs/wp/WP-0001-aws-ipi-sno-and-prerequisites.md) and the compact-cluster work of [WP-0012](WP-0012-openshift-baseline-compact-okd.md).
   - Calendar review at `v0.9` (the review task above, [ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md)): the code of the `v0.9` items is in devel, as listed above. lsn-operator confirms code-complete in its WP-0011, whose boxes stay open until the gate. The gate (`v0.9-gate.md`, untracked) waits for the user's prerequisites: the SES identity with Easy DKIM in `eu-north-1`, the MX record and its address, and the user's SNO login for the gate steps. **No date change is proposed**: `v0.9` stays on Fri 2027-01-22.
