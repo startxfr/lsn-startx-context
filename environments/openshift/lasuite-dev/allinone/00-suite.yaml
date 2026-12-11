@@ -10,7 +10,7 @@ metadata:
   namespace: lasuite-dev-allinone
 spec:
   platformRef: {name: dev}
-  version: "2027.1.0-alpha.8"       # the suite release of v0.8: the Suite deploys the three apps and the file scanner itself (../v0.8-gate.md)
+  version: "2027.1.0-alpha.9"       # the suite release of v0.8: the Suite deploys the three apps and the file scanner itself (../v0.8-gate.md)
   domain: apps.lsnsno.startx.fr
   deletionPolicy: Retain             # never deletes the realm or the data; the buckets are never deleted by anything of this repository
   identity:

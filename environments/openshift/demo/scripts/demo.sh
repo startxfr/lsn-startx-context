@@ -22,7 +22,7 @@ for a in "$@"; do case $a in --dry-run) DRY=yes ;; -h|--help) sed -n '2,20p' "${
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); DEMO=$(dirname "$HERE"); OS=$(dirname "$DEMO")
 PLATFORM_NS=${PLATFORM_NS:-lasuite-demo}; SUITE_NS=${SUITE_NS:-lasuite-demo-suite}
 REGION=${REGION:-eu-north-1}; PREFIX=${PREFIX:-startx-lsnsno-demo}
-SUITE_VERSION=${SUITE_VERSION:-2027.1.0-alpha.8}; RHBK_CSV=${RHBK_CSV:-rhbk-operator.v26.6.9-opr.2}
+SUITE_VERSION=${SUITE_VERSION:-2027.1.0-alpha.9}; RHBK_CSV=${RHBK_CSV:-rhbk-operator.v26.6.9-opr.2}
 SECRETS_FILE=${SECRETS_FILE:-$HOME/.config/lsn/secrets/lsn-demo.env}
 S3_ENDPOINT=${S3_ENDPOINT:-https://s3.$REGION.amazonaws.com}      # any S3-compatible endpoint; the default is AWS
 TIMEOUT=${TIMEOUT:-900}

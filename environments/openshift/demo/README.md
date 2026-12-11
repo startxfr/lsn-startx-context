@@ -19,7 +19,7 @@ after a failure. The guide for a person starting from an empty cluster is `docs/
    installed by the demo itself, in `lasuite-demo`.
 3. **The S3 buckets and their Secret**, by the person with AWS access: `AWS_PROFILE=... ../s3/create-s3-set.sh demo` (buckets, CORS, IAM user and policy; it creates the Secret `lasuite-s3` in `lasuite-demo-suite` if that namespace
    exists, else run `NAMESPACE=lasuite-demo-suite ../s3/create-s3-set.sh demo --secret-only` after the first `make demo-deploy` has created the namespace, then run `make demo-deploy` again).
-4. **The suite release `2027.1.0-alpha.8`** (the default of `SUITE_VERSION`, with the file scanner enabled in `manifests/20-suite.yaml`) carries the charts and the STARTX images of Docs, Drive and Messages; there is nothing else to pin or to install by hand, and `helm` is not needed.
+4. **The suite release `2027.1.0-alpha.9`** (the default of `SUITE_VERSION`, with the file scanner enabled in `manifests/20-suite.yaml`) carries the charts and the STARTX images of Docs, Drive and Messages; there is nothing else to pin or to install by hand, and `helm` is not needed.
 
 ```bash
 export KUBECONFIG=~/.kube/lsnsno.kubeconfig        # the demo cluster
