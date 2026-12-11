@@ -59,7 +59,7 @@ A demo made by the version of this folder for operator `v0.6` has its Drive and 
    ```
    The `Suite`, its PostgreSQL, Valkey, the realm and the S3 Secret `lasuite-s3` stay. The three apps are down until step 3.
 2. **Upgrade lsn-operator to `v0.7` or later** (the OLM upgrade of the lab, by lsn-main). `make demo-preflight` reads the installed version.
-3. **Run `make demo-deploy` again.** It is idempotent: it applies the `Suite` on `2027.1.0-alpha.5` with the three apps enabled, the Suite creates `Docs`, `Drive` and `Messages` itself, and the script waits for `AppsReady` and `Available`. The lab user and its password are kept.
+3. **Run `make demo-deploy` again.** It is idempotent: it applies the `Suite` on `2027.1.0-alpha.9` (the default of `SUITE_VERSION`) with the three apps enabled, the Suite creates `Docs`, `Drive` and `Messages` itself, and the script waits for `AppsReady` and `Available`. The lab user and its password are kept.
 
 Expect that the Django keys and the Messages salt key are new (the operator generates them), so the sessions of the old install end and anything that the old Messages stored with its salt key cannot be read: the demo holds nothing that matters. Messages has **no inbound mail** until operator `v0.9`. A first Drive upload also checks the default of `AWS_S3_UPLOAD_ACL` on the demo bucket: it is confirmed by the `v0.7` gate ([v0.7-gate.md](../lasuite-dev/v0.7-gate.md)), not yet here.
 
