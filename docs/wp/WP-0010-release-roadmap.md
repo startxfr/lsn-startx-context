@@ -2,7 +2,7 @@
 
 - Status: ready
 - Owner: lsn-main (Claude session, coordination)
-- Created: 2026-12-07 · Updated: 2026-12-10
+- Created: 2026-12-07 · Updated: 2026-12-12
 - Related: [ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md), [ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
   [WP-0001](WP-0001-local-kind-environment.md), [WP-0003](WP-0003-openshift-platform-baseline.md),
   [WP-0004](WP-0004-docs-chart-openshift.md) to [WP-0009](WP-0009-messages-configurable-search-index.md),
@@ -134,6 +134,12 @@ and the pull requests are opened by hand (rule R5).
 
 ## Notes
 
+- Progress and calendar review, 2026-12-12 (state of 2026-12-11 and 12, UTC; recorded for lsn-main):
+  - `v0.8.1` is released (2026-12-10); its note is in the release list above. On 2026-12-11 both lab `Suite`s moved to suite release `2027.1.0-alpha.9` on operator `v0.8.1`.
+  - Suite releases of `v0.9`: the user decided on 2026-12-11 on two releases, `2027.1.0-alpha.10` (Docs re-scan capability) then `2027.1.0-alpha.11` (Drive re-scan capability, `drive-backend` `1.2.0-startx.4`). lsn-operator defines both in its release files (`d444d06`, `9525cc5`). Their publication as OCI artifacts is to confirm with lsn-operator: its compatibility matrix does not list them yet.
+  - `v0.9` work in devel (lsn-operator): the kind end-to-end test of the Messages mail (`579e04b`), the spam filter run as a non-root user on Kubernetes (`6b0d2c2`), the Drive re-scan every 20 minutes (`1e688c5`), the Docs and Drive re-scan CronJobs (`993109a`, `01f05cd`), the user guide for a scanner outage (`9ed6053`), the relay that checks its TLS certificate by default (`6a98f3a`) and its user guide (`71ba408`). In lsn-startx-context: the `v0.9` gate draft (untracked until the run), [ADR-0026](../adr/ADR-0026-drive-rescans-suspicious-items.md) for the Drive re-scan, and the upstream candidates of [WP-0011](WP-0011-upstream-contributions.md).
+  - First lsn-socle run on AWS (2026-12-11, 01:17 UTC): an OpenShift 4.22 single node in `eu-north-1`, installed by the collection in 40 minutes (lsn-socle report `1e4511d`). Findings: the GitOps chart test, run on the published chart as the role installs it, found three faults before the first apply; an offline test found an OKD checksum expression that never matched; an install guard refused a second concurrent start; teardown is now checked by tag. These feed lsn-socle [WP-0001](https://github.com/startxfr/lsn-socle/blob/main/docs/wp/WP-0001-aws-ipi-sno-and-prerequisites.md) and the compact-cluster work of [WP-0012](WP-0012-openshift-baseline-compact-okd.md).
+  - Calendar review at `v0.9` (the review task above, [ADR-0023](../adr/ADR-0023-release-cadence-from-v0-7.md)): the code of the `v0.9` items is in devel, as listed above. lsn-operator confirms code-complete in its WP-0011, whose boxes stay open until the gate. The gate (`v0.9-gate.md`, untracked) waits for the user's prerequisites: the SES identity with Easy DKIM in `eu-north-1`, the MX record and its address, and the user's SNO login for the gate steps. **No date change is proposed**: `v0.9` stays on Fri 2027-01-22.
 - Releases done:
   - `v0.1.0`: tagged 2026-12-08, 3 days ahead of plan. CI and kind e2e green.
   - `v0.2.0`: released 2026-12-08, 10 days ahead of plan. Signed tag; images, bundle and catalog on
