@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-11
-- Deciders: lsn-main (technical decision, extends the user's decision of ADR-0025 from Docs to Drive; user informed 2026-12-11, no objection recorded), lsn-documentaliste (writing)
+- Deciders: lsn-main (technical decision, extends the user's decision of ADR-0025 from Docs to Drive), the user (confirmed the extension to Drive on 2026-12-11), lsn-documentaliste (writing)
 - Related: [ADR-0025](ADR-0025-docs-keeps-a-file-on-unknown-verdict.md) (the Docs twin: Docs keeps a file on an unknown verdict); [ADR-0022](ADR-0022-single-sign-on-and-global-logout.md) (the last-resort rule for the fork `lsn-django-lasuite`, not used here); lsn-operator [ADR-0020](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0020-scanner-availability-and-recovery.md) (scanner availability and recovery, which renders the CronJob); [WP-0010](../wp/WP-0010-release-roadmap.md)
 
 ## Context and problem
