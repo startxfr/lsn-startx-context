@@ -1,6 +1,6 @@
 # WP-0006: Messages Helm chart
 
-- Status: in progress (chart published and proven on the SNO 2026-12-09: all four done criteria shown; left: the kind half of the end-to-end test (`v0.9`, with inbound mail), the real port 25 (`v0.9`), the `identity_sync` wiring in the overlay, and the upstream contribution)
+- Status: done (chart proven on the SNO, v0.7)
 - Owner: Christophe Larue
 - Created: 2026-12-07 · Updated: 2026-12-11
 - Related: [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md), [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md),
@@ -66,7 +66,7 @@ Reconciled with the Notes on 2026-12-09: a ticked task is shown in the Progress 
       Written 2026-12-09, `lsn-messages` `d90d9dc0` (`.github/workflows/startx-chart-test.yml`): `helm lint --strict` and `helm template` in the kubernetes and
       OpenShift profiles, then `tests/openshift.sh` (82 checks, all `ok` locally), on pushes to `devel` and pull requests towards `devel` that touch the chart. First run green on 2026-12-09 (run 48385195369, all steps `success`);
       it does not gate the publication workflow.
-- [ ] End-to-end test on kind and on SNO. Target: the kind half (outbound mail, rspamd) in `v0.9`, with inbound mail (moved from `v0.7` on 2026-12-10: the `v0.7` e2e covers the Messages sign-in only, `pymta` and `mpa` are off until `v0.9`; item in lsn-operator [WP-0005](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0005-wave-1-apps.md), `v0.9`, commit `6967c50`; [WP-0010](WP-0010-release-roadmap.md)).
+- Moved to lsn-operator [WP-0011](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0011-v0-9-messages-mail-and-scanner-resilience.md), "v0.9: Messages mail and scanner resilience" (2026-12-11): the end-to-end test on kind and on SNO, merged with the Messages mail e2e, and the inbound mail on the real port 25 from outside (`v0.9`, moved from `v0.8`). Pointer only; the items live there. The status below is kept as the record:
       SNO: the four done criteria are shown. kind: login, inbound mail, search and imports are shown; outbound mail and
       rspamd are not (rspamd is off on kind).
       Since the `v0.5` gate (2026-12-09) the SNO run also covers the sign-in on the realm that lsn-operator manages. The lab user needs a mailbox to get past
@@ -75,10 +75,8 @@ Reconciled with the Notes on 2026-12-09: a ticked task is shown in the Progress 
 - [x] `identity_sync` settings against Keycloak (they go through `envVars`).
       Tested on 2026-12-09 against the real realm `messages` and its `serviceaccount-messages` ([findings](../analysis/openshift-readiness/keycloak-v0.5-lab-findings.md), section 1): the
       environment `IDENTITY_PROVIDER`, `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` and `KEYCLOAK_GROUP_PATH_PREFIX` (prefix `/`) created the group, the user
-      and their attributes, and `identity list-users` and `resync-all` worked, with the four `realm-management` roles. Still open: a prefix other than `/`, the TOTP role, and the chart
-      wiring: the operator now writes the Secret `<suite>-messages-identity-sync` (`url`, `realm`, `clientId`, `clientSecret`), and the overlay does not enable `identity_sync` yet.
-- [ ] Inbound mail on the real port 25 from outside (proven on port 8025 only). Target: `v0.9` (moved from `v0.8`, replan of 2026-12-10), with the platform LoadBalancer for inbound mail ([WP-0010](WP-0010-release-roadmap.md)).
-- [ ] Upstream issue and pull request ([WP-0011](WP-0011-upstream-contributions.md), after `v1.0.0`).
+      and their attributes, and `identity list-users` and `resync-all` worked, with the four `realm-management` roles. Moved to [WP-0008](WP-0008-mvp-integration-openshift.md) on 2026-12-11, not done: the chart wiring (the operator writes the Secret `<suite>-messages-identity-sync` (`url`, `realm`, `clientId`, `clientSecret`), and the overlay does not enable `identity_sync` yet), a prefix other than `/`, and the TOTP role.
+- Upstream issue and pull request: [WP-0011](WP-0011-upstream-contributions.md) of this repository, upstream contributions after `v1.0.0`; the Messages chart is in its scope.
 
 ## Done criteria
 

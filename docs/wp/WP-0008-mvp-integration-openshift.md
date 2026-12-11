@@ -2,7 +2,7 @@
 
 - Status: draft
 - Owner: Christophe Larue
-- Created: 2026-12-07 · Updated: 2026-12-10
+- Created: 2026-12-07 · Updated: 2026-12-11
 - Target: `v0.12` (2027-03-05), see [WP-0010](WP-0010-release-roadmap.md)
 - Related: [ADR-0014](../adr/ADR-0014-deployment-waves-and-mvp.md), [WP-0003](WP-0003-openshift-platform-baseline.md) to
   [WP-0007](WP-0007-identity-keycloak-realm.md)
@@ -30,9 +30,12 @@ is the reference that `lsn-operator` automates.
 - [ ] Write a values overlay for file-scanner: set the UIDs to `null`, mirror the ClamAV signatures, and set the JWT keys for Docs and Drive.
 - [ ] Write the installation sequence and the per-tenant values: domain, buckets, databases, Keycloak clients, Secrets.
 - [ ] Check the waffle menu: hide it, or point it at the hosted one.
-- [ ] Run an end-to-end scenario on SNO, then on the compact cluster.
+- [ ] Run an end-to-end scenario on SNO, then on the compact cluster: the scenario of the Done criteria below (single login, Drive attachment in Messages, EICAR rejected). (moved from lsn-operator WP-0005, 2026-12-11, merged with this task)
 - [ ] Record the resource footprint: CPU and RAM per component, PVC sizes.
 - [ ] Hand over the findings as input for the `lsn-operator` design: the CRD shape and the managed and external components.
+- [ ] Exposure: Routes on OpenShift (verify `spec.tls.externalCertificate` on 4.22), Ingress on kind. (moved from lsn-operator WP-0005, 2026-12-11)
+- [ ] Run two `Suite`s (dev and prod) on tainted node pools of one cluster. (moved from lsn-operator WP-0005, 2026-12-11)
+- [ ] Wire `identity_sync` in the Messages overlay: the operator writes the Secret `<suite>-messages-identity-sync` (`url`, `realm`, `clientId`, `clientSecret`), and the overlay does not enable it yet. Untested: a `KEYCLOAK_GROUP_PATH_PREFIX` other than `/`, and the TOTP role. (moved from WP-0006, 2026-12-11)
 
 ## Done criteria
 
@@ -41,6 +44,8 @@ The scenario passes on both topologies:
 1. Log in once and use Docs, Drive and Messages.
 2. Attach a Drive file in Messages.
 3. Upload an infected test file (EICAR); file-scanner rejects it.
+
+The scenario also passes when driven only by `SuitePlatform` and `Suite` resources, and the dev and prod `Suite`s run on their own nodes, each with its own Keycloak and OpenSearch (both moved from lsn-operator WP-0005, 2026-12-11).
 
 ## Open points
 

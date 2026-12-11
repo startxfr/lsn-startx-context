@@ -1,8 +1,8 @@
 # WP-0007: Keycloak realm and ProConnect brokering
 
-- Status: in progress (started 2026-12-08, needed by `v0.5`, 2027-01-08, WP-0010; the ProConnect part is in `v0.11` by the user decision of 2026-12-10; planned for `v0.6`, then moved to `v0.8` on 2026-12-09)
+- Status: done (Keycloak realm in v0.5; ProConnect moved to lsn-operator WP-0008, v0.11, 2026-12-11)
 - Owner: Christophe Larue; work done by lsn-assist (Claude session, coordinated by lsn-main)
-- Created: 2026-12-07 · Updated: 2026-12-09
+- Created: 2026-12-07 · Updated: 2026-12-11
 - Related: [ADR-0011](../adr/ADR-0011-identity-federation-keycloak-broker.md),
   [identity federation analysis](../analysis/openshift-readiness/identity-federation.md)
 - Lab naming: on 2026-12-09 the SNO lab moved to `lasuite-dev*` ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)). The test beds below (`lsn-kc-test`, `lsn-kc-pg`, the realm
@@ -53,12 +53,7 @@ is the ceiling.
       realm `<namespace>-<name>` of the Suite (immutable once created), and the operator's
       admin client `lsn-operator` in the `master` realm.
       Done 2026-12-08: [keycloak-connection-only-checklist.md](../analysis/openshift-readiness/keycloak-connection-only-checklist.md).
-- [ ] Configure the ProConnect integration platform as a generic OIDC identity provider (`v0.11`, moved 2026-12-10, before that `v0.8`). Check that it handles:
-  - [x] userinfo returned as a signed JWT (Keycloak side, fake upstream; to repeat with the real platform);
-  - [ ] `nonce`, and a `state` of at least 32 characters (`state` is 238 characters, **`nonce` is 22**: below the minimum, see the ProConnect section);
-  - [x] no extra authorize parameter (`Y000400`) (the request carries only the six standard parameters; to repeat with the real platform);
-  - [ ] `acr` requested through `claims` (not sent by default; possible by forwarding the `claims` parameter of the application, see the ProConnect section);
-  - [x] logout via `session/end` (Keycloak sends `id_token_hint`, `state` and `post_logout_redirect_uri`; to repeat with the real platform).
+- Moved to lsn-operator [WP-0008](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0008-proconnect.md), `v0.11` (user decision of 2026-12-10; first `v0.6`, then `v0.8` on 2026-12-09): the ProConnect generic OIDC identity provider with its checks (signed userinfo, `nonce` and `state`, the `acr` claim, logout by `session/end`), and the DataPass procedure. Pointer only (2026-12-11); the items live there.
 - [x] First-login flow: import `usual_name` into `lastName`, and the `siret` and role attributes.
       Keep "detect existing user" on, since `sub` is pairwise and links depend on the client.
       Done on a fake upstream 2026-12-08 (`lastName` and `siret` filled, an existing account detected); the role attribute (`proconnect:roles`) is not defined yet. To repeat with the real ProConnect.
@@ -80,14 +75,9 @@ is the ceiling.
       Gate: [v0.5-gate.md](../../environments/openshift/lasuite-dev/v0.5-gate.md). The user chose option A: the managed
       Keycloak replaced the hand-made one at the gate.
 
-Moved to `v0.11` (user decision, 2026-12-10; first moved to `v0.6`, then to `v0.8` on 2026-12-09). The operator side is lsn-operator [WP-0008](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0008-proconnect.md):
-
-- [ ] Write the DataPass procedure: one ProConnect client per tenant realm, filed on behalf of
-      the administration, with STARTX as the technical contact.
-
 ## Done criteria
 
-**Status (2026-12-09):** the `v0.5` criteria below are met and released in lsn-operator `v0.5.0`; the ProConnect criterion (`v0.11` since 2026-12-10) is still open. The status of 2026-12-08, kept for the record:
+**Status (2026-12-09):** the `v0.5` criteria below are met and released in lsn-operator `v0.5.0`; the ProConnect criterion moved to lsn-operator [WP-0008](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0008-proconnect.md) on 2026-12-11. The status of 2026-12-08, kept for the record:
 
 **Status (2026-12-08):** the realm template and its Docs login are ready for the user's browser test; the brokered ProConnect login is **not** proven (no integration credentials, the user chose "later"; it does not block `v0.5`, see Open points);
 Drive and Messages are not deployed on the SNO. Details in the install log below.
