@@ -2,7 +2,7 @@
 
 - Status: draft (work starts after `v1.0.0`, 2027-03-26)
 - Owner: Christophe Larue; coordinated by lsn-main
-- Created: 2026-12-08 · Updated: 2026-12-08
+- Created: 2026-12-08 · Updated: 2026-12-12
 - Related: [WP-0004](WP-0004-docs-chart-openshift.md) (Docs, its upstream split analysis),
   [WP-0005](WP-0005-drive-chart-openshift.md) (Drive), [WP-0006](WP-0006-messages-helm-chart.md) (Messages),
   [WP-0010](WP-0010-release-roadmap.md), [ADR-0012](../adr/ADR-0012-openshift-support-in-upstream-charts.md),
@@ -46,6 +46,20 @@ When they are merged, the kind environment and lsn-operator go back to the upstr
 
 - Each accepted change is merged upstream, or the refusal is recorded here with its consequence for the forks.
 - The kind environment and lsn-operator use the upstream charts wherever upstream merged the change.
+
+## Candidates found on 2026-12-12 (nothing opened)
+
+Each candidate is a proposal, not an upstream action. The user opens each pull request or issue by hand (R5 for pull requests; R1: no automation writes upstream), and a team decision is recorded here before any of them (R6). Nothing in this table is open upstream.
+
+| # | Candidate | Where (fork, commit, file) | Evidence | Upstream target | Status |
+|---|---|---|---|---|---|
+| 1 | `send_mail` crashes when the sender mailbox has no contact | Messages `src/backend/core/management/commands/send_mail.py`, the `from_name` expression (lines 123 to 125), on `main` `0e731981` | On `0e731981`, `sender_mailbox.contact.name` is evaluated before the `or` fallback, so a mailbox without a contact raises `AttributeError`; `Mailbox.contact` is a nullable foreign key (`models.py` line 950). Found by an automated end-to-end test on Messages 0.10.0 (lsn-operator). A fix is proposed by lsn-operator; it needs its own test before any pull request. | To confirm: the fork's upstream remote is `suiteterritoriale/messages`, while the issue text relayed by lsn-main names `suitenumerique/messages`. | Candidate. The issue is for the user to open by hand; its text is in lsn-operator's notes. |
+| 2 | Docs keeps a file when the scan verdict is unknown (patch `0003`) | `lsn-docs` `fa199f182`, on `origin/devel` | [ADR-0025](../adr/ADR-0025-docs-keeps-a-file-on-unknown-verdict.md); 41 tests; written to the upstream conventions (gitmoji, sign-off, CHANGELOG under Fixed). | `suitenumerique/docs`, after `v1.0.0` | Candidate; the pull request is opened by hand by the user. |
+| 3 | Drive re-scans suspicious items after a scanner outage (`rescan_suspicious_items`) | `lsn-drive` `44415a02`, on `origin/devel` | [ADR-0026](../adr/ADR-0026-drive-rescans-suspicious-items.md); the command selects only error codes 9100 and 5000, and has `--dry-run`. | `suitenumerique/drive`, after `v1.0.0` | Candidate; as candidate 2. |
+| 4 | Messages chart: `runAsUser` and `loadBalancerClass` | Messages chart `src/helm/messages`: outside OpenShift the chart keeps a fixed `runAsUser: 1000` on the backend and its two Jobs (`tests/openshift.sh` line 27), and removes it on OpenShift (line 33, `templates/_helpers.tpl` line 83); the chart has no `loadBalancerClass` value (no match in `src/helm`, `0e731981`). | Read in the chart. The problem for `loadBalancerClass` is not yet stated: the operator puts the NLB choice in annotations. | `suiteterritoriale/messages`; read the existing chart thread [#630](https://github.com/suiteterritoriale/messages/issues/630) first. | Candidate with an open problem statement, to write with lsn-operator before any issue. |
+| 5 | File-scanner chart: `Recreate` for ClamAV and Redis | `lsn-file-scanner` `deploy/helm/file-scanner/templates/clamav.yaml` line 71 (`Recreate` when the signature volume is RWO) and `templates/redis.yaml` line 30; `clamav.yaml` lines 3 and 4 refuse more than one ClamAV replica without a ReadWriteMany volume. | The strategy is fixed to `Recreate` because the volume is RWO (README line 51). | `suitenumerique/file-scanner` | Candidate: derive the strategy from the access mode. Not opened. |
+
+Candidate 1 names a different repository from the one that the fork declares; the user decides which one, after reading the issue text.
 
 ## Upstream contribution
 
