@@ -59,7 +59,7 @@ Each candidate is a proposal, not an upstream action. The user opens each pull r
 | 4 | Messages chart: `runAsUser` and `loadBalancerClass` | Messages chart `src/helm/messages`: outside OpenShift the chart keeps a fixed `runAsUser: 1000` on the backend and its two Jobs (`tests/openshift.sh` line 27), and removes it on OpenShift (line 33, `templates/_helpers.tpl` line 83); the chart has no `loadBalancerClass` value (no match in `src/helm`, `0e731981`). | Read in the chart. The problem for `loadBalancerClass` is not yet stated: the operator puts the NLB choice in annotations. | `suiteterritoriale/messages`; read the existing chart thread [#630](https://github.com/suiteterritoriale/messages/issues/630) first. | Candidate with an open problem statement, to write with lsn-operator before any issue. |
 | 5 | File-scanner chart: `Recreate` for ClamAV and Redis | `lsn-file-scanner` `deploy/helm/file-scanner/templates/clamav.yaml` line 71 (`Recreate` when the signature volume is RWO) and `templates/redis.yaml` line 30; `clamav.yaml` lines 3 and 4 refuse more than one ClamAV replica without a ReadWriteMany volume. | The strategy is fixed to `Recreate` because the volume is RWO (README line 51). | `suitenumerique/file-scanner` | Candidate: derive the strategy from the access mode. Not opened. |
 
-Candidate 1 names a different repository from the one that the fork declares; the user decides which one, after reading the issue text.
+Candidate 1: the fork's upstream remote is `suiteterritoriale/messages`, so that is the likely place; the issue text names `suitenumerique/messages`. Both stay on the table. The user chooses, after reading the issue text, and nothing is opened before that choice.
 
 ## Upstream contribution
 
