@@ -4,10 +4,12 @@
 # It only runs `oc get`: no resource is changed, and no secret is printed (names, counts, UIDs and replicas only).
 #
 # Usage: v0.9-precheck.sh [--kubeconfig PATH] [--namespaces "NS1 NS2"]
-#   default kubeconfig: ~/.kube/lsnsno.kubeconfig (the SNO lab, and only that one)
+#   default kubeconfig: ~/.kube/lsnsno.kubeconfig (the SNO lab); another lab cluster with --kubeconfig
+#   the personal ~/.kube/config is refused, whatever the flag or KUBECONFIG says
 #   default namespaces: lasuite-dev-allinone lasuite-demo-suite
 set -u
 
+PERSONAL_KUBECONFIG="$(readlink -f "$HOME/.kube/config" 2>/dev/null || echo "$HOME/.kube/config")"
 KUBECONFIG_PATH="$HOME/.kube/lsnsno.kubeconfig"
 NAMESPACES="lasuite-dev-allinone lasuite-demo-suite"
 while [ $# -gt 0 ]; do
@@ -18,6 +20,13 @@ while [ $# -gt 0 ]; do
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+
+# Refuse the personal kubeconfig. The default above is explicit, so oc never falls back to ~/.kube/config.
+RESOLVED_PATH="$(readlink -f "$KUBECONFIG_PATH" 2>/dev/null || echo "$KUBECONFIG_PATH")"
+if [ "$RESOLVED_PATH" = "$PERSONAL_KUBECONFIG" ]; then
+  echo "refused: $KUBECONFIG_PATH is the personal kubeconfig (~/.kube/config); give a lab kubeconfig with --kubeconfig" >&2
+  exit 2
+fi
 export KUBECONFIG="$KUBECONFIG_PATH"
 
 # section TITLE COMMAND...: prints the output of the command, or "(none)" when it is empty
@@ -36,7 +45,7 @@ section() {
 echo "== date (UTC): $(date -u '+%Y-%m-%dT%H:%MZ')"
 echo "== kubeconfig: $KUBECONFIG_PATH"
 
-echo "== cluster (S1: no PDB is expected on a single-replica control plane)"
+echo "== cluster (S1: no scanner PDB is expected on a single-replica control plane)"
 echo "control plane topology: $(oc get infrastructure cluster -o jsonpath='{.status.controlPlaneTopology}' 2>&1)"
 section "nodes" bash -c "oc get nodes --no-headers 2>&1 | awk '{print \$1, \$2}'"
 section "lsn-operator CSV (name, phase; copied in every namespace, shown once)" bash -c "oc get csv -A --no-headers 2>&1 | grep -i 'lsn-operator' | awk '{print \$2, \$NF}' | sort -u"
