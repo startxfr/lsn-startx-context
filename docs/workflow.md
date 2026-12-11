@@ -51,6 +51,12 @@ Commits use Conventional Commits, signed with `-S`, without sign-off. Use `opera
 instead of `startx-context` for `lsn-operator`, which also commits directly on `devel`
 (ADR-0019).
 
+Never amend, rebase or force-push a commit that `origin/devel` already has. Before
+any `--amend`, run `git log --oneline origin/devel..devel`: only the commits it lists
+are unpushed and may be rewritten. For anything else, add a commit on top. On
+2026-12-11 commits of ADR-0025 were amended after lsn-main had pushed them; `devel`
+diverged and the coordinating session had to reset it.
+
 ## First setup of a workstation
 
 ```bash
