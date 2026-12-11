@@ -1,6 +1,6 @@
 # WP-0008: MVP integration on OpenShift (Docs, Drive, Messages)
 
-- Status: draft
+- Status: in progress (2 of 9 tasks ticked with evidence on 2026-12-12; the others have owners and missing pieces, see the check below)
 - Owner: Christophe Larue
 - Created: 2026-12-07 · Updated: 2026-12-12
 - Target: `v0.12` (2027-03-05), see [WP-0010](WP-0010-release-roadmap.md)
