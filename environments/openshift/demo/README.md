@@ -19,7 +19,7 @@ after a failure. The guide for a person starting from an empty cluster is `docs/
    installed by the demo itself, in `lasuite-demo`.
 3. **The S3 buckets and their Secret**, by the person with AWS access: `AWS_PROFILE=... ../s3/create-s3-set.sh demo` (buckets, CORS, IAM user and policy; it creates the Secret `lasuite-s3` in `lasuite-demo-suite` if that namespace
    exists, else run `NAMESPACE=lasuite-demo-suite ../s3/create-s3-set.sh demo --secret-only` after the first `make demo-deploy` has created the namespace, then run `make demo-deploy` again).
-4. **The suite release `2027.1.0-alpha.9`** (the default of `SUITE_VERSION`, with the file scanner enabled in `manifests/20-suite.yaml`) carries the charts and the STARTX images of Docs, Drive and Messages; there is nothing else to pin or to install by hand, and `helm` is not needed.
+4. **The suite release `2027.1.0-alpha.11`** (the default of `SUITE_VERSION`, with the file scanner enabled in `manifests/20-suite.yaml`) carries the charts and the STARTX images of Docs, Drive and Messages; there is nothing else to pin or to install by hand, and `helm` is not needed.
 
 ```bash
 export KUBECONFIG=~/.kube/lsnsno.kubeconfig        # the demo cluster
@@ -59,7 +59,7 @@ A demo made by the version of this folder for operator `v0.6` has its Drive and 
    ```
    The `Suite`, its PostgreSQL, Valkey, the realm and the S3 Secret `lasuite-s3` stay. The three apps are down until step 3.
 2. **Upgrade lsn-operator to `v0.7` or later** (the OLM upgrade of the lab, by lsn-main). `make demo-preflight` reads the installed version.
-3. **Run `make demo-deploy` again.** It is idempotent: it applies the `Suite` on `2027.1.0-alpha.9` (the default of `SUITE_VERSION`) with the three apps enabled, the Suite creates `Docs`, `Drive` and `Messages` itself, and the script waits for `AppsReady` and `Available`. The lab user and its password are kept.
+3. **Run `make demo-deploy` again.** It is idempotent: it applies the `Suite` on `2027.1.0-alpha.11` (the default of `SUITE_VERSION`) with the three apps enabled, the Suite creates `Docs`, `Drive` and `Messages` itself, and the script waits for `AppsReady` and `Available`. The lab user and its password are kept.
 
 Expect that the Django keys and the Messages salt key are new (the operator generates them), so the sessions of the old install end and anything that the old Messages stored with its salt key cannot be read: the demo holds nothing that matters. Messages has **no inbound mail** until operator `v0.9`. A first Drive upload also checks the default of `AWS_S3_UPLOAD_ACL` on the demo bucket: it is confirmed by the `v0.7` gate ([v0.7-gate.md](../lasuite-dev/v0.7-gate.md)), not yet here.
 

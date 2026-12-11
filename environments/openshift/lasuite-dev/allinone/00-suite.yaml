@@ -10,7 +10,7 @@ metadata:
   namespace: lasuite-dev-allinone
 spec:
   platformRef: {name: dev}
-  version: "2027.1.0-alpha.9"       # the suite release of v0.8: the Suite deploys the three apps and the file scanner itself (../v0.8-gate.md)
+  version: "2027.1.0-alpha.11"      # alpha.9 plus the re-scan capability on Docs and Drive and drive-backend 1.2.0-startx.4 (2026-12-12); the re-scan CronJobs need operator v0.9
   domain: apps.lsnsno.startx.fr
   deletionPolicy: Retain             # never deletes the realm or the data; the buckets are never deleted by anything of this repository
   identity:
