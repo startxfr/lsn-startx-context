@@ -33,6 +33,10 @@ spec:
         frontend: {replicas: 1}
     fileScanner:                     # since operator v0.8: one scanner for the uploads of Docs and Drive (opt-in, default false)
       enabled: true
+      values:                        # v0.10 gate G7 (user decision of 2026-12-12): a password-protected archive is a detection, not a clean file
+        clamav:
+          extraConf:
+            AlertEncrypted: "yes"    # clamd reports Heuristics.Encrypted.Zip: Drive SUSPICIOUS, Docs attachment removed. The chart default stays "no" until the gate decides
     messages:                        # no inbound mail until operator v0.9: the operator turns pymta and its spam filter off
       enabled: true
       hostname: messages-aio.apps.lsnsno.startx.fr
