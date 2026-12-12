@@ -98,8 +98,10 @@ case $cmd in
     $yes || { echo "this writes to the cluster: run '$0 undo --yes' yourself" >&2; exit 2; }
     # Fail closed: delete the CRD only when it is absent for sure (NotFound), or present with no ObjectStore, never on another error (API down, token, RBAC).
     if crd=$(k get crd objectstores.barmancloud.cnpg.io -o name 2>&1); then
-      if ! stores=$(k get objectstores.barmancloud.cnpg.io -A -o name 2>&1); then
-        echo "REFUSED: cannot list the ObjectStores ($stores)" >&2; exit 1
+      # stderr apart: with no ObjectStore the command exits 0 and says "No resources found" on stderr, which is not a store
+      errf=$(mktemp); trap 'rm -f "$errf"' EXIT
+      if ! stores=$(k get objectstores.barmancloud.cnpg.io -A -o name 2>"$errf"); then
+        echo "REFUSED: cannot list the ObjectStores ($(cat "$errf"))" >&2; exit 1
       fi
       [ -z "$stores" ] || { echo "REFUSED: ObjectStore(s) exist; deleting the plugin deletes its CRD and them. Remove the backup settings of the Suites first:" >&2; echo "$stores" >&2; exit 1; }
     else
