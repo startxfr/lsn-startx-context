@@ -19,17 +19,19 @@ It mirrors the CI job of lsn-operator (`test/e2e/backup_test.go`, `test/e2e/test
 ## Before: what the user provides (nothing is created by these files)
 
 1. **The plugin** on the SNO (step 1). cert-manager is there already (Red Hat operator `1.21.0`).
-2. **The backup bucket and its IAM user**: `startx-lsnsno-backup` and `lsnsno-kc-backup` of [../../s3/backup-bucket.md](../../s3/backup-bucket.md) (`create-backup-bucket.sh --check` reports
-   them; the Secret `lasuite-backup-s3` of `lasuite-dev` is their access key). The prefix of this test is `upgrade-test/`: the operator adds `lasuite-dev-upgrade/upgrade-postgresql`.
-3. **Two Secrets in `lasuite-dev-upgrade`**, made from existing ones by a pipe (step 3): `upgrade-backup-s3` (keys `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) and `lasuite-s3` (the Docs media bucket).
+2. **The backup bucket** `startx-lsnsno-backup` ([../../s3/backup-bucket.md](../../s3/backup-bucket.md); `create-backup-bucket.sh --check` reports it) **and a dedicated IAM user limited to the prefix
+   `upgrade-test/`** (user decision of 2026-12-12, relayed by lsn-main), made by the person with AWS access: the policy is [iam-policy-upgrade-test.json](iam-policy-upgrade-test.json) (replace `__BUCKET__`).
+   It is **not** `lsnsno-kc-backup`, the Keycloak backup user. The operator adds `lasuite-dev-upgrade/upgrade-postgresql` after the prefix. **Untested**: if the plugin answers `AccessDenied` on a bucket
+   check, the list statement may need to cover the whole bucket (listing only; objects stay limited to the prefix): record it and adjust the policy.
+3. **Two Secrets in `lasuite-dev-upgrade`** (step 3): `upgrade-backup-s3` (keys `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`: the key of that dedicated user, created from the local secrets folder with
+   `--from-file`, never `--from-literal`) and `lasuite-s3` (the Docs media bucket, copied by a pipe).
 
 Decisions that stay with the user and lsn-main, written here so that they are not missed:
 
 - **The Docs media bucket is the existing `startx-lsnsno-aio-docs`** (set `aio`), reached with the same key as `allinone`. The test uploads nothing, and no step deletes an object. If you prefer
   a bucket of its own, change `bucket.docs` and the Secret: it needs the person with AWS access.
-- **The backup credentials are those of `lsnsno-kc-backup`**, limited to the whole bucket, not to the prefix. The v0.10 gate asks for one IAM user per prefix; for a short test the existing user is
-  used, and the key is dropped with the namespace. A dedicated user for the prefix `upgrade-test/` is the stricter choice (the person with AWS access).
-- **Versioning of the bucket**: [../../s3/backup-bucket.md](../../s3/backup-bucket.md) says *disabled*, the gate page says *enabled*. One of the two is out of date: check with `create-backup-bucket.sh --check`.
+- **Versioning of the bucket**: [../../s3/backup-bucket.md](../../s3/backup-bucket.md) says *disabled*, the gate page says *enabled*. One of the two is out of date: read it first, without changing anything
+  (`aws s3api get-bucket-versioning --bucket startx-lsnsno-backup`, or `create-backup-bucket.sh --check`), then correct the page or the guide, and have it enabled before V5 (the safety net against a leaked key).
 
 ## Order
 
@@ -47,7 +49,7 @@ $T --label before-upgrade-test --namespaces "$NS"
 | 0 | `20-barman-plugin.sh check` and `render` (the second reads GitHub, writes `~/.local/state/lsn-gate/barman-plugin-v0.16.0.yaml`): read it, see the changes it prints | anyone | no |
 | 1 | the plugin: `20-barman-plugin.sh apply --yes` (retries while the cert-manager webhook starts, then waits for `deployment/barman-cloud` in `openshift-operators`); then `check`: the CRD `objectstores.barmancloud.cnpg.io`, the Service with the label `cnpg.io/pluginName` | **user** | yes |
 | 2 | the namespace: `oc apply -f 00-namespace.yaml` | **user** | yes |
-| 3 | the two Secrets, piped, nothing printed (see below) | **user** | yes |
+| 3 | the two Secrets (see below): `upgrade-backup-s3` from the key file of the dedicated user, `lasuite-s3` by a pipe; nothing printed | **user** | yes |
 | 4 | the test Suite on `alpha.10`: `oc apply -f 10-suite.yaml`; `30-observe.sh --watch`: Docs `Available`, `status.version` `2027.1.0-alpha.10`, an `ObjectStore` `upgrade-postgresql-backup`, the cluster `ContinuousArchiving=True` (**V5, first half**); read the prefix `upgrade-test/` in the bucket (the person with AWS access) | **user** | yes |
 | 5 | the move: `oc -n lasuite-dev-upgrade patch suite upgrade --type merge -p '{"spec":{"version":"2027.1.0-alpha.11"}}'`; watch: `UpgradeBackupPending`, the `Backup` `upgrade-pre-2027.1.0-alpha.11` `completed`, then `AppsReady` says `upgrading to 2027.1.0-alpha.11: Docs`, and `status.version` changes **only at the end** (**V3**, **V5**). Expected for a Docs-only Suite: no pod rolls (alpha.11 changes Drive only; *to check*). Trace: `$T --label after-upgrade-test-move --namespaces "$NS" --wait` then `$T compare` | **user** | yes |
 | 6 | the refusal: patch `spec.version` back to `2027.1.0-alpha.10`; expected `ReleaseResolved=False` `DowngradeRefused`, a Warning event, nothing rolls, `Available` stays True (**V4**); then put `alpha.11` back | **user** | yes |
@@ -55,16 +57,20 @@ $T --label before-upgrade-test --namespaces "$NS"
 | 8 | the end: `oc -n lasuite-dev-upgrade delete suite upgrade`, wait, `oc delete -f 00-namespace.yaml`. The realm `upgrade` goes with the Suite; no bucket and no object is deleted, so the backup files stay under `upgrade-test/` until someone removes them (the person with AWS access) | **user** | yes |
 | 9 | the plugin stays for V5 and V6; `20-barman-plugin.sh undo --yes` removes it (it refuses while an `ObjectStore` exists or when it cannot tell, because deleting the CRD deletes them) | **user** | yes |
 
-Step 3, the two Secrets (a pipe: no value is printed, written or kept in the shell history). The copy is built from the type and the data of the source only (no labels, no annotations,
-no owner) and made with `create`, never `apply`: `oc apply` would write the whole Secret, data included, in the annotation `kubectl.kubernetes.io/last-applied-configuration`, readable by anyone
-who can read the metadata of Secrets. `create` fails if the copy exists: delete it first (`oc -n lasuite-dev-upgrade delete secret <name>`).
+Step 3, the two Secrets. Nothing is printed, written or kept in the shell history. Never `apply` a Secret here: it would write the whole Secret, data included, in the annotation
+`kubectl.kubernetes.io/last-applied-configuration`, readable by anyone who can read the metadata of Secrets. Use `create`, which fails if the Secret exists (delete it first).
 
 ```bash
-copy() { oc -n "$1" get secret "$2" -o json \
-  | python3 -I -c 'import json,sys; s=json.load(sys.stdin); json.dump({"apiVersion":"v1","kind":"Secret","type":s.get("type","Opaque"),"data":s["data"],"metadata":{"name":sys.argv[1],"labels":{"lsn.startx.fr/purpose":"upgrade-test"}}},sys.stdout)' "$3" \
-  | oc -n lasuite-dev-upgrade create -f -; }
-copy lasuite-dev lasuite-backup-s3 upgrade-backup-s3     # the key of lsnsno-kc-backup
-copy lasuite-dev-allinone lasuite-s3 lasuite-s3          # the key of lsnsno-s3 (Docs media bucket)
+# the backup key: the dedicated user for upgrade-test/; the two key files are made by the user in the local secrets folder (mode 600), one value per file
+oc -n lasuite-dev-upgrade create secret generic upgrade-backup-s3 \
+  --from-file=AWS_ACCESS_KEY_ID=$HOME/.config/lsn/secrets/<file with the key id> \
+  --from-file=AWS_SECRET_ACCESS_KEY=$HOME/.config/lsn/secrets/<file with the secret key>
+oc -n lasuite-dev-upgrade label secret upgrade-backup-s3 lsn.startx.fr/purpose=upgrade-test
+
+# the Docs media key: copied from allinone, from type and data only (no labels, no annotations, no owner); `create`, never `apply`
+oc -n lasuite-dev-allinone get secret lasuite-s3 -o json \
+  | python3 -I -c 'import json,sys; s=json.load(sys.stdin); json.dump({"apiVersion":"v1","kind":"Secret","type":s.get("type","Opaque"),"data":s["data"],"metadata":{"name":"lasuite-s3","labels":{"lsn.startx.fr/purpose":"upgrade-test"}}},sys.stdout)' \
+  | oc -n lasuite-dev-upgrade create -f -
 oc -n lasuite-dev-upgrade get secret upgrade-backup-s3 lasuite-s3     # names and ages only; never use -o yaml here
 ```
 

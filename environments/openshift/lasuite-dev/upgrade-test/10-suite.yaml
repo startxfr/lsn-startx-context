@@ -34,7 +34,7 @@ spec:
       backup:                        # ADR-0021 of lsn-operator: needs the Barman Cloud plugin (20-barman-plugin.sh) and cert-manager
         destinationPath: s3://startx-lsnsno-backup/upgrade-test      # the operator adds the namespace and the name of the Suite; the bucket is the one of s3/backup-bucket.md
         endpointURL: https://s3.eu-north-1.amazonaws.com
-        credentialsSecretRef: {name: upgrade-backup-s3}              # keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, in this namespace
+        credentialsSecretRef: {name: upgrade-backup-s3}              # keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, in this namespace; the key of the dedicated IAM user limited to upgrade-test/ (README)
         retentionPolicy: 7d                                          # a test: the default is 30d
     - kind: objectStorage
       managed: false
