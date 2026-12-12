@@ -10,7 +10,7 @@
       "ID": "expire-noncurrent-versions",
       "Status": "Enabled",
       "Filter": {"Prefix": ""},
-      "NoncurrentVersionExpiration": {"NoncurrentDays": 7}
+      "NoncurrentVersionExpiration": {"NoncurrentDays": 30}
     }
   ]
 }

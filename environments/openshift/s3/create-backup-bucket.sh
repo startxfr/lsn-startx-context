@@ -64,6 +64,14 @@ if [ "$CHECK" = 1 ]; then
   aws s3api get-public-access-block --bucket "$BUCKET" --query 'PublicAccessBlockConfiguration' --output text 2>&1 | sed 's/^/   public access block: /' || true
   aws s3api get-bucket-encryption --bucket "$BUCKET" --query 'ServerSideEncryptionConfiguration.Rules[0].ApplyServerSideEncryptionByDefault.SSEAlgorithm' --output text 2>&1 | sed 's/^/   encryption: /' || true
   aws s3api get-bucket-ownership-controls --bucket "$BUCKET" --query 'OwnershipControls.Rules[0].ObjectOwnership' --output text 2>&1 | sed 's/^/   ownership: /' || true
+  BAD=0
+  v=$(aws s3api get-bucket-versioning --bucket "$BUCKET" --query Status --output text 2>&1 || true)
+  if [ "$v" = Enabled ]; then ok "versioning: Enabled"
+  else echo "   FAIL: versioning is '${v:-not set}', it must be Enabled (run this script, or: aws s3api put-bucket-versioning --bucket $BUCKET --versioning-configuration Status=Enabled)"; BAD=1; fi
+  want=$(sed -n 's/.*"NoncurrentDays": *\([0-9]*\).*/\1/p' "$HERE/lifecycle.json")
+  have=$(aws s3api get-bucket-lifecycle-configuration --bucket "$BUCKET" --query "Rules[?ID=='expire-noncurrent-versions'].NoncurrentVersionExpiration.NoncurrentDays | [0]" --output text 2>&1 || true)
+  if [ "$have" = "$want" ]; then ok "lifecycle: noncurrent versions expire after $have days"
+  else echo "   WARN: noncurrent versions expire after '$have' days on the bucket, lifecycle.json says $want: aws s3api put-bucket-lifecycle-configuration --bucket $BUCKET --lifecycle-configuration file://lifecycle.json (from environments/openshift/s3)"; fi
   if user_exists; then
     ok "IAM user exists"; aws iam list-user-policies --user-name "$IAMUSER" --output text | sed 's/^/   inline policies: /'
     aws iam list-access-keys --user-name "$IAMUSER" --query 'AccessKeyMetadata[].[AccessKeyId,Status,CreateDate]' --output text | sed 's/^/   access key (id, status, date): /'
@@ -71,7 +79,7 @@ if [ "$CHECK" = 1 ]; then
   if command -v oc >/dev/null && secret_exists; then
     ok "Secret exists; its keys:"; oc -n "$NAMESPACE" get secret "$SECRET" -o go-template='{{range $k,$v := .data}}   - {{$k}}{{"\n"}}{{end}}'
   else echo "   Secret not found (or oc not available)"; fi
-  exit 0
+  exit "$BAD"
 fi
 
 say "1. Bucket: private, ACLs disabled, encrypted, TLS 1.2 only"
@@ -82,8 +90,12 @@ run aws s3api put-public-access-block --bucket "$BUCKET" \
 run aws s3api put-bucket-ownership-controls --bucket "$BUCKET" --ownership-controls 'Rules=[{ObjectOwnership=BucketOwnerEnforced}]'
 run aws s3api put-bucket-policy --bucket "$BUCKET" --policy "$(fill bucket-policy.json)"
 run aws s3api put-bucket-encryption --bucket "$BUCKET" --server-side-encryption-configuration "file://$HERE/encryption.json"
+# Versioning is ON (user decision of 2026-12-12): the safety net against a deleted or overwritten backup. The backup IAM user has no s3:DeleteObjectVersion
+# (backup-iam-policy.json), so a leaked key can only add delete markers; the lifecycle expires noncurrent versions after 30 days, as long as the retention of
+# Barman (30d), which must outlast the time to notice a deletion. Object Lock (governance mode) is for production and is decided with the retention of the
+# backups (it would block Barman's own deletes until the lock expires): not set on the lab bucket. Nothing is public.
+run aws s3api put-bucket-versioning --bucket "$BUCKET" --versioning-configuration Status=Enabled
 run aws s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" --lifecycle-configuration "file://$HERE/lifecycle.json"
-# versioning stays off and nothing is public; the backup tool deletes expired backups itself (its retention policy)
 
 say "2. IAM user with one policy, for this bucket only"
 if user_exists; then ok "user $IAMUSER already exists"; else run aws iam create-user --user-name "$IAMUSER"; fi
