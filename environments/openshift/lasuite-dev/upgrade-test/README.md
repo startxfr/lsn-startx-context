@@ -53,14 +53,16 @@ $T --label before-upgrade-test --namespaces "$NS"
 | 6 | the refusal: patch `spec.version` back to `2027.1.0-alpha.10`; expected `ReleaseResolved=False` `DowngradeRefused`, a Warning event, nothing rolls, `Available` stays True (**V4**); then put `alpha.11` back | **user** | yes |
 | 7 | read the result: `oc -n lasuite-dev-upgrade get events --field-selector type=Warning`, the `Backup`, the bucket (completed backup and WAL files under `upgrade-test/`) | anyone | no |
 | 8 | the end: `oc -n lasuite-dev-upgrade delete suite upgrade`, wait, `oc delete -f 00-namespace.yaml`. The realm `upgrade` goes with the Suite; no bucket and no object is deleted, so the backup files stay under `upgrade-test/` until someone removes them (the person with AWS access) | **user** | yes |
-| 9 | the plugin stays for V5 and V6; `20-barman-plugin.sh undo --yes` removes it (it refuses while an `ObjectStore` exists, because deleting the CRD deletes them) | **user** | yes |
+| 9 | the plugin stays for V5 and V6; `20-barman-plugin.sh undo --yes` removes it (it refuses while an `ObjectStore` exists or when it cannot tell, because deleting the CRD deletes them) | **user** | yes |
 
-Step 3, the two Secrets (a pipe: no value is printed, written or kept in the shell history):
+Step 3, the two Secrets (a pipe: no value is printed, written or kept in the shell history). The copy is built from the type and the data of the source only (no labels, no annotations,
+no owner) and made with `create`, never `apply`: `oc apply` would write the whole Secret, data included, in the annotation `kubectl.kubernetes.io/last-applied-configuration`, readable by anyone
+who can read the metadata of Secrets. `create` fails if the copy exists: delete it first (`oc -n lasuite-dev-upgrade delete secret <name>`).
 
 ```bash
 copy() { oc -n "$1" get secret "$2" -o json \
-  | python3 -I -c 'import json,sys; s=json.load(sys.stdin); n=sys.argv[1]; [s["metadata"].pop(k,None) for k in ("namespace","uid","resourceVersion","creationTimestamp","ownerReferences","managedFields","annotations")]; s["metadata"]["name"]=n; json.dump(s,sys.stdout)' "$3" \
-  | oc -n lasuite-dev-upgrade apply -f -; }
+  | python3 -I -c 'import json,sys; s=json.load(sys.stdin); json.dump({"apiVersion":"v1","kind":"Secret","type":s.get("type","Opaque"),"data":s["data"],"metadata":{"name":sys.argv[1],"labels":{"lsn.startx.fr/purpose":"upgrade-test"}}},sys.stdout)' "$3" \
+  | oc -n lasuite-dev-upgrade create -f -; }
 copy lasuite-dev lasuite-backup-s3 upgrade-backup-s3     # the key of lsnsno-kc-backup
 copy lasuite-dev-allinone lasuite-s3 lasuite-s3          # the key of lsnsno-s3 (Docs media bucket)
 oc -n lasuite-dev-upgrade get secret upgrade-backup-s3 lasuite-s3     # names and ages only; never use -o yaml here
@@ -82,6 +84,15 @@ oc -n lasuite-dev-upgrade get secret upgrade-backup-s3 lasuite-s3     # names an
 - **`UpgradeBackupFailed`**: read the message (bad key, bucket, endpoint), fix it, delete the failed `Backup` `upgrade-pre-2027.1.0-alpha.11`; the Suite takes another (that is V7).
 - **An app that rolls at step 5**: record which one and why (the release diff of `alpha.10` and `alpha.11` lists what changes).
 - **Docs on the realm `upgrade`**: nobody signs in during the test (no user exists in this realm); an HTTP check of the route `docs-upg.apps.lsnsno.startx.fr` is enough.
+
+## Accepted risks (lsn-security review of the plugin, 2026-12-12)
+
+- The upstream `ClusterRole` `plugin-barman-cloud` gives cluster-wide `get`, `list`, `create` and `delete` on Secrets, and `create` on roles and rolebindings, to a Deployment that runs in
+  `openshift-operators`, a namespace shared by every OLM operator. That is upstream's need (the plugin manages the certificates and the credentials of the clusters it serves): no change here,
+  written down. Remove the plugin (step 9) when V5 and V6 are done.
+- The plugin Pod runs without the fixed UID `10001` (the SCC assigns one) and with the log level `info` instead of `debug`: two of the counted changes of `20-barman-plugin.sh`.
+- The self-signed `Issuer` and the mTLS certificates between CloudNativePG and the plugin are the upstream design, internal to the cluster.
+- The copies of the two Secrets live as long as the namespace: delete it the same day (step 8).
 
 ## Undo
 

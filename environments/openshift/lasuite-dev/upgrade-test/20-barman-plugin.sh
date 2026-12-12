@@ -6,7 +6,7 @@
 # upstream manifest, refuses it unless its SHA-256 is the one that lsn-operator tests against (test/e2e/backup_test.go), then changes ONLY:
 #   1. every `namespace: cnpg-system` (12 lines) to the namespace of the operator;
 #   2. the image of the plugin and the one of its sidecar (carried as base64 in a Secret of the manifest) to their digests, as the e2e does;
-#   3. it drops `runAsUser: 10001` and `runAsGroup: 10001` of the plugin container: the restricted-v2 SCC of OpenShift refuses a fixed UID outside the range of the
+#   3. it sets the log level of the plugin to `info` (upstream: `debug`), and drops `runAsUser: 10001` and `runAsGroup: 10001` of the plugin container: the restricted-v2 SCC of OpenShift refuses a fixed UID outside the range of the
 #      namespace, and the SCC then assigns one (`runAsNonRoot`, read-only root, no capability and the seccomp profile stay). If the pod is still refused, the fallback is
 #      `oc adm policy add-scc-to-user nonroot-v2 -z plugin-barman-cloud -n <namespace>` (a user write; to review with lsn-security first).
 # Each change is counted: the script stops if the manifest does not have exactly the expected number of occurrences. Nothing else is touched.
@@ -58,13 +58,14 @@ old = base64.b64encode(sidecar.encode()).decode()
 wrapped = old[:70] + "\n    " + old[70:]
 new = base64.b64encode((sidecar.split(":")[0] + "@" + sidecar_digest).encode()).decode()
 m = replace(m, wrapped, new, 1, "sidecar image of the plugin Secret")
+m = replace(m, "- --log-level=debug", "- --log-level=info", 1, "log level")
 m = replace(m, "          runAsGroup: 10001\n", "", 1, "runAsGroup")
 m = replace(m, "          runAsUser: 10001\n", "", 1, "runAsUser")
 open(out, "w").write(m)
 PY
   echo "rendered: $OUT"
   echo "  upstream SHA-256 verified: $SHA256"
-  echo "  namespace: cnpg-system -> $PLUGIN_NAMESPACE (12 lines); images by digest (plugin and sidecar); runAsUser and runAsGroup 10001 dropped"
+  echo "  namespace: cnpg-system -> $PLUGIN_NAMESPACE (12 lines); images by digest (plugin and sidecar); log level info, runAsUser and runAsGroup 10001 dropped"
   python3 -I -c "import sys,yaml; d=[x for x in yaml.safe_load_all(open(sys.argv[1])) if x]; print('  objects:', len(d)); [print('   ', x['kind'], x['metadata']['name']) for x in d]" "$OUT"
 }
 
@@ -95,10 +96,20 @@ case $cmd in
     ;;
   undo)
     $yes || { echo "this writes to the cluster: run '$0 undo --yes' yourself" >&2; exit 2; }
-    stores=$(k get objectstores.barmancloud.cnpg.io -A --no-headers 2>/dev/null | wc -l)
-    [ "$stores" = 0 ] || { echo "REFUSED: $stores ObjectStore(s) exist; deleting the plugin deletes its CRD and them. Remove the backup settings of the Suites first." >&2; exit 1; }
+    # Fail closed: delete the CRD only when it is absent for sure (NotFound), or present with no ObjectStore, never on another error (API down, token, RBAC).
+    if crd=$(k get crd objectstores.barmancloud.cnpg.io -o name 2>&1); then
+      if ! stores=$(k get objectstores.barmancloud.cnpg.io -A -o name 2>&1); then
+        echo "REFUSED: cannot list the ObjectStores ($stores)" >&2; exit 1
+      fi
+      [ -z "$stores" ] || { echo "REFUSED: ObjectStore(s) exist; deleting the plugin deletes its CRD and them. Remove the backup settings of the Suites first:" >&2; echo "$stores" >&2; exit 1; }
+    else
+      case $crd in
+        *NotFound*|*"not found"*) echo "the ObjectStore CRD is absent: nothing to protect" ;;
+        *) echo "REFUSED: cannot read the ObjectStore CRD ($crd)" >&2; exit 1 ;;
+      esac
+    fi
     [ -f "$OUT" ] || render
     k delete -f "$OUT" --ignore-not-found --timeout=5m
-    k get crd objectstores.barmancloud.cnpg.io 2>&1 | head -2
+    if k get crd objectstores.barmancloud.cnpg.io -o name >/dev/null 2>&1; then echo "WARNING: the ObjectStore CRD is still there" >&2; exit 1; else echo "the plugin is removed (the ObjectStore CRD is gone)"; fi
     ;;
 esac
