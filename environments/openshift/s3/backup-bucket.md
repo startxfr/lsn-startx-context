@@ -51,7 +51,7 @@ It refuses plain HTTP and TLS older than 1.2.
 ```
 
 **3. Lifecycle rule** (the bucket, *Management*, *Create lifecycle rule*): name `abort-incomplete-multipart-uploads`, apply to all objects, action **Delete incomplete multipart uploads after 1 day**.
-With versioning enabled, add a second rule `expire-noncurrent-versions` (apply to all objects, action **Expire noncurrent versions after 30 days**, as in [lifecycle.json](lifecycle.json)). Decision of lsn-security, 2026-12-12: a deleted or replaced object version is kept for 30 days (lsn-security, 2026-12-12), then lost, in line with the default Barman retention policy of 30 days. The lab bucket still has the 7-day rule it had before 2026-12-12; applying the 30-day rule to it is a user action still to do. In production, Object Lock in governance mode is the answer lsn-security recommends; it is not set on the lab bucket (to decide).
+With versioning enabled, add a second rule `expire-noncurrent-versions` (apply to all objects, action **Expire noncurrent versions after 30 days**, as in [lifecycle.json](lifecycle.json)). Decision of lsn-security, 2026-12-12: a deleted or replaced object version is kept for 30 days, then lost, in line with the default Barman retention policy of 30 days. The user applied this 30-day lifecycle to the lab bucket on 2026-12-12 (`put-bucket-lifecycle-configuration` succeeded). In production, Object Lock in governance mode is the answer lsn-security recommends; it is not set on the lab bucket (to decide).
 Do **not** add an expiry rule for the backups themselves: the backup tool deletes expired backups by its own retention policy, and a bucket rule would break the WAL chain.
 
 **4. IAM user and policy** (IAM, *Users*, *Create user*)
