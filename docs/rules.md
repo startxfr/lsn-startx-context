@@ -118,10 +118,7 @@ blocks legitimate work, change the rule through an ADR.
 
 ## R11. Security review before the push
 
-Security-related documents and changes (credentials, secrets, releases, CI workflows, threat models) are committed
-locally with `lsn-push --local`, and their hash is sent to lsn-security and to lsn-main. The push (`lsn-push`,
-`lsn-merge`, `lsn-promote`) waits for lsn-main's review and for lsn-security's OK. lsn-security is the team's session
-for the security of architecture, code and CI/CD: it takes part in feature decisions and reviews code.
+Every code change (forks, `lsn-operator`, `lsn-socle`, scripts, CI workflows, charts, Dockerfiles) and every security-related document (credentials, secrets, releases, threat models) is committed locally with `lsn-push --local`, and its hash is sent to lsn-security and to lsn-main. Documentation with no security content keeps the usual flow. The push (`lsn-push`, `lsn-merge`, `lsn-promote`) waits for lsn-main's review and for lsn-security's OK. lsn-security is the team's session for the security of architecture, code and CI/CD: it takes part in feature decisions and reviews code.
 
 ## Objectives
 
