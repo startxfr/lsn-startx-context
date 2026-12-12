@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Read-only checks of an OpenShift cluster before the platform baseline (WP-0003). Changes nothing.
 #
-# Usage: KUBECONFIG=<path> preflight.sh [--expect 4.22] [--arch-size 16:55]
+# Usage: KUBECONFIG=<path> preflight.sh [--expect 4.22] [--arch-size 16:55]     (KUBECONFIG is required, never the personal ~/.kube/config)
 #   --expect X.Y     expected OpenShift minor (default 4.22)
 #   --arch-size C:G  minimum allocatable vCPU and GiB of memory of the node (default 15:55, see WP-0003 sizing)
 #
 # Safety:
 #   - Only `get`, `describe`, `api-resources`, `version`, `whoami` and `auth can-i` are ever run: every
 #     call goes through ro(), which refuses anything else, any call naming Secrets, and `--raw`.
-#   - The kubeconfig is read from $KUBECONFIG (or ~/.kube/config) and must stay outside every Git
+#   - The kubeconfig is read from $KUBECONFIG, which must be set: the personal ~/.kube/config (customer clusters) is refused, and the server is printed first.
+#     It must stay outside every Git
 #     repository; its path is never printed or written. Credentials are never printed.
 #   - It refuses a cluster that is not OpenShift (for example the kind cluster).
 #   - What needs a write is listed at the end as "not tested".
@@ -31,13 +32,22 @@ CLI="${OC:-$(command -v oc || command -v kubectl || true)}"
 command -v jq >/dev/null || die "jq is required"
 
 # the kubeconfig must stay outside every Git repository
-kcfg="${KUBECONFIG:-$HOME/.kube/config}"
-kcfg="${kcfg%%:*}"
-[[ -f "$kcfg" ]] || die "no kubeconfig: set KUBECONFIG=<path> for this command only"
+[[ -n "${KUBECONFIG:-}" ]] || die "KUBECONFIG is not set: set KUBECONFIG=<path> for this command only (the personal ~/.kube/config is never used)"
+personal="$(readlink -f "$HOME/.kube/config" 2>/dev/null || echo "$HOME/.kube/config")"
+IFS=: read -ra kcs <<<"$KUBECONFIG"
+for p in "${kcs[@]}"; do
+  [[ "$(readlink -f "$p" 2>/dev/null || echo "$p")" != "$personal" ]] || die "KUBECONFIG is, or includes, the personal ~/.kube/config (customer clusters): refused, use the kubeconfig of the cluster to check"
+done
+kcfg="${KUBECONFIG%%:*}"
+[[ -f "$kcfg" ]] || die "no kubeconfig file: set KUBECONFIG=<path> for this command only"
 kdir="$(cd "$(dirname "$kcfg")" && pwd)"
 if git -C "$kdir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   die "the kubeconfig is inside a Git repository: move it out first (it must never be committed)"
 fi
+
+# which cluster is about to be read, before anything else (the output of this script is pasted between sessions)
+if [[ "$(basename "$CLI")" == oc ]]; then server="$("$CLI" whoami --show-server 2>/dev/null || true)"; else server="$("$CLI" config view --minify -o jsonpath='{.clusters[0].cluster.server}' 2>/dev/null || true)"; fi
+printf '[preflight] cluster: %s\n' "${server:-unknown (no answer)}"
 
 # Secrets are never read, even read-only: refuse any get/describe that names them (secret, secrets,
 # secret.v1, secrets/name, a comma list containing them) and every --raw call.

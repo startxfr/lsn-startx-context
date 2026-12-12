@@ -102,6 +102,13 @@ user_exists()   { aws iam get-user --user-name "$IAMUSER" >/dev/null 2>&1; }
 
 need aws; [ "$CHECK" = 1 ] || [ "$NOSECRET" = 1 ] || need oc
 if [ "$SET" = demo ] && [ "$NOSECRET" = 0 ] && [ -z "${KUBECONFIG:-}" ]; then echo "set KUBECONFIG to the cluster of the demo (the Secret goes there), or use --no-secret" >&2; exit 2; fi
+# the personal ~/.kube/config holds the customer clusters: never the one that the Secret is written to (nor part of a KUBECONFIG list)
+if [ "$SET" = demo ] && [ -n "${KUBECONFIG:-}" ]; then
+  personal=$(readlink -f "$HOME/.kube/config" 2>/dev/null || echo "$HOME/.kube/config"); IFS=: read -ra kcs <<<"$KUBECONFIG"
+  for p in "${kcs[@]}"; do
+    [ "$(readlink -f "$p" 2>/dev/null || echo "$p")" != "$personal" ] || { echo "REFUSED: KUBECONFIG is, or includes, the personal ~/.kube/config (customer clusters): set it to the kubeconfig of the demo cluster only" >&2; exit 2; }
+  done
+fi
 for f in bucket-policy.json encryption.json lifecycle.json iam-policy.json; do [ -f "$HERE/$f" ] || { echo "missing $HERE/$f: run from a checkout of lsn-startx-context" >&2; exit 1; }; done
 if [ "$NOSECRET" = 0 ] && command -v oc >/dev/null && [ -n "${KUBECONFIG:-}" ]; then cluster_login; fi   # before the first AWS action
 
@@ -114,7 +121,7 @@ fi
 say "Set '$SET': buckets $(for a in "${APPS[@]}"; do printf '%s ' "$(bucket $a)"; done)"
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 aws sts get-caller-identity --query '[Account,Arn]' --output text
-echo "   IAM user : $IAMUSER   managed policy: $POLICY   Secret: $NAMESPACE/$SECRET   cluster: $KUBECONFIG"
+echo "   IAM user : $IAMUSER   managed policy: $POLICY   Secret: $NAMESPACE/$SECRET   cluster: $( [ -n "${KUBECONFIG:-}" ] && command -v oc >/dev/null && oc whoami --show-server 2>/dev/null || echo 'none (--no-secret)')"
 
 if [ "$CHECK" = 1 ]; then
   say "Check (read only)"
