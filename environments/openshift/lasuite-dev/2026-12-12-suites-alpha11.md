@@ -26,8 +26,11 @@ undo written; nothing else"). Read with [ADR-0021](../../../docs/adr/ADR-0021-de
 - **Not from this change:** in `lasuite-demo-suite`, the `filescanner-worker` pod changed. lsn-assist ran
   two F7 tests of 60 s on the demo Suite on the user's go (worker replicas 0 through the Suite values, at
   23:28:47 to 23:29:53Z and 23:33:27 to 23:34:34Z, the second started by the user). The second overlapped
-  this move. Its residue on the demo Suite is `spec.apps.fileScanner.values: {"worker": {}}`, harmless,
-  left as it is. Lesson: announce every lab write to lsn-main first, so that two changes do not overlap.
+  this move. Its residue on the demo Suite was `spec.apps.fileScanner.values: {"worker": {}}`. This record
+  first called it harmless: it was not. The demo `FileScanner` reported `Supported` False, `ValuesConflict`,
+  from 23:34:34Z until lsn-assist cleared the residue at 09:16:03Z on 2026-12-12 (fact review of lsn-assist).
+  Lesson: announce every lab write to lsn-main first, so that two changes do not overlap, and read the
+  conditions of every app after a lab write, not only those of the `Suite`.
 
 Traces (outside the repository): `~/.local/state/lsn-gate/trace-before-alpha11-20261211T233412Z.txt` and
 `trace-after-alpha11-20261211T233557Z.txt`.
