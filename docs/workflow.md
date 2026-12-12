@@ -95,6 +95,7 @@ script. Run `make help` for the list, for example
 | Get upstream updates | `lsn-startx-context/scripts/lsn-sync.sh` | `lsn-sync` |
 | Commit on devel | `lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(scope) title" -- <paths>` (commits only these paths) | `lsn-push` |
 | Push devel | `lsn-startx-context/scripts/lsn-push.sh docs` | `lsn-push` |
+| Push a security-related change (R11) | commit with `--local` first, send the hash to lsn-security and lsn-main, push only after both OKs | `lsn-push` |
 | Optional experiment branch | `lsn-branch.sh docs feat/my-try`, later `lsn-merge.sh docs feat/my-try` | `lsn-branch`, `lsn-merge` |
 | Prepare an upstream PR | `lsn-startx-context/scripts/lsn-promote.sh docs` | `lsn-promote` |
 | Open the upstream PR | by hand, from the URL printed by `lsn-promote.sh` | – |
