@@ -1,0 +1,46 @@
+# The upgrade test Suite (v0.10 gate, V3 to V5: ../v0.10-gate.md): Docs ALONE, created on suite release 2027.1.0-alpha.10, with its PostgreSQL backed up to
+# a bucket through the Barman Cloud plugin. The test then moves it to 2027.1.0-alpha.11 (the Suite takes a backup first, then moves Docs), asks for alpha.10
+# again (refused: DowngradeRefused, nothing rolls), and deletes the namespace. It mirrors the CI job test/e2e/testdata/backup/suite.yaml of lsn-operator.
+# Needs, made by the USER before applying (README, steps 2 and 3): the plugin on the SNO, the bucket of the backups, the Secret `upgrade-backup-s3` (backup
+# credentials) and the Secret `lasuite-s3` (Docs media bucket) in this namespace. No value of any Secret is in this file or in this repository.
+# Created on the platform `dev` (SuitePlatform of lasuite-dev: PostgreSQL by CloudNativePG, Valkey, Keycloak). It adds a realm `upgrade` to the dev Keycloak and
+# removes it with the Suite (deletionPolicy Delete); it deletes no bucket and no object.
+apiVersion: lasuite.startx.fr/v1alpha1
+kind: Suite
+metadata:
+  name: upgrade
+  namespace: lasuite-dev-upgrade
+spec:
+  platformRef: {name: dev}
+  version: "2027.1.0-alpha.10"       # the release before the last: the test asks for alpha.11 afterwards. alpha.10 adds the Docs re-scan CronJob, alpha.11 the Drive one
+  domain: apps.lsnsno.startx.fr
+  deletionPolicy: Delete             # the realm `upgrade` goes with the Suite; nothing else, and never a bucket
+  identity:
+    mode: private
+    realm: upgrade                   # Secrets <suite>-<app>-oidc: upgrade-docs-oidc
+  apps:
+    docs:
+      enabled: true
+      hostname: docs-upg.apps.lsnsno.startx.fr
+      values:                        # one replica of everything: it is a test
+        backend: {replicas: 1}
+        frontend: {replicas: 1}
+        yProvider: {replicas: 1}
+        yhub: {replicas: 1}
+  components:
+    - kind: postgresql
+      managed: true
+      provider: cnpg
+      backup:                        # ADR-0021 of lsn-operator: needs the Barman Cloud plugin (20-barman-plugin.sh) and cert-manager
+        destinationPath: s3://startx-lsnsno-backup/upgrade-test      # the operator adds the namespace and the name of the Suite; the bucket is the one of s3/backup-bucket.md
+        endpointURL: https://s3.eu-north-1.amazonaws.com
+        credentialsSecretRef: {name: upgrade-backup-s3}              # keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, in this namespace
+        retentionPolicy: 7d                                          # a test: the default is 30d
+    - kind: objectStorage
+      managed: false
+      external:
+        endpoint: https://s3.eu-north-1.amazonaws.com
+        credentialsSecretRef: {name: lasuite-s3}                     # the Secret of the aio set, copied here by the user (README, step 3); Docs uploads nothing in this test
+        settings:
+          region: eu-north-1
+          bucket.docs: startx-lsnsno-aio-docs                        # existing bucket of the set `aio` (s3/s3-sets.md); never deleted by this test

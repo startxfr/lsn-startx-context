@@ -1,0 +1,8 @@
+# The namespace of the throwaway upgrade test Suite (v0.10 gate, V3 to V5: ../v0.10-gate.md). Delete it when the test is done (README, step 8).
+# Never reuse it for anything else, and never apply it to the lab Suites: they stay on 2027.1.0-alpha.11.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lasuite-dev-upgrade
+  labels:
+    lsn.startx.fr/purpose: upgrade-test
