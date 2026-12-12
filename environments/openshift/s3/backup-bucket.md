@@ -37,7 +37,7 @@ Console labels move a little between AWS releases; the settings matter, not the 
 - *General purpose*, name `startx-lsnsno-backup`, region **Europe (Stockholm) eu-north-1**.
 - *Object Ownership*: **ACLs disabled (recommended)**.
 - *Block Public Access*: **Block all public access** (the four boxes ticked).
-- *Bucket Versioning*: Disable. *Default encryption*: **SSE-S3**, bucket key disabled. Create the bucket.
+- *Bucket Versioning*: **Enable** (the lab bucket was created with it off; the user enabled it on 2026-12-12, see the second lifecycle rule of step 3). *Default encryption*: **SSE-S3**, bucket key disabled. Create the bucket.
 
 **2. Bucket policy** (the bucket, *Permissions*, *Bucket policy*, *Edit*): paste this and replace `BUCKET` twice, or copy [bucket-policy.json](bucket-policy.json) and replace `__BUCKET__`.
 It refuses plain HTTP and TLS older than 1.2.
@@ -51,11 +51,12 @@ It refuses plain HTTP and TLS older than 1.2.
 ```
 
 **3. Lifecycle rule** (the bucket, *Management*, *Create lifecycle rule*): name `abort-incomplete-multipart-uploads`, apply to all objects, action **Delete incomplete multipart uploads after 1 day**.
+With versioning enabled, add a second rule `expire-noncurrent-versions` (apply to all objects, action **Expire noncurrent versions after 7 days**, as in [lifecycle.json](lifecycle.json)). It is on the lab bucket since before 2026-12-12. Consequence: a deleted or replaced object version is kept for 7 days, then lost; the versioning is a safety net for that window only (for review by lsn-security).
 Do **not** add an expiry rule for the backups themselves: the backup tool deletes expired backups by its own retention policy, and a bucket rule would break the WAL chain.
 
 **4. IAM user and policy** (IAM, *Users*, *Create user*)
 
-- User name `lsnsno-kc-backup`, **no** console access, no group, no managed policy.
+- User name `lsnsno-kc-backup`, **no** console access, no group, no managed policy. A second user, for the upgrade test only (prefix `upgrade-test/`), was created the same way on 2026-12-12; its name and key stay in the user's local secrets, not here.
 - Open the user, *Add permissions*, *Create inline policy*, *JSON*, paste the policy below with `BUCKET` replaced (or [backup-iam-policy.json](backup-iam-policy.json)), name it `startx-lsnsno-backup-access`.
 
 ```json
