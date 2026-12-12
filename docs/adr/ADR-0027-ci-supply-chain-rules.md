@@ -4,7 +4,7 @@
 - Date: 2026-12-12
 - Deciders: STARTX La Suite numérique team (lsn-main, lsn-security); the user for the GitHub settings
 - Related: [ADR-0015](ADR-0015-startx-artifact-registry.md), [ADR-0018](ADR-0018-secret-scanning-pre-commit-hook.md),
-  [rules R10](../rules.md#r10-keep-the-guardrails-on), [lsn-operator WP-0006](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0006-olm-packaging-and-publication.md) (release), [lsn-socle ADR-0008](https://github.com/startxfr/lsn-socle/blob/main/docs/adr/ADR-0008-collection-releases.md) (release)
+  [rules R10](../rules.md#r10-keep-the-guardrails-on), [lsn-operator WP-0006](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0006-olm-packaging-and-publication.md) (release), lsn-socle ADR-0008 (release, not yet published)
 
 ## Context and problem
 
