@@ -17,7 +17,7 @@ upstream pull request records the decision and the PR link (rule R6).
 | [WP-0009](WP-0009-messages-configurable-search-index.md) | Messages: configurable OpenSearch index name | done | Christophe Larue |
 | [WP-0010](WP-0010-release-roadmap.md) | Release roadmap, December 2026 to December 2027 | ready | lsn-main |
 | [WP-0011](WP-0011-upstream-contributions.md) | Upstream contributions of the chart work (after `v1.0.0`) | draft | Christophe Larue |
-| [WP-0012](WP-0012-openshift-baseline-compact-okd.md) | OpenShift baseline on the compact cluster and OKD | draft | Christophe Larue (lsn-assist) |
+| [WP-0012](WP-0012-openshift-baseline-compact-okd.md) | OpenShift baseline on the compact cluster and OKD | draft | lsn-socle |
 | [WP-0013](WP-0013-single-sign-on-and-global-logout.md) | Single sign-on and global logout across the apps of a Suite (`v0.6`) | done | Christophe Larue |
 
 ## Planned

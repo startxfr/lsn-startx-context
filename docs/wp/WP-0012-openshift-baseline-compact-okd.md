@@ -10,7 +10,7 @@
 
 ## Objective
 
-The infrastructure baseline of [WP-0003](WP-0003-openshift-platform-baseline.md) is installed and tested on a compact 3-node OCP 4.22 cluster (with MetalLB L2 and the inbound
+The infrastructure baseline of [WP-0003](WP-0003-openshift-platform-baseline.md) is installed and tested on a compact 3-node OCP 4.22 cluster on AWS (with the AWS NLB and the inbound
 port 25 test), and the OKD 4.22 equivalents are listed and tested, so that `v0.12` of [WP-0010](WP-0010-release-roadmap.md) (2027-03-05) and then the bench gate of `v1.0.0-rc.1` (compact and OKD) can pass. Decisions of 2026-12-09 and 2026-12-10: OKD is a single node on AWS; the compact 3-node cluster is AWS IPI too (3 schedulable control plane nodes), the AWS NLB replaces MetalLB L2 for the inbound port 25 test, and there is no ODF for `v0.12`. MetalLB L2 stays out of this WP: it needs a bare-metal or vSphere network, a separate target if the user wants it.
 
 ## Scope
@@ -40,7 +40,6 @@ criterion of this WP.
 
 - [ ] OLM Subscriptions: set `spec.config` (`nodeSelector`, `tolerations`) so the operators
       run on the intended pool.
-- [ ] MetalLB: add speaker tolerations for the tainted pools.
 - [ ] Node Tuning: apply the `vm.max_map_count` Tuned profile to the tainted pools too, if
       OpenSearch runs there.
 
@@ -62,6 +61,7 @@ Answered on 2026-12-10 (user): AWS IPI, 3 nodes. MetalLB L2 is not tested on any
 
 - Taken over by lsn-socle on 2026-12-10 (lsn-socle [ADR-0005](https://github.com/startxfr/lsn-socle/blob/main/docs/adr/ADR-0005-openshift-baseline-from-lsn-startx-context.md), [ADR-0024](../adr/ADR-0024-lsn-socle.md)). This WP stays as the pointer of the WP-0010 rows `v0.12` and `v1.0.0-rc.1`; the tasks are done in lsn-socle WP-0002.
 - Moved here from WP-0003 on 2026-12-09 (user decision), so that WP-0003 can be closed on the SNO baseline that was proven. The `v0.12` and `v1.0.0-rc.1` rows of WP-0010 link this WP (`v0.9` until the replan of 2026-12-10) (the `v0.8` row did until 2026-12-09, when the user created `v0.9` for it).
-- ODF is not available on SNO (LVM Storage provides block volumes there); a compact cluster can run ODF, which is where the OBC option of ADR-0010 is tested.
+- ODF is not available on SNO (LVM Storage provides block volumes there). ODF is not part of the v0.12 compact lab (decision of 2026-12-10), so the OBC option of ADR-0010 is not tested there.
 - The sizing, the cost estimate ($1.5 to 1.7 per hour for the compact cluster, estimate) and what is not known about OKD are in lsn-socle ADR-0010; its figures are replaced by measures at the first runs.
 - Result of the SNO test of inbound TCP through the AWS NLB, which replaced MetalLB L2 there: inbound TCP proven on port 8025; port 25 itself not proven from this workstation (outbound 25 is blocked). Install log: [WP-0003](WP-0003-openshift-platform-baseline.md#nlb-test-for-inbound-port-25-instead-of-metallb-l2-1255-to-1300-utc); proposal and decision in [environments/openshift/README.md](../../environments/openshift/README.md#3-decisions-of-2026-12-08-lsn-main-and-open-points).
+- Open: the ODF/OBC scope of v0.12 contradicts the decision of 2026-12-10; to be decided by the user.
