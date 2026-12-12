@@ -21,8 +21,10 @@ It mirrors the CI job of lsn-operator (`test/e2e/backup_test.go`, `test/e2e/test
 1. **The plugin** on the SNO (step 1). cert-manager is there already (Red Hat operator `1.21.0`).
 2. **The backup bucket** `startx-lsnsno-backup` ([../../s3/backup-bucket.md](../../s3/backup-bucket.md); `create-backup-bucket.sh --check` reports it) **and a dedicated IAM user limited to the prefix
    `upgrade-test/`** (user decision of 2026-12-12, relayed by lsn-main), made by the person with AWS access: the policy is [iam-policy-upgrade-test.json](iam-policy-upgrade-test.json) (replace `__BUCKET__`).
-   It is **not** `lsnsno-kc-backup`, the Keycloak backup user. The operator adds `lasuite-dev-upgrade/upgrade-postgresql` after the prefix. **Untested**: if the plugin answers `AccessDenied` on a bucket
-   check, the list statement may need to cover the whole bucket (listing only; objects stay limited to the prefix): record it and adjust the policy.
+   It is **not** `lsnsno-kc-backup`, the Keycloak backup user. The operator adds `lasuite-dev-upgrade/upgrade-postgresql` after the prefix. **Untested, and expect a first failure**: the plugin may test the bucket with `HeadBucket`, which `s3:ListBucket` authorises
+   without any prefix, so the prefix condition would deny it (`403`). If so, drop the condition of the `ListOnlyThePrefix` statement (listing on the whole bucket): the key can then list the object *names* of
+   the bucket (the file names of the Keycloak backups), never read, write or delete them outside `upgrade-test/`. Record it and adjust the policy. `s3:ListBucketMultipartUploads` has its own statement with no
+   `s3:prefix` condition, because that condition key may not be supported for it (check the IAM reference for the action when adjusting); versions cannot be erased, as `s3:DeleteObjectVersion` is not granted.
 3. **Two Secrets in `lasuite-dev-upgrade`** (step 3): `upgrade-backup-s3` (keys `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`: the key of that dedicated user, created from the local secrets folder with
    `--from-file`, never `--from-literal`) and `lasuite-s3` (the Docs media bucket, copied by a pipe).
 

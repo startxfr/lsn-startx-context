@@ -4,15 +4,34 @@
     {
       "Sid": "WhereIsTheBucket",
       "Effect": "Allow",
-      "Action": ["s3:GetBucketLocation"],
+      "Action": [
+        "s3:GetBucketLocation"
+      ],
       "Resource": "arn:aws:s3:::__BUCKET__"
     },
     {
       "Sid": "ListOnlyThePrefix",
       "Effect": "Allow",
-      "Action": ["s3:ListBucket", "s3:ListBucketMultipartUploads"],
+      "Action": [
+        "s3:ListBucket"
+      ],
       "Resource": "arn:aws:s3:::__BUCKET__",
-      "Condition": {"StringLike": {"s3:prefix": ["upgrade-test", "upgrade-test/*"]}}
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "upgrade-test",
+            "upgrade-test/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ListInProgressUploads",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucketMultipartUploads"
+      ],
+      "Resource": "arn:aws:s3:::__BUCKET__"
     },
     {
       "Sid": "ObjectsOfThePrefix",
