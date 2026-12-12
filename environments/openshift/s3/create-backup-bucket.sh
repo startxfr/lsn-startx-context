@@ -17,7 +17,7 @@
 #   AWS_PROFILE   AWS CLI profile (the default profile)      BUCKET   [startx-lsnsno-backup]
 #   REGION        [eu-north-1], the region of the SNO        IAMUSER  [lsnsno-kc-backup]
 #   NAMESPACE     [lasuite-dev]                              SECRET   [lasuite-backup-s3]
-#   KUBECONFIG    [~/.kube/lsnsno.kubeconfig]; never ~/.kube/config
+#   KUBECONFIG    always ~/.kube/lsnsno.kubeconfig; an exported KUBECONFIG is ignored; never ~/.kube/config
 set -euo pipefail
 
 BUCKET=${BUCKET:-startx-lsnsno-backup}
@@ -26,7 +26,7 @@ IAMUSER=${IAMUSER:-lsnsno-kc-backup}
 NAMESPACE=${NAMESPACE:-lasuite-dev}
 SECRET=${SECRET:-lasuite-backup-s3}
 export AWS_REGION=$REGION AWS_DEFAULT_REGION=$REGION
-export KUBECONFIG=${KUBECONFIG:-$HOME/.kube/lsnsno.kubeconfig}
+export KUBECONFIG=$HOME/.kube/lsnsno.kubeconfig   # always the lab: an exported KUBECONFIG (another cluster in the same shell) is ignored
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 CHECK=0 ROTATE=0 DRY=0 NOSECRET=0

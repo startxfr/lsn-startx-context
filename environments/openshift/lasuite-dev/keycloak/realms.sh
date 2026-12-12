@@ -7,6 +7,7 @@
 # Realm names are the app names (docs, drive, messages): lsn-operator declares this Keycloak external, with realmManagement None, so the realms are ours.
 # The template is the one of WP-0007 (the operator will encode the same content through the Admin API). KUBECONFIG set for this shell only.
 set -euo pipefail
+export KUBECONFIG=$HOME/.kube/lsnsno.kubeconfig   # lab only (dev platform): an exported KUBECONFIG (another cluster in the same shell) is ignored
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KCNS=lasuite-dev
 PUBLIC=https://auth-dev.apps.lsnsno.startx.fr

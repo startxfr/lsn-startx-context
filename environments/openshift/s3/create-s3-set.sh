@@ -23,7 +23,7 @@
 #   demo  buckets startx-lsnsno-demo-{docs,drive,messages}; its own IAM user `lsnsno-s3-demo` (created) with the managed policy
 #         startx-lsnsno-demo-access; CORS for https://drive-demo.<DOMAIN> and https://messages-demo.<DOMAIN>; Secret `lasuite-s3` in `lasuite-demo-suite`
 #         with a NEW key of that user.
-# Environment (defaults in brackets): REGION [eu-north-1]  DOMAIN [apps.lsnsno.startx.fr]  KUBECONFIG [~/.kube/lsnsno.kubeconfig for `aio`]
+# Environment (defaults in brackets): REGION [eu-north-1]  DOMAIN [apps.lsnsno.startx.fr]  KUBECONFIG [`aio`: always ~/.kube/lsnsno.kubeconfig, an exported one is ignored; `demo`: the cluster of the demo, set explicitly]
 #   PREFIX, IAMUSER, NAMESPACE, COPY_FROM (namespace to copy the aio Secret from, [none: a new key]) can be overridden.
 #   The lab defaults (PREFIX startx-lsnsno-demo, DOMAIN apps.lsnsno.startx.fr, KUBECONFIG) are for the STARTX lab only. S3 bucket names are global to AWS: for `demo` on any other
 #   cluster, PREFIX (a name nobody else uses), DOMAIN (the router wildcard domain of the cluster) and KUBECONFIG must be set explicitly, and the script prints them and asks for
@@ -67,7 +67,7 @@ fi
 POLICY="startx-lsnsno-$SET-access"; SECRET=lasuite-s3
 APPS=(docs drive messages)
 export AWS_REGION=$REGION AWS_DEFAULT_REGION=$REGION
-if [ "$SET" = aio ]; then export KUBECONFIG=${KUBECONFIG:-$HOME/.kube/lsnsno.kubeconfig}; fi
+if [ "$SET" = aio ]; then export KUBECONFIG=$HOME/.kube/lsnsno.kubeconfig; fi   # aio is the lab: an exported KUBECONFIG (another cluster) is ignored
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 say() { printf '\033[1m== %s\033[0m\n' "$*"; }
