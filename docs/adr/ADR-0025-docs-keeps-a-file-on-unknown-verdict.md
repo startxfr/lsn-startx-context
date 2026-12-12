@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-11
 - Deciders: the user (decision of 2026-12-11), lsn-main (review), lsn-documentaliste (writing)
-- Related: [ADR-0026](ADR-0026-drive-rescans-suspicious-items.md) (the Drive twin: Drive re-scans suspicious items after an outage); [ADR-0022](ADR-0022-single-sign-on-and-global-logout.md) (the last-resort rule for the fork `lsn-django-lasuite`); lsn-operator ADR-0018 (FileScanner in a Suite); lsn-operator ADR-0020 (planned, `v0.9`: scanner availability and the re-scan of Drive); [WP-0010](../wp/WP-0010-release-roadmap.md); the `v0.9` gate draft ([v0.9-gate.md](../../environments/openshift/lasuite-dev/v0.9-gate.md), untracked)
+- Related: [ADR-0026](ADR-0026-drive-rescans-suspicious-items.md) (the Drive twin: Drive re-scans suspicious items after an outage); [ADR-0022](ADR-0022-single-sign-on-and-global-logout.md) (the last-resort rule for the fork `lsn-django-lasuite`); lsn-operator ADR-0018 (FileScanner in a Suite); lsn-operator ADR-0020 (planned, `v0.9`: scanner availability and the re-scan of Drive); [WP-0010](../wp/WP-0010-release-roadmap.md); the `v0.10` gate draft ([v0.10-gate.md](../../environments/openshift/lasuite-dev/v0.10-gate.md), untracked; formerly `v0.9-gate.md`)
 
 ## Context and problem
 
