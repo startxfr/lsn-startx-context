@@ -22,11 +22,15 @@
 #      fixed strings of ~/.config/lsn/review-patterns (mode 600, never committed; LSN_REVIEW_PATTERNS overrides).
 #      Binary files and merge commits, which this cannot read, are a JUDGE;
 #   4. --base: verbatim patch-id match;
-#   5. --tests, --mutations: in a detached worktree under $TMPDIR, with an empty HOME and only the PATH, the Go
-#      variables and KUBEBUILDER_ASSETS (no kubeconfig, no cloud credentials). Each package must first pass
-#      unmutated; a mutation is caught only when a named test fails, with no build failure and no timeout.
+#   5. --tests, --mutations: in a detached, locked worktree under $TMPDIR, with an empty HOME, a private TMPDIR and
+#      only the PATH, the Go variables and KUBEBUILDER_ASSETS in the environment (no KUBECONFIG, no AWS_* variables).
+#      This is NOT a sandbox: the reviewed code runs as you, with the network, and can still read your files by
+#      absolute path (~/.kube, ~/.config/lsn/secrets through the user database). Run --tests only on code you are
+#      about to accept anyway. Each package must first pass unmutated; a mutation is caught only when a named test
+#      fails, with no build failure and no timeout. Local attributes ($GIT_DIR/info/attributes) are refused.
 # Mutation file: one line per mutation, 5 tab-separated fields: name, file (relative), old text, new text,
-# package (./...). "\n" and "\t" in the texts are a newline and a tab. The old text must be unique in the file.
+# package (one directory, ./path, no "..."). "\n", "\t" and "\\" in the texts are a newline, a tab and a backslash.
+# The old text must be unique in the file.
 # It never commits, pushes or changes the checkout. The reading of the code stays the reviewer's.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
@@ -35,7 +39,7 @@ lsn_require python3
 args=() repo=""
 while (($#)); do
   case "$1" in
-    -h|--help) sed -n '2,33p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,34p' "$0"; exit 0 ;;
     --base|--mutations|--timeout|--exclude) [[ $# -ge 2 ]] || { echo "usage: $1 needs a value" >&2; exit 2; }; args+=("$1" "$2"); shift ;;
     --tests|--no-fetch|--show-values) args+=("$1") ;;
     -*) echo "usage: unknown option $1" >&2; exit 2 ;;

@@ -38,7 +38,7 @@ PATTERNS = {
 STRIP = re.compile(r"sha(?:256|512):[0-9a-f]{32,}|[0-9a-f]{40,}|\bv[0-9]+\.[0-9]+\.[0-9]+-(?:[0-9a-z.]+\.)?[0-9]{14}-[0-9a-f]{12}\b")
 GOSUM_HASH = re.compile(r"\bh1:[A-Za-z0-9+/=]+")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
-GITLEAKS_FILES = (".gitleaks.toml", ".gitleaksignore")
+GITLEAKS_FILES = (".gitleaks.toml", ".gitleaksignore", ".gitattributes")
 GO_VARS = ("GOROOT", "GOCACHE", "GOMODCACHE", "GOPATH", "GOPROXY", "GONOSUMDB", "GONOPROXY", "GOPRIVATE", "GOFLAGS",
            "GOSUMDB")
 
@@ -129,7 +129,7 @@ def check_gitleaks(repo, rng, context):
         return
     # gitleaks reads a .gitleaksignore from the folder it scans, whatever -i says: scan the git directory, where none
     # belongs, and refuse to go on if one is there.
-    gitdir = os.path.abspath(os.path.join(repo, git(repo, "rev-parse", "--git-common-dir").stdout.strip()))
+    gitdir = git_dir(repo)
     if os.path.exists(os.path.join(gitdir, ".gitleaksignore")):
         fail(f"{gitdir}/.gitleaksignore exists: it would silence gitleaks; remove it")
         return
@@ -138,7 +138,7 @@ def check_gitleaks(repo, rng, context):
         with open(cfg, "w") as f:
             f.write(conf.stdout)
         os.mkdir(ignore)
-        res = subprocess.run(["gitleaks", "git", f"--log-opts={rng}", "-c", cfg, "-i", ignore, "--ignore-gitleaks-allow",
+        res = subprocess.run(["gitleaks", "git", f"--log-opts=--text {rng}", "-c", cfg, "-i", ignore, "--ignore-gitleaks-allow",
                               "--no-banner", "--redact", "-f", "json", "-r", report, gitdir],
                              capture_output=True, text=True, errors="replace")
         leaks = []
@@ -156,6 +156,19 @@ def check_gitleaks(repo, rng, context):
               for l in leaks[:40]])
     else:
         fail("gitleaks did not run:", [clean(l) for l in (res.stdout + res.stderr).splitlines() if l.strip()][-10:])
+
+
+def git_dir(repo):
+    return os.path.abspath(os.path.join(repo, git(repo, "rev-parse", "--git-common-dir").stdout.strip()))
+
+
+def check_attributes(repo):
+    """Local attributes (`* -diff`, `binary`) hide changes from git log -p, so from gitleaks and from the scan: refuse them."""
+    path = os.path.join(git_dir(repo), "info", "attributes")
+    if os.path.exists(path) and any(l.strip() and not l.lstrip().startswith("#") for l in open(path, errors="replace")):
+        fail(f"{path} is not empty: local attributes can hide changes from the checks; empty it")
+        return False
+    return True
 
 
 def load_patterns(path):
@@ -214,7 +227,7 @@ def scan_commits(repo, rng, patterns, show):
         msg = git(repo, "log", "-1", "--format=%B", sha).stdout
         for n, line in enumerate(msg.splitlines(), 1):
             scan_text(line, f"{sha[:7]}:(message):{n}", patterns, show, hits)
-    raw = git(repo, "log", "-p", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-merges=off",
+    raw = git(repo, "log", "-p", "--text", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-merges=off",
               "--src-prefix=a/", "--dst-prefix=b/", "--format=%x00commit %H %P", rng, text=False).stdout
     commit, path, line_no, in_header = "?", "?", 0, False
     for bline in raw.split(b"\n"):
@@ -250,6 +263,10 @@ def scan_commits(repo, rng, patterns, show):
         text = line[1:]
         where = f"{commit}:{clean(path)}:{line_no}"
         line_no += 1
+        if "\x00" in text:
+            if f"{commit}:{clean(path)}" not in binaries:
+                binaries.append(f"{commit}:{clean(path)}")
+            text = text.replace("\x00", " ")
         if "gitleaks:allow" in text:
             gitleaks_changes.append(f"{where}: a gitleaks:allow comment")
         if os.path.basename(path) == "go.sum":
@@ -273,7 +290,7 @@ def patch_ids(repo, rng):
     """[(full sha, key)] in order; the key is the verbatim patch-id, or the subject for a commit with no diff."""
     out = []
     for sha in git(repo, "rev-list", "--reverse", rng).stdout.split():
-        diff = git(repo, "show", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", sha, text=False).stdout
+        diff = git(repo, "show", "--text", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", sha, text=False).stdout
         res = subprocess.run(["git", "patch-id", "--verbatim"], input=diff, capture_output=True)
         if res.stdout.strip():
             key = res.stdout.decode().split()[0]
@@ -310,7 +327,7 @@ def version_key(name):
     return [int(x) if x.isdigit() else x for x in re.split(r"[.-]", name)]
 
 
-def go_env(repo, wt, home):
+def go_env(repo, wt, home, run_tmp):
     """The toolchain that the reviewed module selects (asked in the worktree, with the user's environment), then a
     minimal environment for running its code: no kubeconfig, no cloud credentials, an empty HOME."""
     res = subprocess.run(["go", "env", "-json", *GO_VARS], cwd=wt, capture_output=True, text=True)
@@ -320,7 +337,7 @@ def go_env(repo, wt, home):
     path = os.environ.get("PATH", "/usr/bin:/bin")
     if keep.get("GOROOT"):
         path = os.path.join(keep["GOROOT"], "bin") + os.pathsep + path
-    env = {"PATH": path, "HOME": home, "TMPDIR": tempfile.gettempdir(), "LANG": "C", "GOTOOLCHAIN": "local",
+    env = {"PATH": path, "HOME": home, "TMPDIR": run_tmp, "GOTMPDIR": run_tmp, "LANG": "C", "GOTOOLCHAIN": "local",
            "GOTELEMETRY": "off", **keep}
     k8s = os.path.join(repo, "bin", "k8s")
     assets = sorted((d for d in (os.listdir(k8s) if os.path.isdir(k8s) else []) if d.endswith("-linux-amd64")),
@@ -380,8 +397,18 @@ def run_go_test(wt, env, pkgs, timeout):
 
 
 def kill_group(proc):
+    for sig, wait in ((signal.SIGTERM, 5), (signal.SIGKILL, None)):
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            break
+        try:
+            proc.wait(timeout=wait)
+            break
+        except subprocess.TimeoutExpired:
+            continue
     try:
-        os.killpg(proc.pid, signal.SIGKILL)
+        os.killpg(proc.pid, signal.SIGKILL)  # what is left of the group, test binaries included
     except ProcessLookupError:
         pass
     proc.wait()
@@ -425,7 +452,7 @@ def parse_mutations(path):
             raise Usage(f"{path}:{n}: 5 tab-separated fields expected, got {len(fields)}")
         name, file, old, new, pkg = fields
         parts = file.split("/")
-        if not re.fullmatch(r"\./[A-Za-z0-9_./-]*", pkg) or ".." in pkg.split("/"):
+        if not re.fullmatch(r"\./[A-Za-z0-9_./-]*", pkg) or ".." in pkg.split("/") or "..." in pkg:
             raise Usage(f"{path}:{n}: the package must be a relative ./ path: {pkg!r}")
         if not file or os.path.isabs(file) or ".." in parts or ".git" in parts:
             raise Usage(f"{path}:{n}: the file must be relative, inside the repository, outside .git: {file!r}")
@@ -451,15 +478,45 @@ def restore(wt):
     git(wt, "clean", "-fdxq")
 
 
+LOCK_REASON = "lsn-security-review pid "
+
+
+def pid_alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def prune_stale(repo):
-    """Worktrees left by a run that was killed: registered under the temporary folder with our prefix."""
-    tmp = os.path.realpath(tempfile.gettempdir())
-    for line in git(repo, "worktree", "list", "--porcelain").stdout.splitlines():
-        if line.startswith("worktree "):
-            path = line[9:]
-            if os.path.dirname(os.path.realpath(path)) == tmp and os.path.basename(path).startswith(WT_PREFIX):
-                git(repo, "worktree", "remove", "--force", path, check=False)
-                shutil.rmtree(path, ignore_errors=True)
+    """Worktrees left by a run that was killed: ours carry a lock with the pid of their run; only a dead run's is removed.
+    A worktree of a run that is still going is never touched."""
+    entries, cur = [], {}
+    for line in git(repo, "worktree", "list", "--porcelain").stdout.splitlines() + [""]:
+        if not line:
+            if cur:
+                entries.append(cur)
+            cur = {}
+        elif line.startswith("worktree "):
+            cur["path"] = line[9:]
+        elif line.startswith("locked"):
+            cur["locked"] = line[7:] if len(line) > 6 else ""
+    for e in entries:
+        reason = e.get("locked") or ""
+        if not reason.startswith(LOCK_REASON):
+            continue
+        try:
+            pid = int(reason[len(LOCK_REASON):].split()[0])
+        except (ValueError, IndexError):
+            continue
+        if pid_alive(pid):
+            continue
+        git(repo, "worktree", "unlock", e["path"], check=False)
+        git(repo, "worktree", "remove", "--force", "--force", e["path"], check=False)
+        shutil.rmtree(e["path"], ignore_errors=True)
     git(repo, "worktree", "prune", check=False)
 
 
@@ -478,13 +535,14 @@ def check_tests_and_mutations(repo, tip, do_tests, rows, timeout, exclude):
         fail("go is not installed")
         return
     prune_stale(repo)
-    wt = home = None
+    wt = home = run_tmp = None
     try:
         home = tempfile.mkdtemp(prefix=HOME_PREFIX)
+        run_tmp = tempfile.mkdtemp(prefix="lsn-review-tmp.")
         wt = tempfile.mkdtemp(prefix=WT_PREFIX)
         os.rmdir(wt)
-        git(repo, "worktree", "add", "--force", "--detach", wt, tip)
-        env = go_env(repo, wt, home)
+        git(repo, "worktree", "add", "--force", "--detach", "--lock", "--reason", f"{LOCK_REASON}{os.getpid()}", wt, tip)
+        env = go_env(repo, wt, home, run_tmp)
         if do_tests:
             pkgs, skipped = test_packages(wt, env, exclude)
             verdict, detail = run_go_test(wt, env, pkgs, timeout)
@@ -528,9 +586,12 @@ def check_tests_and_mutations(repo, tip, do_tests, rows, timeout, exclude):
             ok(f"mutations: {caught}/{len(rows)} caught, each against a passing baseline")
     finally:
         if wt:
-            git(repo, "worktree", "remove", "--force", wt, check=False)
+            git(repo, "worktree", "unlock", wt, check=False)
+            git(repo, "worktree", "remove", "--force", "--force", wt, check=False)
             shutil.rmtree(wt, ignore_errors=True)
             git(repo, "worktree", "prune", check=False)
+        if run_tmp:
+            shutil.rmtree(run_tmp, ignore_errors=True)
         if home:
             remove_home(home)
 
@@ -578,6 +639,7 @@ def main():
             ok("nothing to review")
             return EXIT_OK
         check_signatures(repo, rng)
+        check_attributes(repo)
         check_gitleaks(repo, rng, context)
         patterns = load_patterns(os.environ.get("LSN_REVIEW_PATTERNS", os.path.expanduser("~/.config/lsn/review-patterns")))
         scan_commits(repo, rng, patterns, a.show_values)

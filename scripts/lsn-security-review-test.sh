@@ -76,6 +76,7 @@ refuse "ab12" "a short local pattern is fully masked"
 expect ":notes.txt:2:" "a finding names commit, file and line"
 expect "(message):1: IPv4" "a commit message is scanned"
 run --show-values clean..removed
+code 1 "--show-values does not change the verdict"
 expect "IPv4: 198.18.7.42" "--show-values prints the value"
 
 echo "== what gitleaks can be told to ignore"
@@ -106,6 +107,21 @@ expect ".gitleaksignore exists" "the git directory ignore file is named"
 rm -f "$repo/.git/.gitleaksignore"
 g reset -q --hard clean
 
+echo "== local attributes cannot hide a change"
+printf '* -diff\n' >"$repo/.git/info/attributes"
+run clean..removed
+code 1 "a non-empty \$GIT_DIR/info/attributes is a failure"
+expect "info/attributes is not empty" "the attributes file is named"
+expect "AWS account id: 1234" "the value scan still reads the change (--text)"
+expect "FAIL] gitleaks" "gitleaks still reads the change (--text)"
+: >"$repo/.git/info/attributes"
+g checkout -q -b attrs clean
+printf 'creds.ini -diff\n' >"$repo/.gitattributes" && commit attrs
+run clean..attrs
+code 3 "a .gitattributes in the range is to judge"
+expect ":.gitattributes" "a change to .gitattributes is listed with what silences gitleaks"
+g checkout -q devel
+
 echo "== binary files, non-UTF-8 text, a ++ content line"
 g reset -q --hard clean
 printf '\x00\x01\x02binary' >"$repo/blob.bin"
@@ -125,13 +141,17 @@ printf 'a:\n    b: 1\n' >"$repo/conf.yaml" && commit reindent
 g commit -q -S --allow-empty -m empty
 printf 'new\n' >"$repo/new.txt" && commit new
 run --base base..clean base..rebased
+code 3 "new commits after a rebase are to judge"
 expect " = " "a rebased commit matches its patch-id"
 expect "patch-ids (verbatim)" "patch-ids are verbatim"
 refuse "Traceback" "an empty commit does not crash the patch-id table"
 reindent="$(g log -1 --format=%h HEAD~2)"
 expect "NEW     $reindent" "a re-indent is a change (verbatim)"
 run --base base..rebased base..clean
+code 3 "a gone commit is to judge"
 expect "GONE" "a commit of the base missing from the range is GONE"
+run --base base..clean base..clean
+code 0 "the same range as its base is ok"
 g checkout -q devel; g reset -q --hard clean
 
 echo "== the patterns file"
@@ -181,6 +201,7 @@ g checkout -q -b broken clean
 printf 'package demo\n\nimport "testing"\n\nfunc TestBroken(t *testing.T) { t.Fatal("always") }\n' >"$repo/b_test.go" && commit broken
 printf 'harmless\tg.go\tfunc Loop() {}\tfunc Loop() { _ = 1 }\t./\n' >"$tmp/h.tsv"
 run --mutations "$tmp/h.tsv" base..broken
+code 1 "a failing baseline is a failure"
 expect "baseline of ./ does not pass" "a failing baseline makes its mutations inconclusive"
 refuse "caught: harmless" "a harmless mutation is not caught against a failing baseline"
 g checkout -q devel
@@ -195,7 +216,11 @@ run --mutations "$tmp/up.tsv" base..link
 code 2 "a path with .. is a usage error"
 printf 'sym\tlink.txt\treturn n > 3\treturn true\t./\n' >"$tmp/sym.tsv"
 run --mutations "$tmp/sym.tsv" base..link
+code 1 "a symlink target is a failure"
 expect "not a regular file inside the worktree" "a symlink is not followed"
+printf 'all\tg.go\treturn n > 3\treturn true\t./...\n' >"$tmp/all.tsv"
+run --mutations "$tmp/all.tsv" base..link
+code 2 "a package with ... is a usage error (it could reach the end-to-end suites)"
 printf 'gitdir\t.git/config\tbare\tx\t./\n' >"$tmp/gitdir.tsv"
 run --mutations "$tmp/gitdir.tsv" base..link
 code 2 "a target inside .git is a usage error"
@@ -207,6 +232,17 @@ run --mutations "$tmp/flag.tsv" base..link
 code 2 "a package that is not ./ is a usage error"
 untouched
 
+echo "== another run's worktree is never pruned"
+live="$tmp/lsn-review.live"; dead="$(mktemp -d "${TMPDIR:-/tmp}/lsn-review.XXXXXX")"; rmdir "$dead"
+g worktree add -q --detach --lock --reason "lsn-security-review pid $$" "$live" clean
+g worktree add -q --detach --lock --reason "lsn-security-review pid 999999" "$dead" clean
+cp "$tmp/m.tsv" "$tmp/one.tsv"; printf 'caught\tg.go\treturn n > 3\treturn true\t./\n' >"$tmp/one.tsv"
+run --mutations "$tmp/one.tsv" base..clean
+code 0 "a run with another run's worktree registered still passes"
+if g worktree list | grep -qF "$live"; then echo "ok   a live run's worktree is kept"; else echo "FAIL a live run's worktree was pruned"; fails=$((fails + 1)); fi
+if g worktree list | grep -qF "$dead"; then echo "FAIL a dead run's worktree is left"; fails=$((fails + 1)); else echo "ok   a dead run's worktree is pruned"; fi
+g worktree unlock "$live"; g worktree remove --force "$live"
+
 echo "== SIGTERM cleans up"
 g checkout -q -b slow clean
 printf 'package demo\n\nimport (\n\t"testing"\n\t"time"\n)\n\nfunc TestSlow(t *testing.T) { time.Sleep(60 * time.Second) }\n' >"$repo/slow_test.go" && commit slow
@@ -215,6 +251,8 @@ pid=$!
 for _ in $(seq 1 60); do g worktree list | grep -q lsn-review. && break; sleep 0.5; done
 sleep 2; kill -TERM "$pid"; wait "$pid"; rc=$?
 code 1 "SIGTERM ends the run with a failure"
+left="$(find "${TMPDIR:-/tmp}" -maxdepth 1 -newer "$tmp/key" \( -name 'lsn-review-tmp.*' -o -name 'lsn-review-home.*' \) -user "$(id -u)" 2>/dev/null | wc -l)"
+if [[ "$left" == 0 ]]; then echo "ok   no temporary directory is left after SIGTERM"; else echo "FAIL $left temporary directories left"; fails=$((fails + 1)); fi
 alive=1; for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f '[/]demo[.]test( |$)' >/dev/null || { alive=0; break; }; sleep 0.5; done
 if ((alive)); then echo "FAIL a test binary outlived the run"; fails=$((fails + 1)); else echo "ok   no test binary outlives the run"; fi
 g checkout -q devel
