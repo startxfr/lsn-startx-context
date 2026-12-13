@@ -95,3 +95,15 @@ lsn-startx-context/scripts/lsn-progress.sh --save --no-changes
 ```
 
 Do not save when the user asked for a preview ("sans enregistrer") or when the report is partial.
+
+## 4. Answer in the chat
+
+When the user asks where things stand or what is left, check the verified state first (`git fetch`,
+the registers, the peer requests received), then answer in this order:
+
+1. Done since the last report.
+2. In progress, and which session holds it.
+3. Blocked on the user: owner-only actions, console steps, scripts to run.
+4. Unpushed local commits, per repository (`git log origin/devel..devel`).
+
+Reply in the user's language. The files stay in English (rule 8 of `CLAUDE.md`).

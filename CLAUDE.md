@@ -37,6 +37,11 @@ The workspace is the folder that contains this repository. Next to it:
    push `devel` with `lsn-push <repo>` once reviewed. Stage only your own files
    (several sessions may share a checkout). A local feature branch (`lsn-branch`,
    merged and deleted by `lsn-merge`) is optional, for an experiment.
+   Before saying a commit is pushed or unpushed, or before any push, run `git fetch`
+   and compare with `origin/devel`; never report push state from memory.
+   `push devel` means the `devel` branch of the current repo only: never other repos
+   or unrelated commits unless named. If a repo is frozen, commit locally only and ask
+   `lsn-main` before pushing or adding files.
 5. Pull requests are opened by hand, from the fork's `main` towards upstream.
    Never create them from automation; give the user the compare URL printed by
    `lsn-promote`.
