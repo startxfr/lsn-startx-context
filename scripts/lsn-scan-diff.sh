@@ -5,29 +5,35 @@
 #   --staged   the added lines of `git diff --cached` of the current repository (only <path>... when given)
 #   --range    the added lines of EVERY commit selected by the arguments that follow (`git log -p`: `a..b`, or `HEAD --not --remotes`
 #              for what no remote has), not of their net diff: an address added by a commit and removed by the next is in the
-#              history that a push publishes. A single revision scans its whole history.
+#              history that a push publishes. A single revision scans its whole history. The commit messages, and the messages of
+#              the annotated tags that point into the range, are read too.
 #   --stdin    a unified diff on standard input
 # Exit: 0 nothing found, 1 something found, 2 the scan could not run (fail closed: a push must not go on).
-# The output names `file:line` and the kind of finding, NEVER the value found.
+# The output names `file:line` and the kind of finding, NEVER the value found. A path that itself holds an address is not printed:
+# it is shown as `<path holds an address #hash>`.
 #
-# Only added lines are read. What is not a finding:
-#   - addresses that are not public: private (10/8, 172.16/12, 192.168/16), loopback (127/8), link-local (169.254/16),
-#     documentation (192.0.2/24, 198.51.100/24, 203.0.113/24), shared (100.64/10), 0.0.0.0, masks and reserved ranges;
-#   - version strings: a number glued to a letter, `-` or `_` before it (`v203.0.113.4`, `chart-203.0.113.4`), a more
-#     dotted number (`1.2.3.4.5`), a `-letter` or `+build` after it (`1.2.3.4-rc1`), an image tag (`registry/name:1.2.3.4`);
+# Only added lines are read (and the names of added, renamed and copied files). What is not a finding:
+#   - addresses that are not public, by an explicit table of the special-use ranges (RFC 6890: 0/8, 10/8, 100.64/10, 127/8,
+#     169.254/16, 172.16/12, 192.0.0/24, 192.0.2/24, 192.88.99/24, 192.168/16, 198.18/15, 198.51.100/24, 203.0.113/24, 224/4,
+#     240/4) and by the netmask form (255.255.255.0, 128.0.0.0), whatever the Python version;
+#   - version strings: a number after `v`, `ver`, `version` or `release` (with an optional `-` or `_`) or after a `.` (`v203.0.113.4`,
+#     `release-203.0.113.4`; `host-203.0.113.4` is an address), a more
+#     dotted number (`1.2.3.4.5`), a letter, `-letter` or `+build` after it (`1.2.3.4-rc1`), an image tag (`registry/name:1.2.3.4`);
+#     an escape such as `\t203.0.113.4` in a JSON string is NOT a version: the address is read;
 #   - masked placeholders: `x.x.x.x`, `203.0.113.x`, `198.51.100.xxx`, the key prefix followed by 16 X or by 16 `*`, the
 #     AWS documentation example key id, a key id of one repeated character.
 # Also read: the host-name form of an address (`ec2-a-b-c-d`, `ip-a-b-c-d`, dashes for dots), with the same rules.
 # A line that carries `lsn-allow-ip: <reason>` (a reason of at least 3 characters) is skipped for ADDRESSES: the marker and its
 # reason are in the diff, so the reviewer sees them; a bare marker does not skip. There is NO bypass for key ids.
-# Binary files and files marked `-diff` are read like any other. A merge commit shows only what differs from ALL its parents
-# (`git log --cc`: an evil merge, a conflict resolution); what a parent already had, such as upstream history, is not read. Leading zeros
-# (`051.020.001.002`) are not read: a rare form, left out on purpose.
+# Binary files and files marked `-diff` are read like any other, and lines are split on \n only (a form feed or a \r is not a line
+# break). A merge commit shows only what differs from ALL its parents (`git log --cc`: an evil merge, a conflict resolution); what
+# a parent already had, such as upstream history, is not read. Leading zeros (`051.020.001.002`) are not read: a rare form, left out
+# on purpose. The message of a commit that is not made yet is not read (no commit-msg hook).
 set -uo pipefail
 
 mode=staged; range=(); paths=()
 case "${1:-}" in
-  -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   --stdin) mode=stdin ;;
   --range) mode=range; shift; range=("$@"); ((${#range[@]})) || { echo "lsn-scan-diff: --range needs a revision (a..b, or HEAD --not --remotes)" >&2; exit 2; } ;;
   --staged|"") mode=staged; shift || true; [[ "${1:-}" == -- ]] && { shift; paths=("$@"); } ;;
@@ -37,23 +43,48 @@ command -v python3 >/dev/null || { echo "lsn-scan-diff: python3 is needed" >&2; 
 
 case $mode in
   stdin)  diff_cmd=(cat) ;;
-  range)  diff_cmd=(git log --format='commit %H' -p -U0 --no-color --no-ext-diff --no-textconv --text --cc "${range[@]}" --) ;;
+  range)  diff_cmd=(git log --root --format='commit %H' -p -U0 --no-color --no-ext-diff --no-textconv --text --cc "${range[@]}" --) ;;
   staged) diff_cmd=(git diff --cached -U0 --no-color --no-ext-diff --no-textconv --text --)
           ((${#paths[@]})) && diff_cmd+=("${paths[@]}") ;;
 esac
 
-tmp="$(mktemp)" || exit 2
-trap 'rm -f "$tmp"' EXIT
-"${diff_cmd[@]}" >"$tmp" 2>/dev/null || { echo "lsn-scan-diff: cannot read the diff (mode $mode)" >&2; exit 2; }
+tmp="$(mktemp -d)" || exit 2
+trap 'rm -rf "$tmp"' EXIT
+"${diff_cmd[@]}" >"$tmp/diff" 2>/dev/null || { echo "lsn-scan-diff: cannot read the diff (mode $mode)" >&2; exit 2; }
+: >"$tmp/msgs"
+if [[ $mode == range ]]; then
+  # the messages: one record per commit (\001 label, then the text), then the annotated tags that point into the range
+  git log --root --format='%x01commit %h%n%B' "${range[@]}" -- >"$tmp/msgs" 2>/dev/null || { echo "lsn-scan-diff: cannot read the messages" >&2; exit 2; }
+  git rev-list --root "${range[@]}" -- >"$tmp/revs" 2>/dev/null || { echo "lsn-scan-diff: cannot list the commits" >&2; exit 2; }
+  while read -r typ ref peeled; do
+    [[ "$typ" == tag && -n "$peeled" ]] || continue
+    grep -qx -- "$peeled" "$tmp/revs" || continue
+    { printf '\001tag %s\n' "$ref"; git for-each-ref --format='%(contents)' "refs/tags/$ref"; } >>"$tmp/msgs" 2>/dev/null
+  done < <(git for-each-ref --format='%(objecttype) %(refname:short) %(*objectname)' refs/tags 2>/dev/null)
+fi
 
-python3 -I - "$tmp" <<'PY'
-import ipaddress, re, sys
+python3 -I - "$tmp/diff" "$tmp/msgs" <<'PY'
+import hashlib, ipaddress, re, sys
 
 IP = re.compile(r'(?<![0-9])(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?![0-9])')
 HOSTFORM = re.compile(r'(?<![\w])(?:ec2|ip)-(\d{1,3})-(\d{1,3})-(\d{1,3})-(\d{1,3})(?![\d])')
 MARKER = re.compile(r'lsn-allow-ip:[ \t]*\S{3,}')
 AWS = re.compile(r'(?<![A-Z0-9])(AKIA|ASIA)([A-Z0-9]{16})(?![A-Z0-9])')
 IMAGE_BEFORE = re.compile(r'[\w.-]+/[\w./-]+:$')   # `registry/name:` right before the number: an image tag
+VERSION_WORD = re.compile(r'(?:^|[^A-Za-z0-9])(?:v|V|ver|version|Version|release|Release)[-_]?$')
+
+# The special-use ranges (RFC 6890), explicit: the answer must not change with the Python version.
+SPECIAL = [ipaddress.ip_network(x) for x in (
+    '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24',
+    '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24',
+    '224.0.0.0/4', '240.0.0.0/4')]
+
+def is_public(ip):
+    n = int(ip)
+    inv = ~n & 0xffffffff
+    if inv & (inv + 1) == 0:                          # a netmask: 255.255.255.0, 128.0.0.0, 255.255.255.255
+        return False
+    return not any(ip in net for net in SPECIAL)
 
 def is_version(line, m):
     """The match sits in a version string rather than being an address."""
@@ -61,10 +92,14 @@ def is_version(line, m):
     before = line[s - 1] if s else ''
     after = line[e] if e < len(line) else ''
     nxt = line[e + 1] if e + 1 < len(line) else ''
-    if before and (before.isalnum() or before in '_.'):
-        return True                                   # v1.2.3.4, 0.1.2.3.4
-    if before == '-' and s > 1 and line[s - 2].isalpha():
-        return True                                   # chart-203.0.113.4
+    if before == '.':
+        return True                                   # 0.1.2.3.4
+    if before.isalpha() and s > 1 and line[s - 2] == '\\':
+        return False                                  # "\\t203.0.113.4": an escape in a JSON string, not a version
+    if before and (before.isalpha() or before in '-_'):
+        if VERSION_WORD.search(line[:s]):
+            return True                               # v1.2.3.4, version1.2.3.4, release-1.2.3.4
+        return False                                  # host-203.0.113.4, node_203.0.113.4, abc203.0.113.4: an address
     if before == ':' and IMAGE_BEFORE.search(line[:s]):
         return True                                   # registry/name:1.2.3.4
     if after == '.' and nxt.isdigit():
@@ -74,7 +109,7 @@ def is_version(line, m):
     if after == '-' and nxt.isalpha():
         return True                                   # 1.2.3.4-rc1
     if after.isalpha():
-        return True
+        return True                                   # 1.2.3.4rc1
     return False
 
 def placeholder_key(body):
@@ -82,19 +117,54 @@ def placeholder_key(body):
 
 found = []
 f = None; n = 0; old_left = new_left = 0; comb = 0
+seen_paths = {}
 HUNK = re.compile(r'^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@')
 COMB = re.compile(r'^(@{3,}) (?:-\d+(?:,\d+)? )+\+(\d+)(?:,\d+)? @{3,}')   # a merge commit: `--cc`, one column per parent
 
+def text_has_address(text):
+    if MARKER.search(text):
+        return False
+    for m in HOSTFORM.finditer(text):
+        try:
+            if is_public(ipaddress.IPv4Address('.'.join(m.groups()))):
+                return True
+        except ValueError:
+            continue
+    for m in IP.finditer(text):
+        if is_version(text, m):
+            continue
+        try:
+            if is_public(ipaddress.IPv4Address(m.group(0))):
+                return True
+        except ValueError:
+            continue
+    return False
+
+def shown(path):
+    """The name to print: never a path that holds an address (it would print the address)."""
+    if path not in seen_paths:
+        seen_paths[path] = text_has_address(path)
+    if seen_paths[path]:
+        return '<path holds an address #%s>' % hashlib.sha1(path.encode('utf-8', 'replace')).hexdigest()[:8]
+    return path
+
+def note_path(path):
+    """A file name is added text too: a path can hold an address."""
+    if path and path != '/dev/null':
+        if shown(path) != path:
+            found.append((shown(path), 0, 'public IPv4 address in the name of the file'))
+
 def scan_text(f, n, text):
     """Added text at f:n -> findings."""
+    label = shown(f) if f.startswith(('<', 'commit ', 'tag ')) is False else f
     if not MARKER.search(text):
         for m in HOSTFORM.finditer(text):
             try:
                 ip = ipaddress.IPv4Address('.'.join(m.groups()))
             except ValueError:
                 continue
-            if ip.is_global:
-                found.append((f, n, 'public IPv4 address (host name form)'))
+            if is_public(ip):
+                found.append((label, n, 'public IPv4 address (host name form)'))
                 break
         for m in IP.finditer(text):
             if is_version(text, m):
@@ -103,20 +173,34 @@ def scan_text(f, n, text):
                 ip = ipaddress.IPv4Address(m.group(0))
             except ValueError:
                 continue
-            if ip.is_global:
-                found.append((f, n, 'public IPv4 address'))
+            if is_public(ip):
+                found.append((label, n, 'public IPv4 address'))
                 break
     for m in AWS.finditer(text):                   # no bypass marker for a key id
         if not placeholder_key(m.group(2)):
-            found.append((f, n, 'AWS access key id'))
+            found.append((label, n, 'AWS access key id'))
             break
 
 try:
     with open(sys.argv[1], 'rb') as fh:
         raw = fh.read()
+    with open(sys.argv[2], 'rb') as fh:
+        msgs = fh.read()
 except OSError:
     sys.exit(2)
-for line in raw.decode('utf-8', 'replace').splitlines():
+
+# the commit messages and annotated tag messages: records that start with \001<label>
+label = None; mn = 0
+for line in msgs.decode('utf-8', 'replace').split('\n'):
+    if line.startswith('\001'):
+        label = line[1:]; mn = 0
+        continue
+    if label is not None:
+        mn += 1
+        scan_text('%s (message)' % label, mn, line)
+
+# split on \n ONLY: str.splitlines() also breaks on \r, \f, \v, \x1c-\x1e, \x85 and U+2028, and the hunk counts would drift
+for line in raw.decode('utf-8', 'replace').split('\n'):
     if comb:
         # a merge commit shows only what differs from ALL its parents (an evil merge, a conflict resolution): one column per
         # parent, `+` in every column = a line that no parent had. What a parent already had (for instance the history of
@@ -147,6 +231,10 @@ for line in raw.decode('utf-8', 'replace').splitlines():
         f = line[4:].split('\t')[0]
         f = f[2:] if f.startswith('b/') else f
         if f == '/dev/null': f = None
+        else: note_path(f)
+        continue
+    if line.startswith(('rename to ', 'copy to ')):
+        note_path(line.split(' to ', 1)[1])
         continue
     m = COMB.match(line)
     if m:
@@ -159,9 +247,12 @@ for line in raw.decode('utf-8', 'replace').splitlines():
         n = int(m.group(2))
         new_left = int(m.group(3)) if m.group(3) is not None else 1
 if found:
+    seen = set()
     for f, n, why in found:
+        if (f, n, why) in seen: continue
+        seen.add((f, n, why))
         print('%s:%d: %s' % (f, n, why))
-    print('lsn-scan-diff: %d finding(s); the values are not shown. Remove or mask them (x.x.x.x, 203.0.113.x); a justified address takes `lsn-allow-ip: <reason>` on its line, reviewed by lsn-main.' % len(found), file=sys.stderr)
+    print('lsn-scan-diff: %d finding(s); the values are not shown. Remove or mask them (x.x.x.x, 203.0.113.x); a justified address takes `lsn-allow-ip: <reason>` on its line, reviewed by lsn-main.' % len(seen), file=sys.stderr)
     sys.exit(1)
 PY
 rc=$?

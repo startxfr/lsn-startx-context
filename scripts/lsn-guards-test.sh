@@ -46,7 +46,8 @@ for c in 10.1.2.3 172.16.0.9 172.31.255.254 192.168.1.20 127.0.0.1 169.254.169.2
   IFS=. read -r a b d e <<<"$c"; clean "non public address $c" "x $(ip "$a" "$b" "$d" "$e") y"
 done
 clean "a version with a v" "version v$(ip 1 2 3 4)"
-clean "a name and a version" "chart-$(ip 1 2 3 4) and app_$(ip 1 2 3 4)"
+clean "a release word, with a dash or an underscore" "release-$(ip 1 2 3 4) and version_$(ip 1 2 3 4)"
+flagged "an address after a dash or an underscore" "node-$pub or host_$pub"
 clean "a pre-release" "tag $(ip 1 2 3 4)-rc1 and $(ip 1 2 3 4)+build7"
 clean "a pre-release without a dash" "tag $(ip 1 2 3 4)rc1 and $(ip 1 2 3 4)b2"
 clean "a five-part version" "release $(ip 1 2 3 4).5 and 0.$(ip 1 2 3 4)"
@@ -116,6 +117,48 @@ out="$(cd "$r2" && "$here/lsn-scan-diff.sh" --staged 2>&1)"; rc=$?; want_rc 1 "a
 git -C "$r2" reset -q; rm "$r2/.gitattributes" "$r2/n.md"
 printf 'x\0y\nhost %s\n\0\0' "$pub" >"$r2/blob.dat"; git -C "$r2" add -A
 out="$(cd "$r2" && "$here/lsn-scan-diff.sh" --staged 2>&1)"; rc=$?; want_rc 1 "a binary file with an address is read"; has "blob.dat:" "the binary file is named"
+
+# --- what is a line, what is a path, what is a message ---------------------------------------------------
+r4="$tmp/odd"; git init -q -b devel "$r4"; r4g() { git -C "$r4" "$@"; }
+r4g config user.email t@example.com; r4g config user.name t; r4g config commit.gpgsign false
+staged_scan() { out="$(cd "$r4" && "$here/lsn-scan-diff.sh" --staged 2>&1)"; rc=$?; r4g reset -q; find "$r4" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +; }
+printf 'title\fpage\nline\nserver %s\n' "$pub" >"$r4/ff.txt"; r4g add -A; staged_scan
+want_rc 1 "a form feed is not a line break"; has "ff.txt:3:" "the address after a form feed is on line 3"
+printf 'a\rb\rhost %s\r' "$pub" >"$r4/mac.txt"; r4g add -A; staged_scan
+want_rc 1 "an old-Mac file (\\r only) is read"; has "mac.txt:1:" "the old-Mac line is named"
+printf 'a\xe2\x80\xa8b\n\x1cc\xc2\x85d\nhost %s\n' "$pub" >"$r4/sep.txt"; r4g add -A; staged_scan
+want_rc 1 "U+2028, U+0085 and \\x1c are not line breaks"; has "sep.txt:3:" "the address after them is on line 3"
+{ head -c 204800 /dev/urandom; printf '\nhost %s\n' "$pub"; } >"$r4/rnd.bin"; r4g add -A; staged_scan
+want_rc 1 "200 KB of random binary with an address at the end is read"; has "rnd.bin:" "the random binary file is named"
+printf '{"a":"x\\t%s","b":"y\\n%s"}\n' "$pub" "$(ip 9 9 9 9)" >"$r4/j.json"; r4g add -A; staged_scan
+want_rc 1 "an address after a JSON escape is read"; has "j.json:1:" "the JSON line is named"
+flagged "an address after a backslash-v escape" "s=\"x\\v$pub\""
+clean "a version word and a digit" "app version$(ip 1 2 3 4) and Version$(ip 1 2 3 4)"
+flagged "an address glued to a word" "host$pub here"
+for c in 224.0.0.1 239.255.255.250 128.0.0.0 255.255.254.0 255.255.255.255 248.0.0.0; do
+  IFS=. read -r a b d e <<<"$c"; clean "multicast or netmask $c" "x $(ip "$a" "$b" "$d" "$e") y"
+done
+# a path that holds an address is not printed
+mkdir -p "$r4/dir"; printf 'x\n' >"$r4/dir/host-$pub.txt"; r4g add -A; staged_scan
+want_rc 1 "a file name that holds an address is a finding"; has "path holds an address" "the path is replaced by a hash"; hasnt "$pub" "the path is not printed"
+printf 'x\n' >"$r4/old.txt"; r4g add -A; r4g commit -q -m "old"; r4base="$(r4g rev-parse HEAD)"
+r4g mv old.txt "ren-$pub.txt"; r4g commit -q -m "rename only"
+out="$(cd "$r4" && "$here/lsn-scan-diff.sh" --range "$r4base..HEAD" 2>&1)"; rc=$?
+want_rc 1 "a rename to a name that holds an address is a finding"; has "path holds an address" "the renamed path is replaced by a hash"; hasnt "$pub" "the renamed path is not printed"
+# messages: a commit and an annotated tag
+printf 'y\n' >"$r4/y.txt"; r4g add -A; r4g commit -q -m "lab note" -m "the node is at $pub today"
+out="$(cd "$r4" && "$here/lsn-scan-diff.sh" --range "$r4base..HEAD" 2>&1)"; rc=$?
+want_rc 1 "an address in a commit message is a finding"; has "(message):" "the message is named"; hasnt "$pub" "the message value is not printed"
+r4g reset -q --hard HEAD~1; r4g commit -q --amend -m "clean message" 2>/dev/null; r4g reset -q --hard "$r4base"
+printf 'z\n' >"$r4/z.txt"; r4g add -A; r4g commit -q -m "clean tagged"; r4g tag -a v9 -m "release at $pub"
+out="$(cd "$r4" && "$here/lsn-scan-diff.sh" --range "$r4base..HEAD" 2>&1)"; rc=$?
+want_rc 1 "an address in an annotated tag message is a finding"; has "tag v9 (message):" "the tag is named"
+r4g tag -d v9 >/dev/null; out="$(cd "$r4" && "$here/lsn-scan-diff.sh" --range "$r4base..HEAD" 2>&1)"; rc=$?; want_rc 0 "without the tag the range is clean"
+# the root commit is read even when log.showRoot is false
+r5="$tmp/root"; git init -q -b devel "$r5"; git -C "$r5" config user.email t@example.com; git -C "$r5" config user.name t; git -C "$r5" config commit.gpgsign false
+printf 'host %s\n' "$pub" >"$r5/root.md"; git -C "$r5" add -A; git -C "$r5" commit -q -m "root"; git -C "$r5" config log.showRoot false
+printf 'more\n' >"$r5/more.md"; git -C "$r5" add -A; git -C "$r5" commit -q -m "second"
+out="$(cd "$r5" && "$here/lsn-scan-diff.sh" --range HEAD 2>&1)"; rc=$?; want_rc 1 "the root commit is read when log.showRoot is false"; has "root.md:1:" "the root file is named"
 
 # --- lsn-push.sh: the scan at commit time and at push time ------------------------------------------
 ws="$tmp/ws" repo="$tmp/ws/lsn-startx-context" origin="$tmp/github.com/startxfr/lsn-startx-context.git"
