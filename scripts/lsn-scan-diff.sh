@@ -20,6 +20,7 @@
 #   - version strings: a number after `v`, `ver`, `version` or `release` (with an optional `-` or `_`) or after a `.` (`v203.0.113.4`,
 #     `release-203.0.113.4`; `host-203.0.113.4` is an address), a more
 #     dotted number (`1.2.3.4.5`), a letter, `-letter` or `+build` after it (`1.2.3.4-rc1`), an image tag (`registry/name:1.2.3.4`);
+#     the value of a key called version (`version = "A.B.C.D"` in a TOML lock file, `"version": "A.B.C.D"`, `version: A.B.C.D`);
 #     an escape such as `\t203.0.113.4` in a JSON string is NOT a version: the address is read;
 #   - masked placeholders: `x.x.x.x`, `203.0.113.x`, `198.51.100.xxx`, the key prefix followed by 16 X or by 16 `*`, the
 #     AWS documentation example key id, a key id of one repeated character.
@@ -93,6 +94,9 @@ def is_public(ip):
         return False
     return not any(ip in net for net in SPECIAL)
 
+# the value of a key called version (any case, also appVersion or app_version): `version = "..."`, `"version": "..."`, `version: ...`.
+# A lock file (uv.lock) is written by a tool: a marker cannot live in it, so this has to be settled by the scanner.
+VERSION_KEY = re.compile(r'version["\']?[ \t]*[:=][ \t]*["\']?$', re.I)
 ARCHIVE_AFTER = re.compile(r'\.(?:tar|tgz|whl|zip|gz|bz2|xz|egg|jar|deb|rpm)\b', re.I)
 
 def is_version(line, m):
@@ -113,6 +117,8 @@ def is_version(line, m):
     if after.isalpha():
         return True                                   # 1.2.3.4rc1
     # what comes BEFORE
+    if VERSION_KEY.search(line[:s]):
+        return True                                   # version = "1.1.1.2" (TOML, a uv.lock), "version": "1.1.1.2" (JSON), version: 1.1.1.2 (YAML)
     if before == '.':
         return True                                   # 0.1.2.3.4
     if before.isalpha() and s > 1 and line[s - 2] == '\\':
