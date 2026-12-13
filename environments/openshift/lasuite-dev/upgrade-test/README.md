@@ -115,3 +115,11 @@ oc -n lasuite-dev-upgrade get secret upgrade-backup-s3 lasuite-s3     # names an
 ## Undo
 
 Steps 8 and 9 undo everything except the objects of the bucket. If the test stops half way: delete the Suite (it may stay `Progressing`; the namespace goes with it), keep the plugin.
+
+## Closure of the test (2026-12-13)
+
+- The `Suite` `upgrade` and its namespace were deleted on 2026-12-13 (about 05:11Z and 05:14Z), after V7; the copies of the two Secrets went with the namespace.
+- The access key, the inline policy (with the statement `BarmanHeadBucketLabUpgradeTest`) and the IAM user of `upgrade-test/` were deleted by `upgrade-test-aws.sh delete --yes` at about 05:15Z; the local key files were removed.
+- The 16 objects under `upgrade-test/` were deleted by the user: the two base backups (`20261213T042524` and `20261213T050329`), the WAL files 01 to 0A and their two `.backup` files. The bucket has versioning enabled, so these are delete markers: the old versions stay as noncurrent versions for 30 days, by the lifecycle rule `expire-noncurrent-versions`. Nothing outside the prefix was touched.
+- AWS side closed for this test: no key, no user, no policy, and no visible object.
+- The Barman Cloud plugin `v0.16.0` stays on the SNO, with its CRD and no `ObjectStore`, until V6 is done; then its step 9 removes it.
