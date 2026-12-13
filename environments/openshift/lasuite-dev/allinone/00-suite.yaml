@@ -10,7 +10,7 @@ metadata:
   namespace: lasuite-dev-allinone
 spec:
   platformRef: {name: dev}
-  version: "2027.1.0-alpha.11"      # alpha.9 plus the re-scan capability on Docs and Drive and drive-backend 1.2.0-startx.4 (2026-12-12); the re-scan CronJobs need operator v0.9
+  version: "2027.1.0-alpha.12"      # alpha.11 republished from main and signed (2026-12-13, ADR-0026 of lsn-operator); same content as alpha.11
   domain: apps.lsnsno.startx.fr
   deletionPolicy: Retain             # never deletes the realm or the data; the buckets are never deleted by anything of this repository
   identity:
