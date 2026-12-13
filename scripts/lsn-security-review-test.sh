@@ -41,6 +41,9 @@ printf 'module demo\n\ngo 1.22\n' >"$repo/go.mod"
 printf 'package demo\n\nfunc Guard(n int) bool { return n > 3 }\n\nfunc Loop() {}\n' >"$repo/g.go"
 printf 'package demo\n\nimport "testing"\n\nfunc TestGuard(t *testing.T) {\n\tLoop()\n\tif Guard(2) || !Guard(5) {\n\t\tt.Fatal("guard")\n\t}\n}\n' >"$repo/g_test.go"
 printf 'a:\n  b: 1\n' >"$repo/conf.yaml"
+mkdir -p "$repo/sub"
+printf 'package sub\n\nfunc Allow(role string) bool { return role == "admin" }\n' >"$repo/sub/s.go"
+printf 'package sub\n\nimport "testing"\n\nfunc TestAllow(t *testing.T) {\n\tif Allow("user") {\n\t\tt.Fatal("user allowed")\n\t}\n}\n' >"$repo/sub/s_test.go"
 commit base; g tag base
 printf 'safe: 169.254.169.254, 127.0.0.1, 203.0.113.7, fd00:ec2::254, sha256:%064d, a ++ line\n' 0 >"$repo/clean.txt"
 commit clean; g tag clean
@@ -56,7 +59,7 @@ echo "== sensitive values, in every commit"
 printf 'account 123456789012 and 1234-5678-9012\nip 198.18.7.42.\nv6 2a01:aaaa:bbbb::10\nvpc-0abc1234 arn:aws:iam::123456789012:role/x\nmy-infra-xyz12 and ab12\n' >"$repo/notes.txt"
 printf 'aws_access_key_id = %s%s\n' AKIA Z4QXJ7R2LM5NOPQR >"$repo/creds.ini"
 commit leaky
-g rm -q notes.txt creds.ini && commit removed; g tag removed
+g rm -q notes.txt creds.ini && g commit -q -S -m "removed; was on 198.18.7.44"; g tag removed
 run clean..removed
 code 1 "gitleaks finds the key added then removed"
 expect "FAIL] gitleaks" "gitleaks scans every commit"
@@ -71,6 +74,7 @@ expect "local pattern #1 (my-i…)" "a long local pattern is reported, shortened
 expect "local pattern #2" "a short local pattern is reported"
 refuse "ab12" "a short local pattern is fully masked"
 expect ":notes.txt:2:" "a finding names commit, file and line"
+expect "(message):1: IPv4" "a commit message is scanned"
 run --show-values clean..removed
 expect "IPv4: 198.18.7.42" "--show-values prints the value"
 
@@ -83,6 +87,24 @@ run clean..silenced
 code 1 "gitleaks:allow and a .gitleaksignore in the range do not silence gitleaks"
 expect "a gitleaks:allow comment" "a new gitleaks:allow is listed"
 expect ".gitleaksignore" "a change to .gitleaksignore is listed"
+
+echo "== a .gitleaksignore outside the range cannot silence gitleaks"
+fp="$(g rev-parse leaky 2>/dev/null || true)"
+g reset -q --hard removed
+leakfile="creds.ini"; leakline=1
+fingerprint="$(g rev-parse HEAD~1):$leakfile:aws-access-token:$leakline"
+echo "$fingerprint" >"$repo/.gitleaksignore"          # untracked, in the working tree
+run clean..removed
+code 1 "an untracked .gitleaksignore with the real fingerprint does not silence gitleaks"
+expect "gitleaks: " "the finding is reported"
+expect ":creds.ini:1: " "a gitleaks finding names commit, file and line"
+rm -f "$repo/.gitleaksignore"
+echo "$fingerprint" >"$repo/.git/.gitleaksignore"     # in the git directory
+run clean..removed
+code 1 "a .gitleaksignore in the git directory is refused"
+expect ".gitleaksignore exists" "the git directory ignore file is named"
+rm -f "$repo/.git/.gitleaksignore"
+g reset -q --hard clean
 
 echo "== binary files, non-UTF-8 text, a ++ content line"
 g reset -q --hard clean
@@ -127,11 +149,13 @@ printf '%s\t%s\t%s\t%s\t%s\n' \
   timeout g.go 'func Loop() {}' 'func Loop() { for {} }' ./ \
   modbreak go.mod 'go 1.22' 'go one' ./ \
   empty g.go 'func Guard(n int) bool { return n > 3 }' '' ./ \
-  absent g.go 'not in the file' x ./ >"$tmp/m.tsv"
+  absent g.go 'not in the file' x ./ \
+  subpkg sub/s.go 'return role == "admin"' 'return true' ./sub \
+  literal g.go 'func Loop() {}' 'func Loop() { _ = "a\\\\nb" }' ./ >"$tmp/m.tsv"
 printf 'last\tg.go\treturn n > 3\treturn false\t./' >>"$tmp/m.tsv"   # no newline at the end
 run --tests --timeout 20 --mutations "$tmp/m.tsv" base..clean
 code 1 "a run with surviving or inconclusive mutations fails"
-expect "go test ./...: ok" "the tests run in a clean environment"
+expect "go test (2 packages, 0 excluded" "the tests run in a clean environment"
 expect "caught: caught (TestGuard)" "a mutation that breaks the guard is caught by a named test"
 expect "caught: last" "the last line without a newline is read"
 expect "mutation survives: SURVIVED" "a mutation that no test sees survives"
@@ -140,7 +164,17 @@ expect "mutation timeout: INCONCLUSIVE (timeout" "a timeout is inconclusive, not
 expect "mutation modbreak: INCONCLUSIVE" "a broken go.mod is inconclusive, not caught"
 expect "mutation empty: INCONCLUSIVE (build" "an empty new text is kept as a field (here it breaks the build)"
 expect "mutation absent: INCONCLUSIVE (the old text is absent" "an absent old text is inconclusive"
+expect "caught: subpkg (TestAllow)" "a mutation in a subpackage runs the tests of that package"
+expect "mutation literal: SURVIVED" "a literal backslash-n is kept (\\\\n)"
 untouched
+
+echo "== a failing test in a subpackage"
+g checkout -q -b subfail clean
+printf 'package sub\n\nimport "testing"\n\nfunc TestBad(t *testing.T) { t.Fatal("bad") }\n' >"$repo/sub/bad_test.go" && commit subfail
+run --tests base..subfail
+code 1 "a failing test in a subpackage fails --tests"
+expect "fail-test: TestBad" "the failing subpackage test is named"
+g checkout -q devel
 
 echo "== a broken baseline"
 g checkout -q -b broken clean
@@ -162,12 +196,36 @@ code 2 "a path with .. is a usage error"
 printf 'sym\tlink.txt\treturn n > 3\treturn true\t./\n' >"$tmp/sym.tsv"
 run --mutations "$tmp/sym.tsv" base..link
 expect "not a regular file inside the worktree" "a symlink is not followed"
+printf 'gitdir\t.git/config\tbare\tx\t./\n' >"$tmp/gitdir.tsv"
+run --mutations "$tmp/gitdir.tsv" base..link
+code 2 "a target inside .git is a usage error"
+printf 'e2e\tg.go\treturn n > 3\treturn true\t./test/e2e\n' >"$tmp/e2e.tsv"
+run --mutations "$tmp/e2e.tsv" base..link
+code 2 "a mutation in an end-to-end package is a usage error"
 printf 'flag\tg.go\treturn n > 3\treturn true\t-exec=/bin/false\n' >"$tmp/flag.tsv"
 run --mutations "$tmp/flag.tsv" base..link
 code 2 "a package that is not ./ is a usage error"
 untouched
 
+echo "== SIGTERM cleans up"
+g checkout -q -b slow clean
+printf 'package demo\n\nimport (\n\t"testing"\n\t"time"\n)\n\nfunc TestSlow(t *testing.T) { time.Sleep(60 * time.Second) }\n' >"$repo/slow_test.go" && commit slow
+LSN_WORKSPACE="$ws" LSN_REVIEW_PATTERNS="$tmp/patterns" "$here/lsn-security-review.sh" --no-fetch --tests demo base..slow >/dev/null 2>&1 &
+pid=$!
+for _ in $(seq 1 60); do g worktree list | grep -q lsn-review. && break; sleep 0.5; done
+sleep 2; kill -TERM "$pid"; wait "$pid"; rc=$?
+code 1 "SIGTERM ends the run with a failure"
+alive=1; for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f '[/]demo[.]test( |$)' >/dev/null || { alive=0; break; }; sleep 0.5; done
+if ((alive)); then echo "FAIL a test binary outlived the run"; fails=$((fails + 1)); else echo "ok   no test binary outlives the run"; fi
+g checkout -q devel
+untouched
+
 echo "== usage"
+run --timeout 0 base..clean
+code 2 "--timeout 0 is a usage error"
+printf 'bad\xff\tg.go\tx\ty\t./\n' >"$tmp/latin.tsv"
+run --mutations "$tmp/latin.tsv" base..clean
+code 2 "a mutation file that is not UTF-8 is a usage error"
 run base..
 code 2 "an open range is a usage error"
 run nosuchref..clean

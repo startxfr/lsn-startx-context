@@ -5,22 +5,25 @@ See lsn-security-review.sh --help for what each check does.
 """
 
 import argparse
+import ipaddress
 import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
 
 EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_JUDGE = 0, 1, 2, 3
+WT_PREFIX, HOME_PREFIX = "lsn-review.", "lsn-review-home."
 
 # Values that are public or documentation-only and never reported.
 ALLOWED_IPV4 = re.compile(
     r"^(127\.0\.0\.1|0\.0\.0\.0|255\.255\.255\.\d+|169\.254\.\d+\.\d+|168\.63\.129\.16|100\.100\.100\.200"
     r"|192\.0\.2\.\d+|198\.51\.100\.\d+|203\.0\.113\.\d+)$")
-ALLOWED_IPV6 = {"::1", "::", "fd00:ec2::254", "fd00:ec2::23", "fe80::a9fe:a9fe", "fd20:ce::254"}
+ALLOWED_IPV6 = {ipaddress.IPv6Address(a) for a in ("fd00:ec2::254", "fd00:ec2::23", "fe80::a9fe:a9fe", "fd20:ce::254")}
 PATTERNS = {
     "AWS account id": re.compile(r"(?<![0-9])(?:[0-9]{12}|[0-9]{4}-[0-9]{4}-[0-9]{4})(?![0-9])"),
     "AWS access key id": re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
@@ -28,14 +31,30 @@ PATTERNS = {
     "AWS resource id": re.compile(
         r"\b(?:i|vol|vpc|subnet|sg|eni|ami|igw|nat|rtb|eipalloc|snap|lt|tgw|vpce)-[0-9a-f]{8}(?:[0-9a-f]{9})?\b"),
     "Route 53 zone id": re.compile(r"\bZ[0-9A-Z]{12,21}\b"),
+    "EC2 host name": re.compile(r"\bip-[0-9]{1,3}-[0-9]{1,3}-[0-9]{1,3}-[0-9]{1,3}\b"),
     "IPv4": re.compile(r"(?<![0-9.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9]|\.[0-9])"),
-    "IPv6": re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{1,4})*(?![0-9A-Fa-f:])"),
+    "IPv6": re.compile(r"(?<![0-9A-Za-z:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![0-9A-Za-z:])"),
 }
-STRIP = re.compile(r"sha(?:256|512):[0-9a-f]{32,}|[0-9a-f]{40,}|-[0-9]{14}-[0-9a-f]{12}")
+STRIP = re.compile(r"sha(?:256|512):[0-9a-f]{32,}|[0-9a-f]{40,}|\bv[0-9]+\.[0-9]+\.[0-9]+-(?:[0-9a-z.]+\.)?[0-9]{14}-[0-9a-f]{12}\b")
+GOSUM_HASH = re.compile(r"\bh1:[A-Za-z0-9+/=]+")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 GITLEAKS_FILES = (".gitleaks.toml", ".gitleaksignore")
+GO_VARS = ("GOROOT", "GOCACHE", "GOMODCACHE", "GOPATH", "GOPROXY", "GONOSUMDB", "GONOPROXY", "GOPRIVATE", "GOFLAGS",
+           "GOSUMDB")
 
 findings = {"fail": 0, "judge": 0}
+
+
+class Usage(Exception):
+    """A usage error: exit 2, before any check runs."""
+
+
+class Interrupted(Exception):
+    """SIGTERM or SIGHUP: the cleanup runs as for Ctrl-C."""
+
+
+def on_signal(signum, _frame):
+    raise Interrupted(f"signal {signum}")
 
 
 def clean(text):
@@ -62,29 +81,33 @@ def judge(msg, lines=()):
 
 
 def git(repo, *args, check=True, text=True):
-    cmd = ["git", "-c", "core.hooksPath=/dev/null", "-c", "color.ui=never", "-c", "core.quotePath=true", "-C", repo, *args]
+    cmd = ["git", "-c", "core.hooksPath=/dev/null", "-c", "color.ui=never", "-c", "core.quotePath=false",
+           "-c", "log.showSignature=false", "-C", repo, *args]
     res = subprocess.run(cmd, capture_output=True, text=text, errors="surrogateescape" if text else None)
     if check and res.returncode != 0:
-        raise RuntimeError(f"git {' '.join(args[:3])}: {clean(res.stderr.strip() if text else '')}")
+        err = res.stderr if text else res.stderr.decode("utf-8", "replace")
+        raise RuntimeError(f"git {' '.join(args[:3])}: {clean(err.strip())}")
     return res
 
 
 def mask(value, show):
-    if show:
-        return value
-    return f"{value[:4]}… ({len(value)} chars)"
+    return value if show else f"{value[:4]}… ({len(value)} chars)"
 
 
 def resolve_range(repo, rng):
-    if ".." not in rng or rng.count("..") != 1 or "..." in rng:
-        raise SystemExit(f"usage: the range must be A..B, not {rng!r}")
+    """A..B to the full SHAs of both ends, resolved once, so that a commit made during the run changes nothing."""
+    if rng.count("..") != 1 or "..." in rng:
+        raise Usage(f"the range must be A..B, not {rng!r}")
     left, right = rng.split("..")
     if not left or not right:
-        raise SystemExit(f"usage: the range must name both ends: {rng!r}")
+        raise Usage(f"the range must name both ends: {rng!r}")
+    shas = []
     for ref in (left, right):
-        if git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False).returncode != 0:
-            raise SystemExit(f"usage: {ref!r} is not a commit of {repo}")
-    return left, right
+        res = git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False)
+        if res.returncode != 0:
+            raise Usage(f"{ref!r} is not a commit of the repository")
+        shas.append(res.stdout.strip())
+    return f"{shas[0]}..{shas[1]}", shas[1]
 
 
 def check_signatures(repo, rng):
@@ -94,7 +117,6 @@ def check_signatures(repo, rng):
         fail("signatures: not G:", bad)
     else:
         ok(f"signatures: {len(out)}/{len(out)} G")
-    return len(out)
 
 
 def check_gitleaks(repo, rng, context):
@@ -105,18 +127,35 @@ def check_gitleaks(repo, rng, context):
     if conf.returncode != 0:
         fail("cannot read .gitleaks.toml from origin/main of lsn-startx-context")
         return
+    # gitleaks reads a .gitleaksignore from the folder it scans, whatever -i says: scan the git directory, where none
+    # belongs, and refuse to go on if one is there.
+    gitdir = os.path.abspath(os.path.join(repo, git(repo, "rev-parse", "--git-common-dir").stdout.strip()))
+    if os.path.exists(os.path.join(gitdir, ".gitleaksignore")):
+        fail(f"{gitdir}/.gitleaksignore exists: it would silence gitleaks; remove it")
+        return
     with tempfile.TemporaryDirectory() as tmp:
-        cfg = os.path.join(tmp, "gitleaks.toml")
+        cfg, ignore, report = os.path.join(tmp, "gitleaks.toml"), os.path.join(tmp, "empty"), os.path.join(tmp, "r.json")
         with open(cfg, "w") as f:
             f.write(conf.stdout)
-        ignore = os.path.join(tmp, "empty")
-        os.mkdir(ignore)  # a folder with no .gitleaksignore: nothing in the range can silence a finding
+        os.mkdir(ignore)
         res = subprocess.run(["gitleaks", "git", f"--log-opts={rng}", "-c", cfg, "-i", ignore, "--ignore-gitleaks-allow",
-                              "--no-banner", "--redact", repo], capture_output=True, text=True, errors="replace")
-    if res.returncode == 0:
+                              "--no-banner", "--redact", "-f", "json", "-r", report, gitdir],
+                             capture_output=True, text=True, errors="replace")
+        leaks = []
+        if os.path.exists(report):
+            try:
+                with open(report) as f:
+                    leaks = json.load(f) or []
+            except ValueError:
+                leaks = []
+    if res.returncode == 0 and not leaks:
         ok("gitleaks: no leaks (config of origin/main, no ignore file, gitleaks:allow ignored)")
+    elif leaks:
+        fail(f"gitleaks: {len(leaks)} finding(s):",
+             [clean(f"{l.get('Commit', '?')[:7]}:{l.get('File', '?')}:{l.get('StartLine', '?')}: {l.get('RuleID', '?')}")
+              for l in leaks[:40]])
     else:
-        fail("gitleaks:", [clean(l) for l in (res.stdout + res.stderr).splitlines() if l.strip()][-20:])
+        fail("gitleaks did not run:", [clean(l) for l in (res.stdout + res.stderr).splitlines() if l.strip()][-10:])
 
 
 def load_patterns(path):
@@ -131,11 +170,52 @@ def load_patterns(path):
         return [l.strip() for l in f if l.strip() and not l.lstrip().startswith("#")]
 
 
-def scan_added_lines(repo, rng, patterns, show):
-    """Every added line of every commit of the range, not only the net diff."""
+def reportable_ipv6(v):
+    try:
+        addr = ipaddress.IPv6Address(v)
+    except ValueError:
+        return False
+    if "::" not in v and v.count(":") < 7:
+        return False
+    return not (addr in ALLOWED_IPV6 or addr.is_loopback or addr.is_link_local or addr.is_unspecified
+                or addr in ipaddress.IPv6Network("2001:db8::/32") or addr.is_multicast)
+
+
+def scan_text(text, where, patterns, show, hits):
+    scan = STRIP.sub("", text)
+    for what, rx in PATTERNS.items():
+        for mm in rx.finditer(scan):
+            v = mm.group(0)
+            if what == "IPv4" and (ALLOWED_IPV4.match(v) or any(int(o) > 255 for o in v.split("."))):
+                continue
+            if what == "IPv6" and not reportable_ipv6(v):
+                continue
+            hits.append(f"{where}: {what}: {clean(mask(v, show))}")
+    for i, s in enumerate(patterns, 1):
+        if s in text:
+            if show:
+                hits.append(f"{where}: local pattern {clean(s)}")
+            elif len(s) < 8:
+                hits.append(f"{where}: local pattern #{i}")
+            else:
+                hits.append(f"{where}: local pattern #{i} ({clean(s[:4])}…)")
+
+
+def unquote_path(p):
+    if len(p) > 1 and p[0] == p[-1] == '"':
+        p = p[1:-1].encode("latin-1", "backslashreplace").decode("unicode_escape").encode("latin-1").decode("utf-8", "replace")
+    return p
+
+
+def scan_commits(repo, rng, patterns, show):
+    """Every added line of every commit of the range (not only the net diff), and every commit message."""
+    hits, binaries, merges, gitleaks_changes = [], [], [], []
+    for sha in git(repo, "rev-list", rng).stdout.split():
+        msg = git(repo, "log", "-1", "--format=%B", sha).stdout
+        for n, line in enumerate(msg.splitlines(), 1):
+            scan_text(line, f"{sha[:7]}:(message):{n}", patterns, show, hits)
     raw = git(repo, "log", "-p", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-merges=off",
               "--src-prefix=a/", "--dst-prefix=b/", "--format=%x00commit %H %P", rng, text=False).stdout
-    hits, binaries, merges, gitleaks_changes = [], [], [], []
     commit, path, line_no, in_header = "?", "?", 0, False
     for bline in raw.split(b"\n"):
         line = bline.decode("utf-8", errors="surrogateescape")
@@ -151,12 +231,13 @@ def scan_added_lines(repo, rng, patterns, show):
             continue
         if in_header:
             if line.startswith("+++ "):
-                path = line[6:] if line.startswith("+++ b/") else line[4:]
+                target = unquote_path(line[4:])
+                path = target[2:] if target.startswith("b/") else target
             elif line.startswith("Binary files "):
                 binaries.append(f"{commit}:{clean(line)}")
             elif line.startswith("@@"):
                 in_header = False
-            if path.rsplit("/", 1)[-1] in GITLEAKS_FILES and f"{commit}:{path}" not in gitleaks_changes:
+            if os.path.basename(path) in GITLEAKS_FILES and f"{commit}:{path}" not in gitleaks_changes:
                 gitleaks_changes.append(f"{commit}:{path}")
             if in_header:
                 continue
@@ -171,32 +252,15 @@ def scan_added_lines(repo, rng, patterns, show):
         line_no += 1
         if "gitleaks:allow" in text:
             gitleaks_changes.append(f"{where}: a gitleaks:allow comment")
-        if path.endswith("go.sum"):
-            continue
-        scan = STRIP.sub("", text)
-        for what, rx in PATTERNS.items():
-            for mm in rx.finditer(scan):
-                v = mm.group(0)
-                if what == "IPv4" and (ALLOWED_IPV4.match(v) or any(int(o) > 255 for o in v.split("."))):
-                    continue
-                if what == "IPv6" and (v.lower() in ALLOWED_IPV6 or v.count(":") < 2 or re.fullmatch(r"[0-9:]+", v)
-                                       or v.lower().startswith(("fe80:", "2001:db8:", "2001:0db8:"))):
-                    continue
-                if what == "ARN" and v.startswith("arn:aws:iam::aws:policy/"):
-                    continue
-                hits.append(f"{where}: {what}: {clean(mask(v, show))}")
-        for i, s in enumerate(patterns, 1):
-            if s in text:
-                shown = f"local pattern #{i}" if len(s) < 8 or not show else f"local pattern {s}"
-                if len(s) >= 8 and not show:
-                    shown = f"local pattern #{i} ({s[:4]}…)"
-                hits.append(f"{where}: {shown}")
+        if os.path.basename(path) == "go.sum":
+            text = GOSUM_HASH.sub("", text)
+        scan_text(text, where, patterns, show, hits)
     note = f" (with {len(patterns)} local patterns)" if patterns else ""
     if hits:
-        judge("sensitive values in the added lines (a public repository gets none, even partial; a CI run id is fine):",
+        judge("sensitive values in the added lines and messages (a public repository gets none; a CI run id is fine):",
               hits[:60] + ([f"… and {len(hits) - 60} more"] if len(hits) > 60 else []))
     else:
-        ok(f"sensitive values: none in the added lines of any commit{note}")
+        ok(f"sensitive values: none in the added lines or the messages of any commit{note}")
     if binaries:
         judge("binary files: no check can read them; look at each one:", binaries)
     if merges:
@@ -206,25 +270,28 @@ def scan_added_lines(repo, rng, patterns, show):
 
 
 def patch_ids(repo, rng):
-    """[(full sha, patch-id or 'EMPTY')] in order."""
+    """[(full sha, key)] in order; the key is the verbatim patch-id, or the subject for a commit with no diff."""
     out = []
     for sha in git(repo, "rev-list", "--reverse", rng).stdout.split():
         diff = git(repo, "show", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", sha, text=False).stdout
         res = subprocess.run(["git", "patch-id", "--verbatim"], input=diff, capture_output=True)
-        pid = res.stdout.decode().split()[0] if res.stdout.strip() else f"EMPTY:{sha}"
-        out.append((sha, pid))
+        if res.stdout.strip():
+            key = res.stdout.decode().split()[0]
+        else:
+            key = "EMPTY:" + git(repo, "log", "-1", "--format=%s", sha).stdout.strip()
+        out.append((sha, key))
     return out
 
 
 def check_base(repo, rng, base):
     old = {}
-    for sha, pid in patch_ids(repo, base):
-        old.setdefault(pid, []).append(sha)
+    for sha, key in patch_ids(repo, base):
+        old.setdefault(key, []).append(sha)
     lines, new = [], 0
-    for sha, pid in patch_ids(repo, rng):
+    for sha, key in patch_ids(repo, rng):
         subject = clean(git(repo, "log", "-1", "--format=%s", sha).stdout.strip())
-        if old.get(pid):
-            lines.append(f"{old[pid].pop(0)[:7]} = {sha[:7]}  {subject}")
+        if old.get(key):
+            lines.append(f"{old[key].pop(0)[:7]} = {sha[:7]}  {subject}")
         else:
             lines.append(f"NEW     {sha[:7]}  {subject}")
             new += 1
@@ -232,91 +299,149 @@ def check_base(repo, rng, base):
     for sha in gone:
         lines.append(f"GONE    {sha[:7]}  {clean(git(repo, 'log', '-1', '--format=%s', sha).stdout.strip())}")
     print("\n".join(f"      {l}" for l in lines))
-    msg = f"patch-ids (verbatim) against {base}: {new} new or changed, {len(gone)} gone"
+    msg = f"patch-ids (verbatim) against the base: {new} new or changed, {len(gone)} gone"
     if new or gone:
         judge(msg + ": read them")
     else:
         ok(msg)
 
 
-def go_env(repo):
-    """A minimal environment for running the reviewed code: no kubeconfig, no cloud credentials, an empty HOME."""
-    keep = {}
-    for var in ("GOCACHE", "GOMODCACHE", "GOPATH", "GOPROXY", "GONOSUMDB", "GOPRIVATE", "GOFLAGS", "GOROOT"):
-        val = subprocess.run(["go", "env", var], capture_output=True, text=True).stdout.strip()
-        if val:
-            keep[var] = val
-    home = tempfile.mkdtemp(prefix="lsn-review-home.")
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": home, "TMPDIR": tempfile.gettempdir(), "LANG": "C",
-           "GOTOOLCHAIN": "local", **keep}
-    assets = sorted(d for d in (os.listdir(os.path.join(repo, "bin", "k8s")) if os.path.isdir(os.path.join(repo, "bin", "k8s")) else [])
-                    if d.endswith("-linux-amd64"))
+def version_key(name):
+    return [int(x) if x.isdigit() else x for x in re.split(r"[.-]", name)]
+
+
+def go_env(repo, wt, home):
+    """The toolchain that the reviewed module selects (asked in the worktree, with the user's environment), then a
+    minimal environment for running its code: no kubeconfig, no cloud credentials, an empty HOME."""
+    res = subprocess.run(["go", "env", "-json", *GO_VARS], cwd=wt, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"go env in the worktree: {clean(res.stderr.strip())}")
+    keep = {k: v for k, v in json.loads(res.stdout).items() if v}
+    path = os.environ.get("PATH", "/usr/bin:/bin")
+    if keep.get("GOROOT"):
+        path = os.path.join(keep["GOROOT"], "bin") + os.pathsep + path
+    env = {"PATH": path, "HOME": home, "TMPDIR": tempfile.gettempdir(), "LANG": "C", "GOTOOLCHAIN": "local",
+           "GOTELEMETRY": "off", **keep}
+    k8s = os.path.join(repo, "bin", "k8s")
+    assets = sorted((d for d in (os.listdir(k8s) if os.path.isdir(k8s) else []) if d.endswith("-linux-amd64")),
+                    key=version_key)
     if assets:
-        env["KUBEBUILDER_ASSETS"] = os.path.join(repo, "bin", "k8s", assets[-1])
-    return env, home
+        env["KUBEBUILDER_ASSETS"] = os.path.join(k8s, assets[-1])
+    return env
 
 
-def run_go_test(wt, env, pkg, timeout):
-    """Return (verdict, detail): pass, fail-test, timeout, build, setup, killed, other."""
-    cmd = ["go", "test", "-count=1", f"-timeout={timeout}s", "-json", "--", pkg]
+def run_go_test(wt, env, pkgs, timeout):
+    """Return (verdict, detail): pass, fail-test, timeout, build, killed, other."""
+    cmd = ["go", "test", "-count=1", f"-timeout={timeout}s", "-json", *([pkgs] if isinstance(pkgs, str) else pkgs)]
+    # Its own process group: on a timeout or an interrupt the test binaries, children of go, are killed with it,
+    # instead of living on and writing into the temporary HOME after it is removed.
+    proc = subprocess.Popen(cmd, cwd=wt, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            errors="replace", start_new_session=True)
     try:
-        res = subprocess.run(cmd, cwd=wt, env=env, capture_output=True, text=True, errors="replace", timeout=timeout + 120)
+        stdout, stderr = proc.communicate(timeout=timeout + 120)
     except subprocess.TimeoutExpired:
+        kill_group(proc)
         return "timeout", "the go command did not end"
+    except BaseException:
+        kill_group(proc)
+        raise
+    res = subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
     if res.returncode < 0:
         return "killed", f"signal {-res.returncode}"
-    failed_tests, actions, raw_other = [], set(), []
+    failed_tests, build_lines, raw_other, built_fail = [], [], [], False
     for line in res.stdout.splitlines():
         try:
             ev = json.loads(line)
         except ValueError:
             raw_other.append(line)
             continue
-        actions.add(ev.get("Action"))
         out = ev.get("Output") or ""
         if "panic: test timed out" in out:
             return "timeout", "test timed out"
+        if ev.get("Action") == "build-output":
+            build_lines.append(out.strip())
         if ev.get("FailedBuild") or ev.get("Action") == "build-fail":
-            actions.add("build-fail")
+            built_fail = True
         if ev.get("Action") == "fail" and ev.get("Test"):
             failed_tests.append(ev["Test"])
-    text = res.stderr + "\n".join(raw_other)
-    if "build-fail" in actions or "[build failed]" in text or "[setup failed]" in text:
-        return "build", clean(text.strip().splitlines()[0] if text.strip() else "build or setup failure")
+        if ev.get("Action") == "output" and "[no test files]" in out:
+            raw_other.append(out.strip())
+    text = "\n".join(build_lines + raw_other + res.stderr.splitlines())
+    first = clean(next((l for l in text.splitlines() if l.strip()), ""))
+    if built_fail or "[build failed]" in text or "[setup failed]" in text:
+        return "build", first or "build or setup failure"
     if res.returncode == 0:
+        if "no Go files" in text or "matched no packages" in text:
+            return "other", first
         return "pass", ""
     if failed_tests:
         return "fail-test", ", ".join(failed_tests[:3])
-    return "other", clean(text.strip().splitlines()[0] if text.strip() else f"exit {res.returncode}")
+    return "other", first or f"exit {res.returncode}"
+
+
+def kill_group(proc):
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    proc.wait()
+
+
+def remove_home(home):
+    """The temporary HOME. A test that ran a rootless container engine leaves files of other user ids there."""
+    shutil.rmtree(home, ignore_errors=True)
+    if os.path.exists(home) and shutil.which("podman"):
+        subprocess.run(["podman", "unshare", "sh", "-c",
+                        'grep -F " $1" /proc/self/mountinfo | cut -d" " -f5 | sort -r | while read -r m; do umount -l "$m"; done; '
+                        'rm -rf "$1"', "sh", home], capture_output=True)
+    if os.path.exists(home):
+        fail(f"the temporary HOME {home} could not be removed: a test ran a container engine; remove it by hand")
+
+
+def unescape(s):
+    out, i = [], 0
+    while i < len(s):
+        if s[i] == "\\" and i + 1 < len(s) and s[i + 1] in "nt\\":
+            out.append({"n": "\n", "t": "\t", "\\": "\\"}[s[i + 1]])
+            i += 2
+        else:
+            out.append(s[i])
+            i += 1
+    return "".join(out)
 
 
 def parse_mutations(path):
+    try:
+        with open(path, encoding="utf-8", errors="strict") as f:
+            lines = f.read().splitlines()
+    except (OSError, UnicodeDecodeError) as e:
+        raise Usage(f"cannot read the mutation file {path}: {e}")
     rows = []
-    with open(path, encoding="utf-8", errors="strict") as f:
-        for n, line in enumerate(f.read().splitlines(), 1):
-            if not line.strip() or line.startswith("#"):
-                continue
-            fields = line.split("\t")
-            if len(fields) != 5:
-                raise SystemExit(f"usage: {path}:{n}: 5 tab-separated fields expected, got {len(fields)}")
-            name, file, old, new, pkg = fields
-            unesc = lambda s: s.replace("\\n", "\n").replace("\\t", "\t")
-            if not pkg.startswith("./") or ".." in pkg.split("/"):
-                raise SystemExit(f"usage: {path}:{n}: the package must be a relative ./ path: {pkg!r}")
-            if os.path.isabs(file) or ".." in file.split("/") or not file:
-                raise SystemExit(f"usage: {path}:{n}: the file must be relative, inside the repository: {file!r}")
-            if not old:
-                raise SystemExit(f"usage: {path}:{n}: the old text is empty")
-            rows.append((name, file, unesc(old), unesc(new), pkg))
+    for n, line in enumerate(lines, 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        if len(fields) != 5:
+            raise Usage(f"{path}:{n}: 5 tab-separated fields expected, got {len(fields)}")
+        name, file, old, new, pkg = fields
+        parts = file.split("/")
+        if not re.fullmatch(r"\./[A-Za-z0-9_./-]*", pkg) or ".." in pkg.split("/"):
+            raise Usage(f"{path}:{n}: the package must be a relative ./ path: {pkg!r}")
+        if not file or os.path.isabs(file) or ".." in parts or ".git" in parts:
+            raise Usage(f"{path}:{n}: the file must be relative, inside the repository, outside .git: {file!r}")
+        if not old:
+            raise Usage(f"{path}:{n}: the old text is empty")
+        rows.append((name, file, unescape(old), unescape(new), pkg))
     return rows
 
 
 def safe_target(wt, file):
     real_wt = os.path.realpath(wt)
     target = os.path.join(wt, file)
-    if os.path.islink(target) or os.path.realpath(target) != os.path.join(real_wt, os.path.normpath(file)):
+    if os.path.islink(target):
         return None
-    if not os.path.realpath(target).startswith(real_wt + os.sep):
+    real = os.path.realpath(target)
+    if real != os.path.join(real_wt, os.path.normpath(file)) or not real.startswith(real_wt + os.sep):
         return None
     return target
 
@@ -326,26 +451,49 @@ def restore(wt):
     git(wt, "clean", "-fdxq")
 
 
-def check_tests_and_mutations(repo, tip, do_tests, mutations_file, timeout):
-    if not os.path.isfile(os.path.join(repo, "go.mod")):
-        raise SystemExit("usage: --tests and --mutations run go test, and this repository has no go.mod")
+def prune_stale(repo):
+    """Worktrees left by a run that was killed: registered under the temporary folder with our prefix."""
+    tmp = os.path.realpath(tempfile.gettempdir())
+    for line in git(repo, "worktree", "list", "--porcelain").stdout.splitlines():
+        if line.startswith("worktree "):
+            path = line[9:]
+            if os.path.dirname(os.path.realpath(path)) == tmp and os.path.basename(path).startswith(WT_PREFIX):
+                git(repo, "worktree", "remove", "--force", path, check=False)
+                shutil.rmtree(path, ignore_errors=True)
+    git(repo, "worktree", "prune", check=False)
+
+
+def test_packages(wt, env, exclude):
+    """The packages of ./..., without those that need a cluster (the end-to-end suites, by default)."""
+    res = subprocess.run(["go", "list", "./..."], cwd=wt, env=env, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"go list ./...: {clean(res.stderr.strip())}")
+    pkgs = res.stdout.split()
+    kept = [p for p in pkgs if not re.search(exclude, p)]
+    return kept, len(pkgs) - len(kept)
+
+
+def check_tests_and_mutations(repo, tip, do_tests, rows, timeout, exclude):
     if not shutil.which("go"):
         fail("go is not installed")
         return
-    rows = parse_mutations(mutations_file) if mutations_file else []
-    wt = tempfile.mkdtemp(prefix="lsn-review.")
-    os.rmdir(wt)
-    env, home = go_env(repo)
+    prune_stale(repo)
+    wt = home = None
     try:
+        home = tempfile.mkdtemp(prefix=HOME_PREFIX)
+        wt = tempfile.mkdtemp(prefix=WT_PREFIX)
+        os.rmdir(wt)
         git(repo, "worktree", "add", "--force", "--detach", wt, tip)
+        env = go_env(repo, wt, home)
         if do_tests:
-            verdict, detail = run_go_test(wt, env, "./...", timeout)
+            pkgs, skipped = test_packages(wt, env, exclude)
+            verdict, detail = run_go_test(wt, env, pkgs, timeout)
+            label = f"go test ({len(pkgs)} packages, {skipped} excluded by {exclude!r})"
             if verdict == "pass":
-                ok("go test ./...: ok (clean environment)")
+                ok(f"{label}: ok (clean environment, {os.path.basename(env.get('GOROOT', 'go'))})")
             else:
-                fail(f"go test ./...: {verdict} {detail}")
-        baseline = {}
-        caught = 0
+                fail(f"{label}: {verdict}: {detail}")
+        baseline, caught = {}, 0
         for name, file, old, new, pkg in rows:
             if pkg not in baseline:
                 baseline[pkg] = run_go_test(wt, env, pkg, timeout)
@@ -371,7 +519,7 @@ def check_tests_and_mutations(repo, tip, do_tests, mutations_file, timeout):
                 restore(wt)
             if verdict == "fail-test":
                 caught += 1
-                print(f"      caught: {clean(name)} ({detail})")
+                print(f"      caught: {clean(name)} ({clean(detail)})")
             elif verdict == "pass":
                 fail(f"mutation {clean(name)}: SURVIVED (no test of {pkg} fails)")
             else:
@@ -379,13 +527,17 @@ def check_tests_and_mutations(repo, tip, do_tests, mutations_file, timeout):
         if rows and caught == len(rows):
             ok(f"mutations: {caught}/{len(rows)} caught, each against a passing baseline")
     finally:
-        git(repo, "worktree", "remove", "--force", wt, check=False)
-        git(repo, "worktree", "prune", check=False)
-        shutil.rmtree(wt, ignore_errors=True)
-        shutil.rmtree(home, ignore_errors=True)
+        if wt:
+            git(repo, "worktree", "remove", "--force", wt, check=False)
+            shutil.rmtree(wt, ignore_errors=True)
+            git(repo, "worktree", "prune", check=False)
+        if home:
+            remove_home(home)
 
 
 def main():
+    signal.signal(signal.SIGTERM, on_signal)
+    signal.signal(signal.SIGHUP, on_signal)
     p = argparse.ArgumentParser(prog="lsn-security-review.sh", add_help=False)
     p.add_argument("repo_dir")
     p.add_argument("name")
@@ -397,39 +549,47 @@ def main():
     p.add_argument("--no-fetch", action="store_true")
     p.add_argument("--show-values", action="store_true")
     p.add_argument("--timeout", type=int, default=900)
+    p.add_argument("--exclude", default=r"(^|/)e2e($|/)")
     a = p.parse_intermixed_args()
     repo, context = a.repo_dir, a.context_dir
     try:
+        # Everything that can be a usage error is checked before the first check runs.
+        if a.timeout <= 0:
+            raise Usage("--timeout must be a positive number of seconds")
+        try:
+            re.compile(a.exclude)
+        except re.error as e:
+            raise Usage(f"--exclude is not a regular expression: {e}")
+        rows = parse_mutations(a.mutations) if a.mutations else []
+        for row in rows:
+            if re.search(a.exclude, row[4].lstrip("./")):
+                raise Usage(f"mutation {row[0]}: the package {row[4]} matches --exclude {a.exclude!r} (a suite that needs a cluster)")
+        if (a.tests or a.mutations) and not os.path.isfile(os.path.join(repo, "go.mod")):
+            raise Usage("--tests and --mutations run go test, and this repository has no go.mod")
         if not a.no_fetch:
             for d in {repo, context}:
                 if git(d, "fetch", "--quiet", "origin", check=False).returncode != 0:
                     print(f"[warn] fetch origin failed in {d}: the remote refs may be old", file=sys.stderr)
-        resolve_range(repo, a.range)
-        if a.base:
-            resolve_range(repo, a.base)
-        if a.mutations and not os.path.isfile(a.mutations):
-            raise SystemExit(f"usage: mutation file not found: {a.mutations}")
-        tip = git(repo, "rev-parse", a.range.split("..")[1] + "^{commit}").stdout.strip()
-        n = len(git(repo, "rev-list", a.range).stdout.split())
-        print(f"== {a.name}  {clean(a.range)}  ({n} commits, tip {tip[:7]})")
+        rng, tip = resolve_range(repo, a.range)
+        base = resolve_range(repo, a.base)[0] if a.base else None
+        n = len(git(repo, "rev-list", rng).stdout.split())
+        print(f"== {a.name}  {clean(a.range)} = {rng.split('..')[0][:7]}..{tip[:7]}  ({n} commits)")
         if n == 0:
             ok("nothing to review")
             return EXIT_OK
-        check_signatures(repo, a.range)
-        check_gitleaks(repo, a.range, context)
+        check_signatures(repo, rng)
+        check_gitleaks(repo, rng, context)
         patterns = load_patterns(os.environ.get("LSN_REVIEW_PATTERNS", os.path.expanduser("~/.config/lsn/review-patterns")))
-        scan_added_lines(repo, a.range, patterns, a.show_values)
-        if a.base:
-            check_base(repo, a.range, a.base)
-        if a.tests or a.mutations:
-            check_tests_and_mutations(repo, tip, a.tests, a.mutations, a.timeout)
-    except SystemExit as e:
-        if isinstance(e.code, str):
-            print(f"[usage] {e.code[7:] if e.code.startswith('usage: ') else e.code}", file=sys.stderr)
-            return EXIT_USAGE
-        raise
-    except RuntimeError as e:
-        print(f"[FAIL] {e}", file=sys.stderr)
+        scan_commits(repo, rng, patterns, a.show_values)
+        if base:
+            check_base(repo, rng, base)
+        if a.tests or rows:
+            check_tests_and_mutations(repo, tip, a.tests, rows, a.timeout, a.exclude)
+    except Usage as e:
+        print(f"[usage] {e}", file=sys.stderr)
+        return EXIT_USAGE
+    except (RuntimeError, Interrupted, KeyboardInterrupt) as e:
+        print(f"[FAIL] stopped: {clean(str(e)) or 'interrupted'}", file=sys.stderr)
         return EXIT_FAIL
     print()
     if findings["fail"]:

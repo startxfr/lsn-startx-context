@@ -6,7 +6,8 @@
 #   <range>             A..B, both ends named; default origin/devel..devel
 #   --base <range>      the range reviewed before (a rebase, a re-sign): commits are matched by verbatim patch-id,
 #                       and the new, changed or gone ones are listed to read
-#   --tests             go test ./... at the tip, in a throwaway worktree, with a clean environment
+#   --tests             go test of the packages of ./... at the tip, in a throwaway worktree, with a clean environment
+#   --exclude <regex>   packages left out of --tests (default: the end-to-end suites, (^|/)e2e($|/), which need a cluster)
 #   --mutations <file>  replay security mutations at the tip (format below)
 #   --timeout <s>       timeout of each go test (default 900)
 #   --show-values       print the sensitive values in full (default: type, 4 characters and length)
@@ -34,8 +35,8 @@ lsn_require python3
 args=() repo=""
 while (($#)); do
   case "$1" in
-    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
-    --base|--mutations|--timeout) [[ $# -ge 2 ]] || { echo "usage: $1 needs a value" >&2; exit 2; }; args+=("$1" "$2"); shift ;;
+    -h|--help) sed -n '2,33p' "$0"; exit 0 ;;
+    --base|--mutations|--timeout|--exclude) [[ $# -ge 2 ]] || { echo "usage: $1 needs a value" >&2; exit 2; }; args+=("$1" "$2"); shift ;;
     --tests|--no-fetch|--show-values) args+=("$1") ;;
     -*) echo "usage: unknown option $1" >&2; exit 2 ;;
     *) if [[ -z "$repo" ]]; then repo="$1"; else args+=("$1"); fi ;;
