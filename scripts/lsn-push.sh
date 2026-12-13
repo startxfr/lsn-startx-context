@@ -106,14 +106,17 @@ fi
 
 # Fetch first (what is on origin may have moved), then read the commits that the push would send.
 git -C "$dir" fetch --quiet origin
+# The commit is resolved ONCE: what is scanned is what is pushed, even if another session commits on the branch in between.
+sha="$(git -C "$dir" rev-parse --verify "refs/heads/$cur^{commit}")" || lsn_die "cannot resolve $cur"
 if ((on_devel)); then
   # devel is shared: never force it.
   if lsn_has_ref "$dir" "refs/remotes/origin/$cur"; then
-    lsn_is_ancestor "$dir" "origin/$cur" "$cur" \
+    lsn_is_ancestor "$dir" "origin/$cur" "$sha" \
       || lsn_die "origin/$cur has commits not in local $cur; run scripts/lsn-sync.sh $name first"
   fi
-  scan_or_die "the commits to push" --range "$cur" --not --remotes
-  git -C "$dir" push --quiet -u origin "$cur:$cur"
+  scan_or_die "the commits to push" --range "$sha" --not --remotes=origin --remotes=upstream
+  git -C "$dir" push --quiet origin "$sha:refs/heads/$cur"
+  git -C "$dir" branch --set-upstream-to="origin/$cur" "$cur" >/dev/null 2>&1 || true
   lsn_ok "pushed $cur to $fork"
   echo
   echo "Promote $cur to $branch when ready: scripts/lsn-promote.sh $name"
@@ -121,9 +124,10 @@ if ((on_devel)); then
   exit 0
 fi
 
-scan_or_die "the commits to push" --range "$cur" --not --remotes
+scan_or_die "the commits to push" --range "$sha" --not --remotes=origin --remotes=upstream
 # --force-with-lease: needed after a rebase on a new devel, safe against overwriting others' pushes.
-git -C "$dir" push --quiet --force-with-lease -u origin "$cur:$cur"
+git -C "$dir" push --quiet --force-with-lease origin "$sha:refs/heads/$cur"
+git -C "$dir" branch --set-upstream-to="origin/$cur" "$cur" >/dev/null 2>&1 || true
 lsn_ok "pushed $cur to $fork"
 echo
 echo "Review the change (optional, the pull request is opened by hand):"

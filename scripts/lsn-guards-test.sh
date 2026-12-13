@@ -211,7 +211,18 @@ push; want_rc 1 "a push behind origin is refused"; has "has commits not in local
 [[ "$(g rev-parse origin/devel)" == "$(origin_head)" ]] && pass "origin was fetched before the push" || bad "origin was not fetched"
 g merge -q --ff-only origin/devel 2>/dev/null || g reset -q --hard origin/devel
 printf 'fine again\n' >"$repo/ok.md"; push --local -m "docs(x): add another clean note" -- ok.md; want_rc 0 "a clean commit on the new devel"
-push; want_rc 0 "a clean push goes through"; [[ "$(origin_head)" == "$(g rev-parse HEAD)" ]] && pass "origin has the commit" || bad "origin lacks the commit"
+rm -f "$tmp/trace"; GIT_TRACE="$tmp/trace" push; want_rc 0 "a clean push goes through"; [[ "$(origin_head)" == "$(g rev-parse HEAD)" ]] && pass "origin has the commit" || bad "origin lacks the commit"
+# what is scanned is what is pushed: the push names the commit that was resolved once (a sha), not the branch name
+grep -E 'built-in: git push .* [0-9a-f]{40}:refs/heads/devel' "$tmp/trace" >/dev/null && pass "the push names the scanned commit by its sha" || bad "the push does not name a sha"
+grep -E 'built-in: git push .* devel:devel' "$tmp/trace" >/dev/null && bad "the push names the branch, not the scanned commit" || pass "the push does not name the branch"
+# only origin and upstream exempt a commit: what a THIRD remote holds is still read
+oth="$tmp/other.git"; git init -q --bare -b main "$oth"; seed2="$tmp/seed2"; git clone -q "$oth" "$seed2" 2>/dev/null
+git -C "$seed2" config user.email u@example.com; git -C "$seed2" config user.name u; git -C "$seed2" config commit.gpgsign false
+printf 'note %s\n' "$pub" >"$seed2/o.md"; git -C "$seed2" add -A; git -C "$seed2" commit -q -m "other"; git -C "$seed2" push -q origin HEAD:main
+g remote add other "$oth"; g fetch -q other; g merge -q --no-edit -X ours other/main --allow-unrelated-histories >/dev/null 2>&1
+before="$(origin_head)"; push; want_rc 1 "a commit that only a third remote holds is still read"; has "o.md:1:" "the file of the third remote is named"
+[[ "$(origin_head)" == "$before" ]] && pass "origin did not move (third remote)" || bad "origin moved (third remote)"
+g reset -q --hard HEAD~1; g remote remove other
 
 # a feature branch is scanned too (the force-with-lease path)
 g checkout -q -b feat/leak; printf 'dns %s\n' "$pub" >"$repo/feat.md"; g add feat.md; g commit -q -m "docs(x): feature leak"

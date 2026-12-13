@@ -80,16 +80,26 @@ want_rc 0 "inside a Claude Code session the person-only checks are skipped, not 
 has "SKIP  aws sts get-caller-identity (a Claude Code session never calls it" "the skip says why"
 [[ "$(calls aws)$(calls podman)" == "00" ]] && pass "an agent session never called aws or podman" || bad "aws or podman was called in an agent session"
 
-pf --no-fetch >/dev/null; LSN_PREFLIGHT_KUBECONFIG="$HOME/.kube/config" out="$(env -u CLAUDECODE PATH="$bin:$PATH" LSN_WORKSPACE="$ws" LSN_PREFLIGHT_KUBECONFIG="$HOME/.kube/config" "$here/lsn-preflight.sh" --no-fetch 2>&1)"; rc=$?
-want_rc 1 "~/.kube/config is refused"; has "FAIL  oc whoami: refused" "the refusal is explicit"
+out="$(env -u CLAUDECODE PATH="$bin:$PATH" LSN_WORKSPACE="$ws" LSN_PREFLIGHT_KUBECONFIG="$HOME/.kube/config" "$here/lsn-preflight.sh" --no-fetch 2>&1)"; rc=$?
+want_rc 1 "the default kubeconfig is refused"; has "FAIL  oc whoami: refused" "the refusal is explicit"
 
 g config user.signingkey "$tmp/key.pub"      # a public key: it must be loaded in the agent
 pf --no-fetch; want_rc 1 "a public key that is not in the agent fails"; has "not loaded in the agent" "the failure says why"
-# the same key, loaded in a throwaway agent: found
-eval "$(ssh-agent -s -a "$tmp/agent.sock")" >/dev/null; agent_pid=$SSH_AGENT_PID; trap 'kill "$agent_pid" 2>/dev/null; [[ -n "${KEEP:-}" ]] || rm -rf "$tmp"' EXIT
-ssh-add -q "$tmp/key" 2>/dev/null
-out="$(env -u CLAUDECODE PATH="$bin:$PATH" LSN_WORKSPACE="$ws" LSN_PREFLIGHT_KUBECONFIG="$kc" "$here/lsn-preflight.sh" --no-fetch 2>&1)"; rc=$?
-want_rc 0 "a public key loaded in the agent passes"; has "loaded in the agent" "the loaded key is found"
+# the same key, loaded in a throwaway agent: found. The agent is ours alone: the inherited SSH_AUTH_SOCK and SSH_AGENT_PID are
+# dropped first, so that ssh-add can never reach the real agent of the person who runs the test, and only the pid that we
+# started is ever killed. A short socket directory: a socket path is limited to about 100 characters.
+unset SSH_AUTH_SOCK SSH_AGENT_PID
+agdir="$(mktemp -d /tmp/lsnpf.XXXX)"; agent_pid=""
+agent_out="$(ssh-agent -s -a "$agdir/a.sock" 2>/dev/null)"
+agent_pid="$(sed -n 's/^SSH_AGENT_PID=\([0-9][0-9]*\);.*/\1/p' <<<"$agent_out")"
+trap '[[ -z "$agent_pid" ]] || kill "$agent_pid" 2>/dev/null; rm -rf "$agdir"; [[ -n "${KEEP:-}" ]] || rm -rf "$tmp"' EXIT
+if [[ -n "$agent_pid" && -S "$agdir/a.sock" ]]; then
+  SSH_AUTH_SOCK="$agdir/a.sock" ssh-add -q "$tmp/key" 2>/dev/null
+  out="$(env -u CLAUDECODE SSH_AUTH_SOCK="$agdir/a.sock" PATH="$bin:$PATH" LSN_WORKSPACE="$ws" LSN_PREFLIGHT_KUBECONFIG="$kc" "$here/lsn-preflight.sh" --no-fetch 2>&1)"; rc=$?
+  want_rc 0 "a public key loaded in the agent passes"; has "loaded in the agent" "the loaded key is found"
+else
+  bad "the throwaway ssh-agent did not start: the loaded-key check was NOT run (nothing was loaded anywhere)"
+fi
 g config --unset user.signingkey
 pf --no-fetch; want_rc 1 "no signing key fails"
 g config user.signingkey "$tmp/key"
@@ -98,6 +108,21 @@ git -C "$repo" remote set-url origin "$tmp/does-not-exist.git"
 pf --no-fetch; want_rc 1 "an unreachable remote fails the dry run"; has "FAIL  lsn-startx-context: git push --dry-run devel refused" "the dry run is reported FAIL"
 hasnt "does-not-exist" "the remote URL is not printed on failure"
 git -C "$repo" remote set-url origin "$origin"
+
+# a symlink to ~/.kube/config is the same file: refused (the paths are compared as real paths)
+ln -s "$HOME/.kube/config" "$tmp/lnk-config"
+out="$(env -u CLAUDECODE PATH="$bin:$PATH" LSN_WORKSPACE="$ws" LSN_PREFLIGHT_KUBECONFIG="$tmp/lnk-config" "$here/lsn-preflight.sh" --no-fetch 2>&1)"; rc=$?
+has "FAIL  oc whoami: refused" "a symlink to ~/.kube/config is refused"
+out="$(env -u CLAUDECODE PATH="$bin:$PATH" LSN_WORKSPACE="$ws" LSN_PREFLIGHT_KUBECONFIG="$HOME/.kube/../.kube//config" "$here/lsn-preflight.sh" --no-fetch 2>&1)"; rc=$?
+has "FAIL  oc whoami: refused" "a path with .. and // that resolves to ~/.kube/config is refused"
+
+# the dry-run push is refused by the pre-push scan: the report says so, and does not blame the credentials
+out="$(LSN_WORKSPACE="$ws" "$here/lsn-hooks.sh" startx-context 2>&1)"
+printf 'dns %s\n' "$(printf '%s.%s.%s.%s' 8 8 8 8)" >"$repo/leak.md"; g add leak.md; g commit -q -n -m "docs(x): leak (hook skipped on purpose)"
+pf --no-fetch; want_rc 1 "a leak in the commits to push fails the dry run"
+has "refused by the pre-push address and key id scan" "the failure names the scan, not the credentials"
+[[ "$out" != *"credentials, branch rights"* ]] && pass "it does not say credentials" || bad "it blames the credentials"
+g reset -q --hard HEAD~1
 
 pf --repo nowhere --no-fetch; want_rc 1 "a repository that is not cloned fails"
 pf --help; want_rc 0 "--help"

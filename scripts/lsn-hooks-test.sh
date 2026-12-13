@@ -44,6 +44,15 @@ inst >/dev/null; inst --check; want_rc 0 "a second installation repairs the pre-
 rm -f "$hooks/pre-push"; inst --check; want_rc 1 "a missing pre-push stub is reported"
 inst >/dev/null; inst --check; want_rc 0 "and repaired"
 
+# a refusal leaves the repository as it was: a foreign pre-commit, a foreign pre-push AND a pre-push.local already there
+ws2="$tmp/ws2"; repo2="$ws2/lsn-startx-context"; git init -q -b devel "$repo2"; hooks2="$(git -C "$repo2" rev-parse --path-format=absolute --git-path hooks)"
+printf '#!/bin/sh\nexit 0\n' >"$hooks2/pre-commit"; printf '#!/bin/sh\nexit 0\n' >"$hooks2/pre-push"; printf '#!/bin/sh\nexit 0\n' >"$hooks2/pre-push.local"
+chmod +x "$hooks2/pre-commit" "$hooks2/pre-push" "$hooks2/pre-push.local"
+out="$(LSN_WORKSPACE="$ws2" "$here/lsn-hooks.sh" startx-context 2>&1)"; rc=$?
+want_rc 1 "a foreign pre-push next to a pre-push.local stops the installation"; has "nothing was changed" "the refusal says nothing was changed"
+[[ -x "$hooks2/pre-commit" && ! -e "$hooks2/pre-commit.local" ]] && pass "the foreign pre-commit was NOT moved (no half installation)" || bad "the pre-commit hook was moved although the installation stopped"
+[[ ! -e "$hooks2/lsn" ]] && pass "nothing was installed" || bad "files were installed although the installation stopped"
+
 # --- pre-commit, by hand ------------------------------------------------------------------------------
 commit() { out="$(git -C "$repo" commit -q -m "$1" 2>&1)"; rc=$?; }
 printf 'dns %s\n' "$pub" >"$repo/leak.md"; g add leak.md; head0="$(g rev-parse HEAD)"
@@ -101,6 +110,14 @@ g remote add upstream "$up"; g fetch -q upstream; g merge -q --no-edit -X ours u
 printf 'ours\n' >"$repo/ours.md"; g add ours.md; g commit -q -m "docs(x): ours"
 push origin devel; want_rc 0 "commits that the upstream remote already holds are not read"
 
+# only origin and upstream exempt a commit: what a THIRD remote holds is still read (that remote may be anything)
+oth="$tmp/other.git"; git init -q --bare -b main "$oth"; seed2="$tmp/seed2"; git clone -q "$oth" "$seed2" 2>/dev/null
+git -C "$seed2" config user.email u@example.com; git -C "$seed2" config user.name u; git -C "$seed2" config commit.gpgsign false
+printf 'note %s\n' "$pub" >"$seed2/o.md"; git -C "$seed2" add -A; git -C "$seed2" commit -q -m "other"; git -C "$seed2" push -q origin HEAD:main
+g remote add other "$oth"; g fetch -q other; g merge -q --no-edit -X ours other/main --allow-unrelated-histories >/dev/null 2>&1
+push origin devel; refused "a commit that only a third remote holds is still read"; has "o.md:1:" "the file of the third remote is named"
+g reset -q --hard HEAD~1; g remote remove other
+
 # fail closed: no python3
 printf 'more\n' >"$repo/more.md"; g add more.md; g commit -q -m "docs(x): more"
 out="$(PATH="$nopy" git -C "$repo" push -q origin devel 2>&1)"; rc=$?
@@ -116,6 +133,21 @@ if command -v jq >/dev/null; then
   guard "rm $repo/.git/hooks/pre-push"; want_rc 2 "removing the pre-push hook by hand is refused"
   guard "echo x > $repo/.git/hooks/pre-push"; want_rc 2 "overwriting the pre-push hook by hand is refused"
   guard "rm $repo/.git/hooks/pre-commit"; want_rc 2 "removing the pre-commit hook by hand is still refused"
+  guard "git push --no-verif origin feat/x"; want_rc 2 "an abbreviated --no-verif is refused"
+  guard "git push --no-v origin feat/x"; want_rc 2 "--no-v (git accepts it) is refused"
+  guard "git -c user.name=x push --no-verify origin feat/x"; want_rc 2 "git -c x=y push --no-verify is refused"
+  guard "git --no-pager push --no-verify origin feat/x"; want_rc 2 "git --no-pager push --no-verify is refused"
+  guard "git -C $repo -c a=b --no-pager push origin feat/x --no-verify"; want_rc 2 "--no-verify after the remote and branch is refused"
+  guard "(git push --no-verify origin feat/x)"; want_rc 2 "--no-verify inside a subshell is refused"
+  guard "git push --no-verify;echo x"; want_rc 2 "--no-verify followed by a semicolon is refused"
+  guard "git -c Core.HooksPath=/dev/null commit -m x"; want_rc 2 "core.hooksPath in another case is refused"
+  guard "git config CORE.HOOKSPATH /tmp/h"; want_rc 2 "git config CORE.HOOKSPATH is refused"
+  guard "cp /tmp/x $repo/.git/hooks/pre-push"; want_rc 2 "cp over the pre-push hook is refused"
+  guard "sed -i s/a/b/ $repo/.git/hooks/lsn/lsn-scan-diff.sh"; want_rc 2 "sed -i on a hook copy is refused"
+  guard "echo x | tee $repo/.git/hooks/lsn/pre-push-scan.sh"; want_rc 2 "tee over a hook copy is refused"
+  guard "echo x >> $repo/.git/hooks/lsn/lsn-scan-diff.sh"; want_rc 2 "appending to a hook copy is refused"
+  guard "git status"; want_rc 0 "an ordinary command is not refused"
+  guard "git -C $repo log --oneline"; want_rc 0 "git log is not refused"
 else
   echo "skip the guard hook tests: jq is missing"
 fi

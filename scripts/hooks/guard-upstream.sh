@@ -105,16 +105,25 @@ if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit 
    [[ "$cmd" =~ commit[^\;\&\|]*[[:space:]](--no-verify|-[A-Za-z]*n[A-Za-z]*)([[:space:]]|$) ]]; then
   deny "git commit --no-verify (-n) skips the secret-scanning pre-commit hook. Fix the finding instead; for a false positive use gitleaks:allow or .gitleaksignore (ADR-0018)."
 fi
-if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push[^\;\&\|]*[[:space:]]--no-verify([[:space:]]|$) ]]; then
+# git options before the sub-command (`-C dir`, `-c x=y`, `--no-pager`), and an option that git accepts abbreviated (`--no-verif`, `--no-v`)
+push_re='git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+push[^;&|]*[[:space:]]--no-v[[:alnum:]-]*([[:space:];&|)"'"'"']|$)'
+if [[ "$cmd" =~ $push_re ]]; then
   deny "a push with --no-verify skips the pre-push address and key id scan. Fix the finding instead (ADR-0018)."
 fi
+shopt -s nocasematch                                # core.hooksPath is not case sensitive in git
 if [[ "$cmd" =~ -c[[:space:]]*core\.hooksPath ]] ||
    [[ "$cmd" =~ config[^\;\&\|]*core\.hooksPath[[:space:]]+[^[:space:]-] ]]; then
   deny "changing core.hooksPath disables the secret-scanning pre-commit hook (ADR-0018)."
 fi
-if [[ "$cmd" =~ (rm|mv|chmod|truncate|ln)[[:space:]][^\;\&\|]*\.git/hooks/pre-(commit|push) ]] ||
-   [[ "$cmd" =~ \>[[:space:]]*[^[:space:]]*\.git/hooks/pre-(commit|push) ]]; then
-  deny "the pre-commit and pre-push hooks are managed by scripts/lsn-hooks.sh (ADR-0018); do not edit or remove them by hand."
+shopt -u nocasematch
+# the hooks and their copies are managed by scripts/lsn-hooks.sh: no rm, mv, cp, chmod, tee, sed -i, redirection... on them
+# (rm of pre-push.local is refused too, on purpose: edit your own hook through scripts/lsn-hooks.sh and its .local convention)
+hooks_target='\.git/hooks/(pre-(commit|push)|lsn/)'
+if [[ "$cmd" =~ (rm|mv|cp|chmod|truncate|ln|tee|install|dd|sed[[:space:]]+-[^[:space:]]*i|perl[[:space:]]+-[^[:space:]]*i)[[:space:]][^\;\&\|]*$hooks_target ]] ||
+   [[ "$cmd" =~ \>\>?[[:space:]]*[^[:space:]]*$hooks_target ]]; then
+  deny "the pre-commit and pre-push hooks, and their copies in .git/hooks/lsn/, are managed by scripts/lsn-hooks.sh (ADR-0018); do not edit or remove them by hand."
 fi
+# Known limits: aliases, GIT_CONFIG_* variables and a script that does the same are not seen. This guard is a safety net against
+# mistakes, not a boundary against a hostile agent (the pre-push hook and the review of lsn-security are the other layers).
 
 exit 0

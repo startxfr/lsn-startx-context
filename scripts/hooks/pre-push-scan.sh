@@ -13,10 +13,11 @@ name="$(basename "$top")"
 
 refuse() { printf '\n[lsn] push refused in %s: %s\n' "$name" "$1" >&2; exit 1; }
 [[ -x "$scanner" ]] || refuse "lsn-scan-diff.sh was not found next to the hook; run scripts/lsn-hooks.sh"
-while read -r local_ref local_sha remote_ref remote_sha; do
+while read -r local_ref local_sha _ _; do
   [[ -n "${local_sha:-}" ]] || continue
   [[ "$local_sha" =~ ^0+$ ]] && continue            # a deletion
-  (cd "$top" && "$scanner" --range "$local_sha" --not --remotes); rc=$?
+  # only the remotes of ours exempt a commit: origin (the fork) and upstream (the upstream repository of a fork)
+  (cd "$top" && "$scanner" --range "$local_sha" --not --remotes=origin --remotes=upstream); rc=$?
   case $rc in
     0) ;;
     1) refuse "the commits of $local_ref add a public IPv4 address or an AWS access key id (file:line above, values not shown). Rewrite the unpushed commits (they are local); a justified address takes lsn-allow-ip: <reason> (ADR-0018)." ;;

@@ -56,9 +56,14 @@ while read -r name; do
     continue
   fi
   push_hook="$hooks/pre-push"
+  # every check first, then every move: a refusal must leave the repository as it was (never one hook moved, the other not)
+  for h in "$hook" "$push_hook"; do
+    if [[ -e "$h" ]] && ! grep -qF "$marker" "$h" && [[ -e "$h.local" ]]; then
+      lsn_die "$name: both $h and $h.local exist; merge them by hand first (nothing was changed)"
+    fi
+  done
   for h in "$hook" "$push_hook"; do
     if [[ -e "$h" ]] && ! grep -qF "$marker" "$h"; then
-      [[ -e "$h.local" ]] && lsn_die "$name: both $h and $h.local exist; merge them by hand first"
       mv "$h" "$h.local"
       lsn_info "$name: existing $(basename "$h") hook kept as $(basename "$h").local"
     fi

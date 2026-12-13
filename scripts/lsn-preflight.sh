@@ -71,9 +71,13 @@ check_push() {
   fi
   cnt="$(git -C "$dir" rev-list --left-right --count "origin/$LSN_DEVEL_BRANCH...$LSN_DEVEL_BRANCH" 2>/dev/null || true)"
   [[ -n "$cnt" ]] && read -r behind ahead <<<"$cnt"
-  # --dry-run: nothing is sent. The output (it holds the remote URL) is dropped.
-  if GIT_TERMINAL_PROMPT=0 timeout 60 git -C "$dir" push --dry-run origin "$LSN_DEVEL_BRANCH:$LSN_DEVEL_BRANCH" >/dev/null 2>&1; then
+  # --dry-run: nothing is sent. The output (it holds the remote URL) is kept in a variable, never printed.
+  local pout
+  if pout="$(GIT_TERMINAL_PROMPT=0 timeout 60 git -C "$dir" push --dry-run origin "$LSN_DEVEL_BRANCH:$LSN_DEVEL_BRANCH" 2>&1)"; then
     ok "$n: git push --dry-run $LSN_DEVEL_BRANCH accepted (to push: $ahead, to fetch: $behind)"
+  elif grep -qF "[lsn] push refused" <<<"$pout"; then
+    # the pre-push hook ran: it is the address and key id scan, not the credentials (its file:line lines are printed by it)
+    fail "$n: git push --dry-run $LSN_DEVEL_BRANCH refused by the pre-push address and key id scan (run: scripts/lsn-scan-diff.sh --range $LSN_DEVEL_BRANCH --not --remotes=origin --remotes=upstream)"
   else
     fail "$n: git push --dry-run $LSN_DEVEL_BRANCH refused (credentials, branch rights, or devel behind origin)"
   fi
@@ -89,7 +93,10 @@ done
 
 # --- the SNO: only its own kubeconfig --------------------------------------------------------------
 kc="${LSN_PREFLIGHT_KUBECONFIG:-$HOME/.kube/lsnsno.kubeconfig}"
-if [[ "$kc" == "$HOME/.kube/config" ]]; then
+# compare real paths: a symlink, a `..` or a double slash must not get past the refusal
+real_kc="$(realpath -m -- "$kc" 2>/dev/null || printf '%s' "$kc")"
+real_default="$(realpath -m -- "$HOME/.kube/config" 2>/dev/null || printf '%s' "$HOME/.kube/config")"
+if [[ "$real_kc" == "$real_default" ]]; then
   fail "oc whoami: refused, ~/.kube/config is never used (only ~/.kube/lsnsno.kubeconfig)"
 elif ! command -v oc >/dev/null; then fail "oc whoami: oc is not installed"
 elif [[ ! -s "$kc" ]]; then fail "oc whoami: kubeconfig of the SNO is missing"
