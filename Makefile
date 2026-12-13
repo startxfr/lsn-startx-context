@@ -110,8 +110,12 @@ review: ## lsn-security-review: mechanical checks of a security review of REPO [
 	$(call require,REPO,REPO=operator)
 	"$(SCRIPTS)/lsn-security-review.sh" $(fetch_flag) $(if $(BASE),--base "$(BASE)") $(if $(TESTS),--tests) $(if $(MUTATIONS),--mutations "$(MUTATIONS)") "$(REPO)" $(RANGE)
 
-guards-test: ## Test the push guard (lsn-scan-diff.sh, the scan inside lsn-push.sh) on throwaway repositories
+preflight: ## Pre-flight before a push or a lab session: signing key, push dry-run of devel, oc whoami (WITH_AWS=1 / WITH_QUAY=1: the person only)
+	"$(SCRIPTS)/lsn-preflight.sh" $(if $(REPO),--repo "$(REPO)") $(if $(WITH_AWS),--with-aws) $(if $(WITH_QUAY),--with-quay)
+
+guards-test: ## Test the push guard (lsn-scan-diff.sh, the scan inside lsn-push.sh) and lsn-preflight.sh on throwaway repositories
 	"$(SCRIPTS)/lsn-guards-test.sh"
+	"$(SCRIPTS)/lsn-preflight-test.sh"
 
 check: ## Syntax-check every script (and shellcheck them when it is installed)
 	@for f in "$(SCRIPTS)"/*.sh "$(SCRIPTS)"/hooks/*.sh; do bash -n "$$f" || exit 1; done

@@ -45,6 +45,7 @@ flowchart LR
 |---|---|
 | Commit a change on devel | `scripts/lsn-push.sh startx-context --local -m "docs(adr): add ADR-0020" -- docs/adr/ADR-0020-x.md docs/adr/README.md` (only these paths; a shared checkout may hold what other sessions staged) |
 | Push devel once reviewed | `scripts/lsn-push.sh startx-context` |
+| Check the way before a push or a lab session | `scripts/lsn-preflight.sh` (signing key, `git push --dry-run` of devel, `oc whoami` on the SNO; `--with-aws --with-quay` is for you to run, an agent never calls AWS) |
 | Publish reviewed work on main | `scripts/lsn-promote.sh startx-context` |
 
 `lsn-push` fetches `origin` and scans what it commits (the staged diff) and what it pushes (every commit that no remote has yet, not
