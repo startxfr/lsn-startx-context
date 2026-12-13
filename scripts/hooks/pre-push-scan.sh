@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Git pre-push check: refuse a push whose commits add a public IPv4 address or an AWS access key id (ADR-0018).
+# Installed as .git/hooks/pre-push in every workspace repository by scripts/lsn-hooks.sh, so a push by hand is
+# covered like lsn-push.sh. It reads every commit that no remote has yet (`<sha> --not --remotes`: what origin and
+# the upstream remote already hold, such as the upstream history of a fork, is not read), not the net diff.
+# Fail closed: a missing scanner or python3, or a scan that cannot run, refuses the push. Deleting a ref is not scanned.
+# Never bypass it with --no-verify (rule R10). Output names file:line, never the value.
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+scanner="$here/lsn-scan-diff.sh"; [[ -x "$scanner" ]] || scanner="$here/../lsn-scan-diff.sh"
+top="$(git rev-parse --show-toplevel 2>/dev/null || git rev-parse --absolute-git-dir)" || exit 1
+name="$(basename "$top")"
+
+refuse() { printf '\n[lsn] push refused in %s: %s\n' "$name" "$1" >&2; exit 1; }
+[[ -x "$scanner" ]] || refuse "lsn-scan-diff.sh was not found next to the hook; run scripts/lsn-hooks.sh"
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [[ -n "${local_sha:-}" ]] || continue
+  [[ "$local_sha" =~ ^0+$ ]] && continue            # a deletion
+  (cd "$top" && "$scanner" --range "$local_sha" --not --remotes); rc=$?
+  case $rc in
+    0) ;;
+    1) refuse "the commits of $local_ref add a public IPv4 address or an AWS access key id (file:line above, values not shown). Rewrite the unpushed commits (they are local); a justified address takes lsn-allow-ip: <reason> (ADR-0018)." ;;
+    *) refuse "the address and key id scan could not run (python3 or the scanner is missing)" ;;
+  esac
+done
+exit 0

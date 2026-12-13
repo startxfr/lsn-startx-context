@@ -29,6 +29,20 @@ refuse() {
   exit 1
 }
 
+# --- public IPv4 address and AWS access key id (lsn-scan-diff.sh) ---------------
+# Fail closed: a missing scanner, a missing python3 or a scan that cannot run refuses the commit.
+scanner="$here/lsn-scan-diff.sh"; [[ -x "$scanner" ]] || scanner="$here/../lsn-scan-diff.sh"
+if [[ -x "$scanner" ]]; then
+  (cd "$top" && "$scanner" --staged); rc=$?
+else
+  rc=2; printf '[lsn] lsn-scan-diff.sh not found next to the hook\n' >&2
+fi
+case $rc in
+  0) ;;
+  1) printf '\n[lsn] commit refused in %s: the staged changes add a public IPv4 address or an AWS access key id (file:line above, values not shown).\n[lsn] Mask it (x.x.x.x, 198.51.100.xxx). A justified address takes `lsn-allow-ip: <reason>` on its line; a key id has no bypass (ADR-0018).\n' "$name" >&2; exit 1 ;;
+  *) printf '\n[lsn] commit refused in %s: the address and key id scan could not run (python3 or the scanner is missing). Fix the tool, then commit again; never --no-verify.\n' "$name" >&2; exit 1 ;;
+esac
+
 # --- gitleaks -----------------------------------------------------------------
 if command -v gitleaks >/dev/null 2>&1; then
   cfg=()

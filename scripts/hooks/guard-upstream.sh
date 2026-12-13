@@ -105,13 +105,16 @@ if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit 
    [[ "$cmd" =~ commit[^\;\&\|]*[[:space:]](--no-verify|-[A-Za-z]*n[A-Za-z]*)([[:space:]]|$) ]]; then
   deny "git commit --no-verify (-n) skips the secret-scanning pre-commit hook. Fix the finding instead; for a false positive use gitleaks:allow or .gitleaksignore (ADR-0018)."
 fi
+if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push[^\;\&\|]*[[:space:]]--no-verify([[:space:]]|$) ]]; then
+  deny "a push with --no-verify skips the pre-push address and key id scan. Fix the finding instead (ADR-0018)."
+fi
 if [[ "$cmd" =~ -c[[:space:]]*core\.hooksPath ]] ||
    [[ "$cmd" =~ config[^\;\&\|]*core\.hooksPath[[:space:]]+[^[:space:]-] ]]; then
   deny "changing core.hooksPath disables the secret-scanning pre-commit hook (ADR-0018)."
 fi
-if [[ "$cmd" =~ (rm|mv|chmod|truncate|ln)[[:space:]][^\;\&\|]*\.git/hooks/pre-commit ]] ||
-   [[ "$cmd" =~ \>[[:space:]]*[^[:space:]]*\.git/hooks/pre-commit ]]; then
-  deny "the pre-commit hook is managed by scripts/lsn-hooks.sh (ADR-0018); do not edit or remove it by hand."
+if [[ "$cmd" =~ (rm|mv|chmod|truncate|ln)[[:space:]][^\;\&\|]*\.git/hooks/pre-(commit|push) ]] ||
+   [[ "$cmd" =~ \>[[:space:]]*[^[:space:]]*\.git/hooks/pre-(commit|push) ]]; then
+  deny "the pre-commit and pre-push hooks are managed by scripts/lsn-hooks.sh (ADR-0018); do not edit or remove them by hand."
 fi
 
 exit 0

@@ -35,6 +35,7 @@ Option 3 detects the leak only once it is already public.
 - **Fallback:** without gitleaks, built-in patterns (private keys, AWS, GitHub, Slack and Quay
   tokens) still block the commit, with a warning. If the scan itself cannot run, the commit is
   refused (fail closed).
+- **Addresses and key ids (tightening, 2026-12-13):** the same hook also refuses a staged change that adds a public IPv4 address or an AWS access key id, and a `pre-push` hook (`scripts/hooks/pre-push-scan.sh`, installed by `lsn-hooks.sh`) refuses a push of commits that add one, reading every commit that no remote holds yet (so what the upstream remote already holds is not read). A justified address takes `lsn-allow-ip: <reason>`; a key id has no bypass. Both fail closed. The scanner is `scripts/lsn-scan-diff.sh`, also used by `lsn-push`; the Claude guard hook also refuses a push with `--no-verify` and editing `.git/hooks/pre-push`.
 - **False positives:** add the comment `gitleaks:allow` on the line, or the finding's fingerprint
   to `.gitleaksignore` at the repository root. lsn-main reviews both in the commit.
 - **No bypass:** the Claude guard hook refuses `git commit --no-verify` / `-n`, setting

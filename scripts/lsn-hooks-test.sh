@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Tests of the address and key id scan in the git hooks (pre-commit, pre-push), of their installation by lsn-hooks.sh and of the
+# guard hook rules that protect them, on throwaway repositories. Offline. Every value is fake and built at run time.
+# Usage: scripts/lsn-hooks-test.sh
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/lsn-hooks-test.XXXXXX")"
+trap '[[ -n "${KEEP:-}" ]] || rm -rf "$tmp"' EXIT
+fails=0 out="" rc=0
+
+pass() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fails=$((fails + 1)); }
+ip() { printf '%s.%s.%s.%s' "$@"; }
+want_rc() { [[ "$rc" == "$1" ]] && pass "exit $1: $2" || bad "$2 (exit $rc, want $1)"; }
+refused() { [[ "$rc" != 0 ]] && pass "refused: $1" || bad "$1 (it went through)"; }
+has() { grep -qF -- "$1" <<<"$out" && pass "$2" || bad "$2 (no \"$1\")"; }
+hasnt() { grep -qF -- "$1" <<<"$out" && bad "$2 (found \"$1\")" || pass "$2"; }
+
+pub="$(ip 8 8 8 8)"
+ws="$tmp/ws" repo="$tmp/ws/lsn-startx-context" origin="$tmp/github.com/startxfr/lsn-startx-context.git"
+mkdir -p "$ws" "$origin"
+git init -q --bare -b devel "$origin"
+git init -q -b devel "$repo"
+g() { git -C "$repo" "$@"; }
+g config user.email t@example.com; g config user.name t; g config commit.gpgsign false
+g remote add origin "$origin"
+echo base >"$repo/base.md"; g add -A; g commit -q -m "chore: base"; g push -q origin devel
+origin_head() { git -C "$origin" rev-parse devel; }
+hooks="$(g rev-parse --path-format=absolute --git-path hooks)"
+
+# an own pre-push hook exists before the installation: it must be kept as pre-push.local and still run
+printf '#!/usr/bin/env bash\ncat >/dev/null\necho ran >"%s/local-ran"\n' "$tmp" >"$hooks/pre-push"; chmod +x "$hooks/pre-push"
+
+inst() { out="$(LSN_WORKSPACE="$ws" "$here/lsn-hooks.sh" "$@" startx-context 2>&1)"; rc=$?; }
+inst --check; want_rc 1 "before the installation the check reports it"
+inst; want_rc 0 "the hooks are installed"; has "pre-commit secret scan and pre-push address scan installed" "both hooks are installed"
+[[ -x "$hooks/pre-push.local" ]] && pass "an existing pre-push hook is kept as pre-push.local" || bad "the existing pre-push hook was lost"
+inst --check; want_rc 0 "after the installation the check passes"
+cp "$hooks/lsn/lsn-scan-diff.sh" "$tmp/scan.bak"; echo "# stale" >>"$hooks/lsn/lsn-scan-diff.sh"
+inst --check; want_rc 1 "a stale scanner copy is reported"
+inst >/dev/null; inst --check; want_rc 0 "a second installation repairs it"
+echo "# stale" >>"$hooks/lsn/pre-push-scan.sh"; inst --check; want_rc 1 "a stale pre-push scanner copy is reported"
+inst >/dev/null; inst --check; want_rc 0 "a second installation repairs the pre-push copy"
+rm -f "$hooks/pre-push"; inst --check; want_rc 1 "a missing pre-push stub is reported"
+inst >/dev/null; inst --check; want_rc 0 "and repaired"
+
+# --- pre-commit, by hand ------------------------------------------------------------------------------
+commit() { out="$(git -C "$repo" commit -q -m "$1" 2>&1)"; rc=$?; }
+printf 'dns %s\n' "$pub" >"$repo/leak.md"; g add leak.md; head0="$(g rev-parse HEAD)"
+commit "docs(x): leak"
+refused "a commit by hand with a public address"; has "leak.md:1:" "the commit refusal names file:line"; hasnt "$pub" "the commit refusal does not print the value"
+[[ "$(g rev-parse HEAD)" == "$head0" ]] && pass "nothing was committed" || bad "a commit was made"
+g reset -q; rm -f "$repo/leak.md"
+
+printf 'k %s%s\n' AKIA ABCDEFGHIJKLMNOP >"$repo/key.md"; g add key.md; commit "docs(x): key"
+refused "a commit by hand with a key id"; g reset -q; rm -f "$repo/key.md"
+printf 'k %s%s # gitleaks:allow\n' AKIA ABCDEFGHIJKLMNOP >"$repo/key.md"; g add key.md; commit "docs(x): key with a marker"
+refused "a key id with the gitleaks marker"; g reset -q; rm -f "$repo/key.md"
+
+printf 'dns %s # lsn-allow-ip: Azure platform metadata\n' "$pub" >"$repo/marked.md"; g add marked.md; commit "docs(x): marked"
+[[ "$rc" == 0 ]] && pass "an address with a reasoned marker goes through" || { bad "the reasoned marker was refused: $out"; g reset -q; }
+printf 'clean\n' >"$repo/clean.md"; g add clean.md; commit "docs(x): clean"; want_rc 0 "a clean commit goes through"
+
+# fail closed: no python3 on the PATH
+nopy="$tmp/nopy"; mkdir -p "$nopy"
+for t in git bash sh env cat rm mktemp dirname basename head sort uniq sed awk grep cut tr wc date mkdir chmod ln cmp; do
+  p="$(command -v "$t" 2>/dev/null)" && ln -sf "$p" "$nopy/$t"
+done
+printf 'clean 2\n' >"$repo/clean2.md"; g add clean2.md; head0="$(g rev-parse HEAD)"
+out="$(PATH="$nopy" git -C "$repo" commit -q -m "docs(x): no python" 2>&1)"; rc=$?
+refused "a commit when python3 is missing (fail closed)"; has "could not run" "the refusal says the scan could not run"
+[[ "$(g rev-parse HEAD)" == "$head0" ]] && pass "nothing was committed without python3" || bad "a commit was made without python3"
+commit "docs(x): clean 2"; want_rc 0 "the same commit goes through with python3"
+
+# --- pre-push, by hand --------------------------------------------------------------------------------
+push() { out="$(git -C "$repo" push -q "$@" 2>&1)"; rc=$?; }
+printf 'dns %s\n' "$pub" >"$repo/late.md"; g add late.md; g commit -q -n -m "docs(x): late (hook skipped on purpose)"
+before="$(origin_head)"
+push origin devel; refused "a push by hand of a commit with a public address"; has "late.md:1:" "the push refusal names file:line"; hasnt "$pub" "the push refusal does not print the value"
+[[ "$(origin_head)" == "$before" ]] && pass "origin did not move" || bad "origin moved"
+g rm -q -f late.md; g commit -q -n -m "docs(x): late, removed"
+push origin devel; refused "a push of an address added then removed"; has "late.md:1:" "the history is read, not the net diff"
+[[ "$(origin_head)" == "$before" ]] && pass "origin did not move (history)" || bad "origin moved (history)"
+g reset -q --hard HEAD~2
+[[ -e "$tmp/local-ran" ]] && pass "the own pre-push hook runs first, even when the scan then refuses" || bad "the own pre-push hook did not run"
+rm -f "$tmp/local-ran"
+
+push origin devel; want_rc 0 "a clean push by hand goes through"; [[ "$(origin_head)" == "$(g rev-parse HEAD)" ]] && pass "origin has the commits" || bad "origin lacks the commits"
+[[ -e "$tmp/local-ran" ]] && pass "pre-push.local ran on a clean push" || bad "pre-push.local did not run"
+
+g checkout -q -b feat/x; printf 'x\n' >"$repo/x.md"; g add x.md; g commit -q -m "docs(x): x"
+push origin feat/x; want_rc 0 "a clean new branch goes through"
+push origin :feat/x; want_rc 0 "deleting a remote branch is not scanned"
+g checkout -q devel
+
+# what a remote already holds is not read: the upstream history of a fork
+up="$tmp/upstream.git"; git init -q --bare -b main "$up"; seed="$tmp/seed"; git clone -q "$up" "$seed" 2>/dev/null
+git -C "$seed" config user.email u@example.com; git -C "$seed" config user.name u; git -C "$seed" config commit.gpgsign false
+printf 'upstream docs %s\n' "$pub" >"$seed/doc.md"; git -C "$seed" add -A; git -C "$seed" commit -q -m "upstream"; git -C "$seed" push -q origin HEAD:main
+g remote add upstream "$up"; g fetch -q upstream; g merge -q --no-edit -X ours upstream/main --allow-unrelated-histories >/dev/null 2>&1
+printf 'ours\n' >"$repo/ours.md"; g add ours.md; g commit -q -m "docs(x): ours"
+push origin devel; want_rc 0 "commits that the upstream remote already holds are not read"
+
+# fail closed: no python3
+printf 'more\n' >"$repo/more.md"; g add more.md; g commit -q -m "docs(x): more"
+out="$(PATH="$nopy" git -C "$repo" push -q origin devel 2>&1)"; rc=$?
+refused "a push when python3 is missing (fail closed)"; has "could not run" "the push refusal says the scan could not run"
+
+# --- the guard hook ------------------------------------------------------------------------------------
+if command -v jq >/dev/null; then
+  guard() { out="$(jq -cn --arg c "$1" --arg d "$repo" '{tool_input:{command:$c},cwd:$d}' | "$here/hooks/guard-upstream.sh" 2>&1)"; rc=$?; }
+  guard "git push --no-verify origin feat/x"; want_rc 2 "git push --no-verify is refused"; has "--no-verify" "the refusal names the option"
+  guard "git -C $repo push --no-verify origin feat/x"; want_rc 2 "git -C ... push --no-verify is refused"
+  guard "git push --dry-run origin feat/x"; [[ "$out" != *"--no-verify"* ]] && pass "a dry run is not refused for --no-verify" || bad "a dry run was refused as --no-verify"
+  guard "git push -n origin feat/x"; [[ "$out" != *"--no-verify"* ]] && pass "git push -n (dry run) is not taken for --no-verify" || bad "git push -n was refused as --no-verify"
+  guard "rm $repo/.git/hooks/pre-push"; want_rc 2 "removing the pre-push hook by hand is refused"
+  guard "echo x > $repo/.git/hooks/pre-push"; want_rc 2 "overwriting the pre-push hook by hand is refused"
+  guard "rm $repo/.git/hooks/pre-commit"; want_rc 2 "removing the pre-commit hook by hand is still refused"
+else
+  echo "skip the guard hook tests: jq is missing"
+fi
+
+echo
+if ((fails)); then echo "$fails check(s) FAILED"; exit 1; fi
+echo "all checks passed"

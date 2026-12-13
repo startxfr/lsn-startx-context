@@ -116,6 +116,7 @@ preflight: ## Pre-flight before a push or a lab session: signing key, push dry-r
 guards-test: ## Test the push guard (lsn-scan-diff.sh, the scan inside lsn-push.sh) and lsn-preflight.sh on throwaway repositories
 	"$(SCRIPTS)/lsn-guards-test.sh"
 	"$(SCRIPTS)/lsn-preflight-test.sh"
+	"$(SCRIPTS)/lsn-hooks-test.sh"
 
 check: ## Syntax-check every script (and shellcheck them when it is installed)
 	@for f in "$(SCRIPTS)"/*.sh "$(SCRIPTS)"/hooks/*.sh; do bash -n "$$f" || exit 1; done
