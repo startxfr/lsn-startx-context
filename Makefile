@@ -43,7 +43,7 @@ fetch_flag = $(if $(NO_FETCH),--no-fetch)
 # require,VAR,example: stop with a usage message when VAR is empty.
 require = $(if $($(1)),,$(error $(1) is required, e.g. make $@ $(2)))
 
-.PHONY: help setup status progress sync fork clone clone-all devel branch push commit merge promote hooks scan check
+.PHONY: help setup status progress sync fork clone clone-all devel branch push commit merge promote hooks scan review check
 
 help: ## Show the targets and their parameters
 	@printf 'Usage: make <target> [REPO=name] [BRANCH=type/slug] [...]\n\n'
@@ -105,6 +105,10 @@ hooks: ## Install the secret-scanning pre-commit hook in every repository, or RE
 
 scan: ## Scan the staged changes of REPO (default: this repository) for secrets, like the pre-commit hook
 	cd "$(if $(REPO),$(ROOT)/../lsn-$(patsubst lsn-%,%,$(REPO)),$(ROOT))" && "$(SCRIPTS)/hooks/pre-commit-secrets.sh"
+
+review: ## lsn-security-review: mechanical checks of a security review of REPO [RANGE=a..b] [BASE=a..b] [TESTS=1] [MUTATIONS=file] [NO_FETCH=1]
+	$(call require,REPO,REPO=operator)
+	"$(SCRIPTS)/lsn-security-review.sh" $(fetch_flag) $(if $(BASE),--base "$(BASE)") $(if $(TESTS),--tests) $(if $(MUTATIONS),--mutations "$(MUTATIONS)") "$(REPO)" $(RANGE)
 
 check: ## Syntax-check every script (and shellcheck them when it is installed)
 	@for f in "$(SCRIPTS)"/*.sh "$(SCRIPTS)"/hooks/*.sh; do bash -n "$$f" || exit 1; done

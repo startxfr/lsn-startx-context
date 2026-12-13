@@ -96,6 +96,7 @@ script. Run `make help` for the list, for example
 | Commit on devel | `lsn-startx-context/scripts/lsn-push.sh docs --local -m "✨(scope) title" -- <paths>` (commits only these paths) | `lsn-push` |
 | Push devel | `lsn-startx-context/scripts/lsn-push.sh docs` | `lsn-push` |
 | Push a code or security-related change (R11) | commit with `--local` first, send the hash to lsn-security and lsn-main, push only after both OKs | `lsn-push` |
+| Mechanical part of a security review (R11) | `lsn-startx-context/scripts/lsn-security-review.sh <repo> [range] [--base old-range] [--tests] [--mutations file]`, or `make review REPO=...`: signatures, gitleaks, sensitive values in the added lines (plus the local `~/.config/lsn/review-patterns`), patch-id match after a rebase, tests and security mutations in a throwaway worktree. The reading of the code stays the reviewer's | - |
 | Optional experiment branch | `lsn-branch.sh docs feat/my-try`, later `lsn-merge.sh docs feat/my-try` | `lsn-branch`, `lsn-merge` |
 | Prepare an upstream PR | `lsn-startx-context/scripts/lsn-promote.sh docs` | `lsn-promote` |
 | Open the upstream PR | by hand, from the URL printed by `lsn-promote.sh` | – |
