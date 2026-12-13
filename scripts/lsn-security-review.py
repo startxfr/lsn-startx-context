@@ -96,7 +96,7 @@ os.environ["GIT_GRAFT_FILE"] = os.path.join(os.devnull, "no-grafts")  # a path t
 
 def git(repo, *args, check=True, text=True):
     cmd = ["git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "color.ui=never", "-c", "core.quotePath=false",
-           "-c", "log.showSignature=false", "-c", "log.showRoot=true", "-C", repo, *args]
+           "-c", "log.showSignature=false", "-c", "log.showRoot=true", "-c", "i18n.logOutputEncoding=UTF-8", "-C", repo, *args]
     res = subprocess.run(cmd, capture_output=True, text=text, errors="surrogateescape" if text else None)
     if check and res.returncode != 0:
         err = res.stderr if text else res.stderr.decode("utf-8", "replace")
@@ -583,8 +583,8 @@ def lock_is_dead(reason):
     except ValueError:
         return False
     recorded, now = fields.get("start"), proc_start(pid)
-    if recorded in (None, "None") or (now is None and not os.path.isdir("/proc/self")):
-        return pid_gone(pid)  # no start time to compare: only a pid that no longer exists counts as dead
+    if recorded in (None, "None") or now is None:
+        return pid_gone(pid)  # no start time to compare (no /proc, hidepid): only a pid that no longer exists counts as dead
     return now != recorded
 
 

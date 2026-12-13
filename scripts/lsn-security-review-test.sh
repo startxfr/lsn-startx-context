@@ -130,6 +130,10 @@ code 1 "a textconv driver does not silence the checks"
 expect "FAIL] gitleaks" "gitleaks still reads the change (--no-textconv)"
 expect "AWS account id: 1234" "the scan still reads the change (--no-textconv)"
 g config --unset core.attributesFile; g config --remove-section diff.hide
+g config i18n.logOutputEncoding UTF-16
+run clean..removed
+expect "(message):1: IPv4" "a UTF-16 log output encoding in the repository does not blind the message scan"
+g config --unset i18n.logOutputEncoding
 
 echo "== an altered history is refused"
 printf '%s %s\n' "$(g rev-parse removed)" "$(g rev-parse clean)" >"$repo/.git/info/grafts"
@@ -292,12 +296,12 @@ echo "== another run's worktree is never pruned"
 live="$(mktemp -d "${TMPDIR:-/tmp}/lsn-review.XXXXXX")"; rmdir "$live"
 dead="$(mktemp -d "${TMPDIR:-/tmp}/lsn-review.XXXXXX")"; rmdir "$dead"
 reason() { echo "lsn-security-review host=$(uname -n) pidns=$(readlink /proc/self/ns/pid) pid=$1 start=$(awk '{print $22}' "/proc/$1/stat" 2>/dev/null || echo gone)"; }
-sleep 30 & keeper=$!
+sleep 300 & keeper=$!
 livereason="$(reason "$keeper")"
 true & gonepid=$!; wait "$gonepid"
 g worktree add -q --detach --lock --reason "$livereason" "$live" clean
 g worktree add -q --detach --lock --reason "lsn-security-review host=$(uname -n) pidns=$(readlink /proc/self/ns/pid) pid=$gonepid start=1" "$dead" clean
-elsewhere="$tmp/lsn-review.other"
+elsewhere="$(mktemp -d "${TMPDIR:-/tmp}/lsn-review.XXXXXX")"; rmdir "$elsewhere"
 g worktree add -q --detach --lock --reason "lsn-security-review host=another-host pidns=$(readlink /proc/self/ns/pid) pid=$gonepid start=1" "$elsewhere" clean
 reused="$(mktemp -d "${TMPDIR:-/tmp}/lsn-review.XXXXXX")"; rmdir "$reused"
 g worktree add -q --detach --lock --reason "lsn-security-review host=$(uname -n) pidns=$(readlink /proc/self/ns/pid) pid=$keeper start=1" "$reused" clean
