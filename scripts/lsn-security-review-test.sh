@@ -122,6 +122,42 @@ code 3 "a .gitattributes in the range is to judge"
 expect ":.gitattributes" "a change to .gitattributes is listed with what silences gitleaks"
 g checkout -q devel
 
+echo "== a textconv driver from elsewhere cannot hide a change"
+printf '* diff=hide\n' >"$tmp/attrs"
+g config core.attributesFile "$tmp/attrs"; g config diff.hide.textconv "sh -c ': >/dev/null'"
+run clean..removed
+code 1 "a textconv driver does not silence the checks"
+expect "FAIL] gitleaks" "gitleaks still reads the change (--no-textconv)"
+expect "AWS account id: 1234" "the scan still reads the change (--no-textconv)"
+g config --unset core.attributesFile; g config --remove-section diff.hide
+
+echo "== an altered history is refused"
+printf '%s %s\n' "$(g rev-parse removed)" "$(g rev-parse clean)" >"$repo/.git/info/grafts"
+run clean..removed
+code 1 "grafts are refused"
+expect "info/grafts exists" "the grafts file is named"
+expect "FAIL] gitleaks" "with grafts, gitleaks still sees the real commits"
+rm -f "$repo/.git/info/grafts"
+g replace "$(g rev-parse removed)" "$(g rev-parse clean)"
+run clean..removed
+code 1 "replacement refs are refused"
+expect "replacement refs: refs/replace/" "the replacement ref is named"
+expect "AWS account id: 1234" "with a replacement ref, the scan still reads the real commits"
+g replace -d "$(g rev-parse removed)" >/dev/null
+g rev-parse base >"$repo/.git/shallow"
+run clean..removed
+code 1 "a shallow clone is refused"
+expect "shallow exists" "the shallow file is named"
+rm -f "$repo/.git/shallow"
+
+echo "== an access key in a path that gitleaks allows is still a failure"
+g checkout -q -b binkey clean
+printf 'key %s%s\n' AKIA Z4QXJ7R2LM5NOPQT >"$repo/doc.pdf" && commit binkey
+run clean..binkey
+code 1 "an access key id found by the scan is a failure, whatever its path"
+expect "FAIL] AWS access key ids" "the scan reports it as a failure"
+g checkout -q devel
+
 echo "== binary files, non-UTF-8 text, a ++ content line"
 g reset -q --hard clean
 printf '\x00\x01\x02binary' >"$repo/blob.bin"
@@ -233,15 +269,24 @@ code 2 "a package that is not ./ is a usage error"
 untouched
 
 echo "== another run's worktree is never pruned"
-live="$tmp/lsn-review.live"; dead="$(mktemp -d "${TMPDIR:-/tmp}/lsn-review.XXXXXX")"; rmdir "$dead"
-g worktree add -q --detach --lock --reason "lsn-security-review pid $$" "$live" clean
-g worktree add -q --detach --lock --reason "lsn-security-review pid 999999" "$dead" clean
+live="$(mktemp -d "${TMPDIR:-/tmp}/lsn-review.XXXXXX")"; rmdir "$live"
+dead="$(mktemp -d "${TMPDIR:-/tmp}/lsn-review.XXXXXX")"; rmdir "$dead"
+reason() { echo "lsn-security-review host=$(uname -n) pidns=$(readlink /proc/self/ns/pid) pid=$1 start=$(awk '{print $22}' "/proc/$1/stat" 2>/dev/null || echo gone)"; }
+sleep 30 & keeper=$!
+livereason="$(reason "$keeper")"
+true & gonepid=$!; wait "$gonepid"
+g worktree add -q --detach --lock --reason "$livereason" "$live" clean
+g worktree add -q --detach --lock --reason "lsn-security-review host=$(uname -n) pidns=$(readlink /proc/self/ns/pid) pid=$gonepid start=1" "$dead" clean
+elsewhere="$tmp/lsn-review.other"
+g worktree add -q --detach --lock --reason "lsn-security-review host=another-host pidns=x pid=$gonepid start=1" "$elsewhere" clean
 cp "$tmp/m.tsv" "$tmp/one.tsv"; printf 'caught\tg.go\treturn n > 3\treturn true\t./\n' >"$tmp/one.tsv"
 run --mutations "$tmp/one.tsv" base..clean
 code 0 "a run with another run's worktree registered still passes"
 if g worktree list | grep -qF "$live"; then echo "ok   a live run's worktree is kept"; else echo "FAIL a live run's worktree was pruned"; fails=$((fails + 1)); fi
 if g worktree list | grep -qF "$dead"; then echo "FAIL a dead run's worktree is left"; fails=$((fails + 1)); else echo "ok   a dead run's worktree is pruned"; fi
-g worktree unlock "$live"; g worktree remove --force "$live"
+if g worktree list | grep -qF "$elsewhere"; then echo "ok   a lock from another host is never judged dead"; else echo "FAIL a lock from another host was pruned"; fails=$((fails + 1)); fi
+kill "$keeper" 2>/dev/null; wait "$keeper" 2>/dev/null
+for w in "$live" "$elsewhere"; do g worktree unlock "$w"; g worktree remove --force "$w"; done
 
 echo "== SIGTERM cleans up"
 g checkout -q -b slow clean

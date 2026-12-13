@@ -80,8 +80,13 @@ def judge(msg, lines=()):
         print(f"      {line}", file=sys.stderr)
 
 
+# Replacement objects and grafts could make git show other commits than the real ones: never use them (see check_history).
+os.environ["GIT_NO_REPLACE_OBJECTS"] = "1"
+os.environ["GIT_GRAFT_FILE"] = os.path.join(os.devnull, "no-grafts")  # a path that cannot exist: no grafts, no warning
+
+
 def git(repo, *args, check=True, text=True):
-    cmd = ["git", "-c", "core.hooksPath=/dev/null", "-c", "color.ui=never", "-c", "core.quotePath=false",
+    cmd = ["git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "color.ui=never", "-c", "core.quotePath=false",
            "-c", "log.showSignature=false", "-C", repo, *args]
     res = subprocess.run(cmd, capture_output=True, text=text, errors="surrogateescape" if text else None)
     if check and res.returncode != 0:
@@ -138,7 +143,7 @@ def check_gitleaks(repo, rng, context):
         with open(cfg, "w") as f:
             f.write(conf.stdout)
         os.mkdir(ignore)
-        res = subprocess.run(["gitleaks", "git", f"--log-opts=--text {rng}", "-c", cfg, "-i", ignore, "--ignore-gitleaks-allow",
+        res = subprocess.run(["gitleaks", "git", f"--log-opts=--text --no-textconv --no-ext-diff {rng}", "-c", cfg, "-i", ignore, "--ignore-gitleaks-allow",
                               "--no-banner", "--redact", "-f", "json", "-r", report, gitdir],
                              capture_output=True, text=True, errors="replace")
         leaks = []
@@ -163,10 +168,36 @@ def git_dir(repo):
 
 
 def check_attributes(repo):
-    """Local attributes (`* -diff`, `binary`) hide changes from git log -p, so from gitleaks and from the scan: refuse them."""
+    """Local attributes (`* -diff`, `binary`) hide changes from git log -p, so from gitleaks and from the scan: refuse them.
+    Every diff of this script also passes --text, --no-textconv and --no-ext-diff, so attributes from elsewhere
+    (core.attributesFile, the XDG file, a textconv driver) change nothing either."""
     path = os.path.join(git_dir(repo), "info", "attributes")
-    if os.path.exists(path) and any(l.strip() and not l.lstrip().startswith("#") for l in open(path, errors="replace")):
+    try:
+        with open(path, errors="replace") as f:
+            used = any(l.strip() and not l.lstrip().startswith("#") for l in f)
+    except FileNotFoundError:
+        return True
+    except OSError as e:
+        fail(f"cannot read {path}: {e}")
+        return False
+    if used:
         fail(f"{path} is not empty: local attributes can hide changes from the checks; empty it")
+        return False
+    return True
+
+
+def check_history(repo):
+    """Replacement refs, grafts and a shallow clone change which commits git walks: refuse to review such a repository."""
+    gd = git_dir(repo)
+    problems = []
+    replaced = git(repo, "for-each-ref", "--format=%(refname)", "refs/replace/").stdout.split()
+    if replaced:
+        problems.append(f"replacement refs: {', '.join(clean(r) for r in replaced[:5])}")
+    for name in ("info/grafts", "shallow"):
+        if os.path.exists(os.path.join(gd, name)):
+            problems.append(f"{gd}/{name} exists")
+    if problems:
+        fail("the history of the repository is altered or incomplete; the checks would not see the real commits:", problems)
         return False
     return True
 
@@ -273,6 +304,10 @@ def scan_commits(repo, rng, patterns, show):
             text = GOSUM_HASH.sub("", text)
         scan_text(text, where, patterns, show, hits)
     note = f" (with {len(patterns)} local patterns)" if patterns else ""
+    keys = [h for h in hits if ": AWS access key id: " in h]
+    if keys:
+        fail("AWS access key ids in the added lines or messages (whatever gitleaks allowed by path):", keys[:20])
+    hits = [h for h in hits if ": AWS access key id: " not in h]
     if hits:
         judge("sensitive values in the added lines and messages (a public repository gets none; a CI run id is fine):",
               hits[:60] + ([f"… and {len(hits) - 60} more"] if len(hits) > 60 else []))
@@ -397,6 +432,14 @@ def run_go_test(wt, env, pkgs, timeout):
 
 
 def kill_group(proc):
+    blocked = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGHUP, signal.SIGINT})
+    try:
+        _kill_group(proc)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
+
+
+def _kill_group(proc):
     for sig, wait in ((signal.SIGTERM, 5), (signal.SIGKILL, None)):
         try:
             os.killpg(proc.pid, sig)
@@ -478,17 +521,40 @@ def restore(wt):
     git(wt, "clean", "-fdxq")
 
 
-LOCK_REASON = "lsn-security-review pid "
+LOCK_REASON = "lsn-security-review "
 
 
-def pid_alive(pid):
+def proc_start(pid):
+    """The start time of a process, in clock ticks since boot, or None when there is none."""
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
+        with open(f"/proc/{pid}/stat") as f:
+            return f.read().rsplit(")", 1)[1].split()[19]
+    except (OSError, IndexError):
+        return None
+
+
+def pid_ns():
+    try:
+        return os.readlink("/proc/self/ns/pid")
+    except OSError:
+        return "?"
+
+
+def lock_reason():
+    return f"{LOCK_REASON}host={os.uname().nodename} pidns={pid_ns()} pid={os.getpid()} start={proc_start(os.getpid())}"
+
+
+def lock_is_dead(reason):
+    """A lock of ours whose run is gone: same host and PID namespace, and no process with that pid and start time.
+    A lock of another host or namespace is never judged dead from here."""
+    fields = dict(f.split("=", 1) for f in reason[len(LOCK_REASON):].split() if "=" in f)
+    if fields.get("host") != os.uname().nodename or fields.get("pidns") != pid_ns():
         return False
-    except PermissionError:
-        return True
-    return True
+    try:
+        pid = int(fields.get("pid", ""))
+    except ValueError:
+        return False
+    return proc_start(pid) != fields.get("start")
 
 
 def prune_stale(repo):
@@ -504,16 +570,14 @@ def prune_stale(repo):
             cur["path"] = line[9:]
         elif line.startswith("locked"):
             cur["locked"] = line[7:] if len(line) > 6 else ""
+    tmp = os.path.realpath(tempfile.gettempdir())
     for e in entries:
         reason = e.get("locked") or ""
-        if not reason.startswith(LOCK_REASON):
+        path = e.get("path", "")
+        if not reason.startswith(LOCK_REASON) or not lock_is_dead(reason):
             continue
-        try:
-            pid = int(reason[len(LOCK_REASON):].split()[0])
-        except (ValueError, IndexError):
-            continue
-        if pid_alive(pid):
-            continue
+        if os.path.dirname(os.path.realpath(path)) != tmp or not os.path.basename(path).startswith(WT_PREFIX):
+            continue  # only our own worktrees, in the temporary folder, are ever removed
         git(repo, "worktree", "unlock", e["path"], check=False)
         git(repo, "worktree", "remove", "--force", "--force", e["path"], check=False)
         shutil.rmtree(e["path"], ignore_errors=True)
@@ -541,7 +605,7 @@ def check_tests_and_mutations(repo, tip, do_tests, rows, timeout, exclude):
         run_tmp = tempfile.mkdtemp(prefix="lsn-review-tmp.")
         wt = tempfile.mkdtemp(prefix=WT_PREFIX)
         os.rmdir(wt)
-        git(repo, "worktree", "add", "--force", "--detach", "--lock", "--reason", f"{LOCK_REASON}{os.getpid()}", wt, tip)
+        git(repo, "worktree", "add", "--force", "--detach", "--lock", "--reason", lock_reason(), wt, tip)
         env = go_env(repo, wt, home, run_tmp)
         if do_tests:
             pkgs, skipped = test_packages(wt, env, exclude)
@@ -585,6 +649,8 @@ def check_tests_and_mutations(repo, tip, do_tests, rows, timeout, exclude):
         if rows and caught == len(rows):
             ok(f"mutations: {caught}/{len(rows)} caught, each against a passing baseline")
     finally:
+        # A second signal must not cut the cleanup short.
+        blocked = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGHUP, signal.SIGINT})
         if wt:
             git(repo, "worktree", "unlock", wt, check=False)
             git(repo, "worktree", "remove", "--force", "--force", wt, check=False)
@@ -594,6 +660,7 @@ def check_tests_and_mutations(repo, tip, do_tests, rows, timeout, exclude):
             shutil.rmtree(run_tmp, ignore_errors=True)
         if home:
             remove_home(home)
+        signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
 
 
 def main():
@@ -638,6 +705,7 @@ def main():
         if n == 0:
             ok("nothing to review")
             return EXIT_OK
+        check_history(repo)
         check_signatures(repo, rng)
         check_attributes(repo)
         check_gitleaks(repo, rng, context)

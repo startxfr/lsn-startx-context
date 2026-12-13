@@ -14,6 +14,8 @@
 #   --no-fetch          do not fetch origin first
 #
 # Checks, each ok, FAIL or JUDGE. Exit 0: all ok; 1: a FAIL; 3: no FAIL but findings to judge; 2: usage error.
+#   0. the repository itself: replacement refs, grafts, a shallow clone and local attributes ($GIT_DIR/info/attributes)
+#      are refused, and every diff is read with --text --no-textconv --no-ext-diff and no replacement objects;
 #   1. signatures: every commit shows a good signature (%G? = G);
 #   2. gitleaks on the range, with the .gitleaks.toml of origin/main of lsn-startx-context, no .gitleaksignore,
 #      and gitleaks:allow comments ignored; a change to those files or a new gitleaks:allow is a JUDGE;
@@ -27,7 +29,7 @@
 #      This is NOT a sandbox: the reviewed code runs as you, with the network, and can still read your files by
 #      absolute path (~/.kube, ~/.config/lsn/secrets through the user database). Run --tests only on code you are
 #      about to accept anyway. Each package must first pass unmutated; a mutation is caught only when a named test
-#      fails, with no build failure and no timeout. Local attributes ($GIT_DIR/info/attributes) are refused.
+#      fails, with no build failure and no timeout.
 # Mutation file: one line per mutation, 5 tab-separated fields: name, file (relative), old text, new text,
 # package (one directory, ./path, no "..."). "\n", "\t" and "\\" in the texts are a newline, a tab and a backslash.
 # The old text must be unique in the file.
@@ -39,7 +41,7 @@ lsn_require python3
 args=() repo=""
 while (($#)); do
   case "$1" in
-    -h|--help) sed -n '2,34p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
     --base|--mutations|--timeout|--exclude) [[ $# -ge 2 ]] || { echo "usage: $1 needs a value" >&2; exit 2; }; args+=("$1" "$2"); shift ;;
     --tests|--no-fetch|--show-values) args+=("$1") ;;
     -*) echo "usage: unknown option $1" >&2; exit 2 ;;
