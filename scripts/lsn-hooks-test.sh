@@ -125,7 +125,13 @@ g tag -d v1 >/dev/null; g tag -a v1 -m "clean release"
 push origin v1; want_rc 0 "a clean annotated tag goes through"
 g tag -a v1i -m "inner tag at $pub"; g -c advice.nestedTag=false tag -a v2 -m "clean outer tag" "$(g rev-parse v1i)"
 push origin v2; refused "a clean outer tag over an inner tag whose message holds an address (nested tags are followed)"
-g tag -d v2 >/dev/null 2>&1; g tag -d v1i >/dev/null 2>&1; g tag -d v1 >/dev/null 2>&1; git -C "$origin" tag -d v1 >/dev/null 2>&1
+g tag -d v2 >/dev/null 2>&1; g tag -d v1i >/dev/null 2>&1
+# a chain that is deeper than the loop: refused, not silently cut (the inner messages were not read)
+prev="$(g rev-parse v1)"
+for i in $(seq 1 22); do g -c advice.nestedTag=false tag -a "deep$i" -m "clean $i" "$prev"; prev="$(g rev-parse "deep$i")"; done
+push origin deep22; refused "a tag nested more than 20 levels is refused"; has "nested more than 20 levels" "the refusal says why"
+for i in $(seq 1 22); do g tag -d "deep$i" >/dev/null 2>&1; done
+g tag -d v1 >/dev/null 2>&1; git -C "$origin" tag -d v1 >/dev/null 2>&1
 
 # fail closed: no python3
 printf 'more\n' >"$repo/more.md"; g add more.md; g commit -q -m "docs(x): more"
@@ -149,6 +155,8 @@ if command -v jq >/dev/null; then
   guard "git push '--no-verify' origin feat/x"; want_rc 2 "a single-quoted --no-verify is refused"
   guard "git commit -m \"notes: git push --no-verify\""; want_rc 2 "a commit message that shows --no-verify is refused (a known, accepted false positive)"
   guard "git -c 'core.hooksPath=/dev/null' commit -m x"; want_rc 2 "a quoted core.hooksPath is refused"
+  guard "git -c alias.x='push --no-verify' x origin feat/x"; want_rc 2 "an alias that runs a push with --no-verify is refused"
+  guard "git -c alias.st=status st"; want_rc 0 "an ordinary alias is not refused"
   guard "git -c user.name=x push --no-verify origin feat/x"; want_rc 2 "git -c x=y push --no-verify is refused"
   guard "git --no-pager push --no-verify origin feat/x"; want_rc 2 "git --no-pager push --no-verify is refused"
   guard "git -C $repo -c a=b --no-pager push origin feat/x --no-verify"; want_rc 2 "--no-verify after the remote and branch is refused"

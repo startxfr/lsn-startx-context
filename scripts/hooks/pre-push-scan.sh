@@ -34,6 +34,8 @@ while read -r local_ref local_sha _ _; do
     obj="$(git cat-file tag "$obj" 2>/dev/null | sed -n 's/^object //p' | head -n 1)"
     depth=$((depth + 1))
   done
+  # a chain that is deeper than the loop goes: the messages beyond it are not read, so the push is refused (fail closed)
+  [[ "$(git cat-file -t "$obj" 2>/dev/null)" != tag ]] || refuse "the tag ${local_ref#refs/tags/} is nested more than 20 levels deep: its inner messages were not read"
   # only the remotes of ours exempt a commit: origin (the fork) and upstream (the upstream repository of a fork)
   (cd "$top" && "$scanner" --range "$local_sha" --not --remotes=origin --remotes=upstream); rc=$?
   check_rc "$rc" "the commits of $local_ref"

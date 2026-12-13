@@ -97,28 +97,34 @@ def is_public(ip):
 # the value of a key called version (any case, also appVersion or app_version): `version = "..."`, `"version": "..."`, `version: ...`.
 # A lock file (uv.lock) is written by a tool: a marker cannot live in it, so this has to be settled by the scanner.
 VERSION_KEY = re.compile(r'version["\']?[ \t]*[:=][ \t]*["\']?$', re.I)
-ARCHIVE_AFTER = re.compile(r'\.(?:tar|tgz|whl|zip|gz|bz2|xz|egg|jar|deb|rpm)\b', re.I)
+# (ii) the whitespace-delimited token that holds the number ends with an archive name (a sdist or a wheel in a lock file, in a URL)
+ARCHIVE_TOKEN = re.compile(r'\.(?:tar|tgz|whl|zip|egg|jar|deb|rpm|gz|bz2|xz)["\'`,;)\]}>]*$', re.I)
+# (iii) a pre-release or wheel word right after the number: 1.2.3.4-rc1, -alpha, -beta, -pre, -dev, -post, -py3, -cp311
+PRERELEASE_AFTER = re.compile(r'^-(?:(?:rc|alpha|beta|pre|dev|post)\d*|(?:py|cp)\d+)\b', re.I)
 
 def is_version(line, m):
-    """The match sits in a version string rather than being an address."""
+    """The match sits in a version string rather than being an address.
+    The order matters: a host word before the number (db-, ip_, node-, proxy-) must not be overridden by what follows the number."""
     s, e = m.span()
     before = line[s - 1] if s else ''
     after = line[e] if e < len(line) else ''
     nxt = line[e + 1] if e + 1 < len(line) else ''
-    # what comes AFTER the number first: it settles a name or a lock file whatever the word before it
+    # (i) a more dotted number: 1.2.3.4.5, a section number 4.5.3.1.6
     if after == '.' and nxt.isdigit():
-        return True                                   # 1.2.3.4.5, a section number 4.5.3.1.6
-    if after == '.' and ARCHIVE_AFTER.match(line, e):
-        return True                                   # click_plugins-1.1.1.2.tar.gz, name-1.1.1.2.whl
-    if after and after in '_+':
-        return True                                   # 1.2.3.4+build
-    if after == '-' and nxt.isalpha():
-        return True                                   # 1.2.3.4-rc1, 1.2.3.4-py3
-    if after.isalpha():
-        return True                                   # 1.2.3.4rc1
-    # what comes BEFORE
+        return True
+    # (ii) the token ends with an archive name: click_plugins-1.1.1.2.tar.gz", name-1.1.1.2-py2.py3-none-any.whl",
+    ts = line.rfind(' ', 0, s) + 1
+    te = line.find(' ', e)
+    token = line[ts:te if te >= 0 else len(line)]
+    if ARCHIVE_TOKEN.search(token):
+        return True
+    # (iii) a pre-release or wheel word after the number: -rc1, -py3
+    if PRERELEASE_AFTER.match(line[e:]):
+        return True
+    # (iv) the value of a key called version
     if VERSION_KEY.search(line[:s]):
         return True                                   # version = "1.1.1.2" (TOML, a uv.lock), "version": "1.1.1.2" (JSON), version: 1.1.1.2 (YAML)
+    # (v) what comes before the number
     if before == '.':
         return True                                   # 0.1.2.3.4
     if before.isalpha() and s > 1 and line[s - 2] == '\\':
@@ -126,9 +132,16 @@ def is_version(line, m):
     if before and (before.isalpha() or before in '-_'):
         if VERSION_WORD.search(line[:s]):
             return True                               # v1.2.3.4, Version1.2.3.4, VERSION-1.2.3.4, release-1.2.3.4
-        return False                                  # host-203.0.113.4, node_203.0.113.4, abc203.0.113.4: an address
+        return False                                  # host-203.0.113.4, db-A.B.C.D-primary, ip_A.B.C.D_old: an address, whatever follows
     if before == ':' and IMAGE_BEFORE.search(line[:s]):
         return True                                   # registry/name:1.2.3.4
+    # (vi) only when no word comes before the number: the remaining after-rules
+    if after and after in '_+':
+        return True                                   # 1.2.3.4+build
+    if after == '-' and nxt.isalpha():
+        return True                                   # 1.2.3.4-rc1
+    if after.isalpha():
+        return True                                   # 1.2.3.4rc1
     return False
 
 def placeholder_key(body):

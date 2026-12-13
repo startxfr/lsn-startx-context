@@ -111,6 +111,10 @@ push_re='git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?
 if [[ "$cmd" =~ $push_re ]]; then
   deny "a push with --no-verify skips the pre-push address and key id scan. Fix the finding instead (ADR-0018)."
 fi
+# an alias that hides the option (git -c alias.x='push --no-verify' x): refused when the same command holds all three
+if [[ "$cmd" =~ alias\. && "$cmd" =~ push && "$cmd" =~ --no-veri ]]; then
+  deny "an alias that runs a push with --no-verify skips the pre-push address and key id scan (ADR-0018)."
+fi
 shopt -s nocasematch                                # core.hooksPath is not case sensitive in git
 if [[ "$cmd" =~ -c[[:space:]]*[\'\"]?core\.hooksPath ]] ||
    [[ "$cmd" =~ config[^\;\&\|]*core\.hooksPath[[:space:]]+[^[:space:]-] ]]; then
