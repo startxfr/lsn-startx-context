@@ -51,6 +51,8 @@ When they are merged, the kind environment and lsn-operator go back to the upstr
 
 Each candidate is a proposal, not an upstream action. The user opens each pull request or issue by hand (R5 for pull requests; R1: no automation writes upstream), and a team decision is recorded here before any of them (R6). Nothing in this table is open upstream.
 
+**Decision of 2026-12-13 (user).** The two candidates that are ready as upstream issues stay unopened: candidate 1 (the `send_mail` crash, Messages) and the file-scanner `MAX_URL_SIZE` issue listed below. The user did not choose to open them now; nothing goes upstream from this WP until a later decision.
+
 | # | Candidate | Where (fork, commit, file) | Evidence | Upstream target | Status |
 |---|---|---|---|---|---|
 | 1 | `send_mail` crashes when the sender mailbox has no contact | Messages `src/backend/core/management/commands/send_mail.py`, the `from_name` expression (lines 123 to 125), on `main` `0e731981` | On `0e731981`, `sender_mailbox.contact.name` is evaluated before the `or` fallback, so a mailbox without a contact raises `AttributeError`; `Mailbox.contact` is a nullable foreign key (`models.py` line 950). Found by an automated end-to-end test on Messages 0.10.0 (lsn-operator). A fix is proposed by lsn-operator; it needs its own test before any pull request. | To confirm: the fork's upstream remote is `suiteterritoriale/messages`, while the issue text relayed by lsn-main names `suitenumerique/messages`. | Candidate. The issue is for the user to open by hand; its text is in lsn-operator's notes. |
