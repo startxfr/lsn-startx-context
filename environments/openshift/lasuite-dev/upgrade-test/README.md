@@ -36,6 +36,8 @@ and read, write and delete stay limited to `upgrade-test/*`. **Time box:** the s
 `upgrade-test-aws.sh policy-update --yes` (no new key, the Secret stays valid). **For production:** a prefix in a shared bucket does not isolate Suites, since each key lists the names of every backup; use one bucket per Suite
 (or per backup set), as input to ADR-0024 and WP-0013 D5.
 
+**End of the time box, 2026-12-13 at about 05:15Z:** the user ran `upgrade-test-aws.sh delete --yes` after the Suite and the namespace were deleted (about 05:11Z and 05:14Z): the access key, the inline policy (with `BarmanHeadBucketLabUpgradeTest`) and the IAM user `lsnsno-upgrade-test-backup` are gone, and the local key files too. The statement was in force from about 04:18Z to about 05:15Z. The objects under `upgrade-test/` of the bucket stay (about 250 MB) until the user removes them; the Barman plugin stays installed.
+
 Decisions that stay with the user and lsn-main, written here so that they are not missed:
 
 - **The Docs media bucket is the existing `startx-lsnsno-aio-docs`** (set `aio`), reached with the same key as `allinone`. The test uploads nothing, and no step deletes an object. If you prefer
