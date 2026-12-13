@@ -10,6 +10,8 @@
 #   --local  commit only: a feature branch may stay local until lsn-merge.sh (R4)
 #
 # Refuses to commit on or push main and devel, and anything to the upstream remote.
+# Before a commit it scans the staged diff, and before a push (after a fetch of origin) every commit to push, for a
+# public IPv4 address or an AWS access key id (lsn-scan-diff.sh): a finding aborts and names file:line only.
 # Commits are made with --signoff (DCO), and signed with -S when a signing key is configured.
 # Prints the compare URL against devel. Merging into devel is done with lsn-merge.sh;
 # pull requests to upstream start from main (lsn-promote.sh) and are opened by hand.
@@ -20,7 +22,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
 
-[[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,17p' "$0"; exit 0; }
+[[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,21p' "$0"; exit 0; }
 name="$(lsn_normalize_name "$1")"; shift
 stage_all=0; title=""; body=""; local_only=0; paths=()
 while (($#)); do
@@ -41,6 +43,17 @@ branch="$(lsn_registry_get "$name" branch)"
 fork="$(lsn_registry_get "$name" fork)"
 lsn_ensure_remotes "$name"
 
+# scan_or_die <what> <scanner arguments>: lsn-scan-diff.sh in the repository; exit 1 = a finding, 2 = the scan could not run.
+scan_bin="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lsn-scan-diff.sh"
+scan_or_die() {
+  local what="$1" rc=0; shift
+  (cd "$dir" && "$scan_bin" "$@") || rc=$?
+  case $rc in
+    0) ;;
+    1) lsn_die "refusing: $what adds a public IPv4 address or an AWS access key id (file:line above, values not shown)" ;;
+    *) lsn_die "refusing: the scan of $what could not run (lsn-scan-diff.sh); nothing is committed or pushed" ;;
+  esac
+}
 cur="$(lsn_current_branch "$dir")"
 [[ "$cur" != "(detached)" ]] || lsn_die "$name is in detached HEAD"
 own=0; lsn_is_own "$name" && own=1
@@ -70,10 +83,12 @@ if [[ -n "$title" ]]; then
     ((stage_all)) && lsn_die "-a and -- <path>... exclude each other"
     git -C "$dir" add -A -- "${paths[@]}"
     git -C "$dir" diff --cached --quiet -- "${paths[@]}" && lsn_die "nothing to commit in: ${paths[*]}"
+    scan_or_die "the staged diff" --staged -- "${paths[@]}"
     git -C "$dir" commit --quiet ${signoff:+"$signoff"} ${sign:+"$sign"} "${msg[@]}" -- "${paths[@]}"
   else
     ((stage_all)) && git -C "$dir" add -A
     git -C "$dir" diff --cached --quiet && lsn_die "nothing staged to commit (use -a or git add)"
+    scan_or_die "the staged diff" --staged
     git -C "$dir" commit --quiet ${signoff:+"$signoff"} ${sign:+"$sign"} "${msg[@]}"
   fi
   lsn_ok "committed $(git -C "$dir" rev-parse --short HEAD) on $cur"
@@ -89,13 +104,15 @@ if ((local_only)); then
   exit 0
 fi
 
+# Fetch first (what is on origin may have moved), then read the commits that the push would send.
+git -C "$dir" fetch --quiet origin
 if ((on_devel)); then
   # devel is shared: never force it.
-  git -C "$dir" fetch --quiet origin
   if lsn_has_ref "$dir" "refs/remotes/origin/$cur"; then
     lsn_is_ancestor "$dir" "origin/$cur" "$cur" \
       || lsn_die "origin/$cur has commits not in local $cur; run scripts/lsn-sync.sh $name first"
   fi
+  scan_or_die "the commits to push" --range "$cur" --not --remotes
   git -C "$dir" push --quiet -u origin "$cur:$cur"
   lsn_ok "pushed $cur to $fork"
   echo
@@ -104,6 +121,7 @@ if ((on_devel)); then
   exit 0
 fi
 
+scan_or_die "the commits to push" --range "$cur" --not --remotes
 # --force-with-lease: needed after a rebase on a new devel, safe against overwriting others' pushes.
 git -C "$dir" push --quiet --force-with-lease -u origin "$cur:$cur"
 lsn_ok "pushed $cur to $fork"

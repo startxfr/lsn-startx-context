@@ -47,6 +47,13 @@ flowchart LR
 | Push devel once reviewed | `scripts/lsn-push.sh startx-context` |
 | Publish reviewed work on main | `scripts/lsn-promote.sh startx-context` |
 
+`lsn-push` fetches `origin` and scans what it commits (the staged diff) and what it pushes (every commit that no remote has yet, not
+their net diff) for a public IPv4 address or an AWS access key id (`scripts/lsn-scan-diff.sh`): a finding stops it and names
+`file:line`, never the value. Private, loopback, link-local, documentation and masked addresses, and version strings, are not findings.
+A justified address takes `lsn-allow-ip: <reason>` on its line (a bare marker does not count; the reason is in the diff for the
+reviewer, and lsn-security still reviews every address). A key id has no bypass. Documented platform addresses, such as the cloud
+metadata ones in lsn-operator, take `lsn-allow-ip: <what it is>` when their line is next edited.
+
 Commits use Conventional Commits, signed with `-S`, without sign-off. Use `operator`
 instead of `startx-context` for `lsn-operator`, which also commits directly on `devel`
 (ADR-0019).
