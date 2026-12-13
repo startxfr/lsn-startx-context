@@ -31,7 +31,7 @@ It mirrors the CI job of lsn-operator (`test/e2e/backup_test.go`, `test/e2e/test
 **Finding, 2026-12-13 (2e): the failure happened, and the policy now has a second `ListBucket` statement.** The Suite was applied on 2026-12-12 at 19:05:57Z. The Docs Suite was `Available`, but the cluster `upgrade-postgresql`
 had `ContinuousArchiving=False` and the sidecar logged `Permission denied when accessing bucket 'startx-lsnsno-backup' ... Forbidden` (`barman-cloud-check-wal-archive`, exit 4): Barman checks the bucket with a
 call that needs `s3:ListBucket` with no `s3:prefix`, which `ListOnlyThePrefix` denies. IAM cannot tell that call from an unprefixed listing, so any policy that lets the check through lets the key list every object name of the
-bucket. Decision of the user, on the advice of lsn-security, for this lab test only: a separate statement `BarmanHeadBucketLabUpgradeTest` (`s3:ListBucket` on the bucket, no condition); the other statements are unchanged,
+bucket. Recommended by lsn-security (2026-12-13), to be applied by the user (date to add when it is applied), for this lab test only: a separate statement `BarmanHeadBucketLabUpgradeTest` (`s3:ListBucket` on the bucket, no condition); the other statements are unchanged,
 and read, write and delete stay limited to `upgrade-test/*`. **Time box:** the statement goes away with the dedicated access key at the end of the gate (`upgrade-test-aws.sh delete --yes`). The user applies it with
 `upgrade-test-aws.sh policy-update --yes` (no new key, the Secret stays valid). **For production:** a prefix in a shared bucket does not isolate Suites, since each key lists the names of every backup; use one bucket per Suite
 (or per backup set), as input to ADR-0024 and WP-0013 D5.
