@@ -143,12 +143,32 @@ run clean..removed
 code 1 "replacement refs are refused"
 expect "replacement refs: refs/replace/" "the replacement ref is named"
 expect "AWS account id: 1234" "with a replacement ref, the scan still reads the real commits"
+expect "FAIL] gitleaks" "with a replacement ref, gitleaks still reads the real commits"
+expect "PARTIAL: the history is altered" "results after a history failure are labelled partial"
 g replace -d "$(g rev-parse removed)" >/dev/null
 g rev-parse base >"$repo/.git/shallow"
 run clean..removed
 code 1 "a shallow clone is refused"
 expect "shallow exists" "the shallow file is named"
 rm -f "$repo/.git/shallow"
+
+echo "== a root commit in the range is read"
+g checkout -q --orphan orphan
+g rm -rqf . >/dev/null
+printf 'k %s%s\naccount 123456789012\n' AKIA Z4QXJ7R2LM5NOPQU >"$repo/root.ini" && commit orphanroot
+g checkout -q -b withroot clean
+g -c commit.gpgsign=true merge -q -S --allow-unrelated-histories -m "merge the orphan" orphan >/dev/null 2>&1
+run clean..withroot
+g -c log.showRoot=false log -1 >/dev/null
+code 1 "a key in an orphan root commit merged into the range fails"
+expect "FAIL] gitleaks" "gitleaks reads the root commit"
+expect "AWS account id: 1234" "the scan reads the root commit"
+g config log.showRoot false
+run clean..withroot
+expect "FAIL] gitleaks" "log.showRoot=false in the repository changes nothing (gitleaks)"
+expect "AWS account id: 1234" "log.showRoot=false in the repository changes nothing (scan)"
+g config --unset log.showRoot
+g checkout -q devel
 
 echo "== an access key in a path that gitleaks allows is still a failure"
 g checkout -q -b binkey clean
@@ -278,15 +298,21 @@ true & gonepid=$!; wait "$gonepid"
 g worktree add -q --detach --lock --reason "$livereason" "$live" clean
 g worktree add -q --detach --lock --reason "lsn-security-review host=$(uname -n) pidns=$(readlink /proc/self/ns/pid) pid=$gonepid start=1" "$dead" clean
 elsewhere="$tmp/lsn-review.other"
-g worktree add -q --detach --lock --reason "lsn-security-review host=another-host pidns=x pid=$gonepid start=1" "$elsewhere" clean
+g worktree add -q --detach --lock --reason "lsn-security-review host=another-host pidns=$(readlink /proc/self/ns/pid) pid=$gonepid start=1" "$elsewhere" clean
+reused="$(mktemp -d "${TMPDIR:-/tmp}/lsn-review.XXXXXX")"; rmdir "$reused"
+g worktree add -q --detach --lock --reason "lsn-security-review host=$(uname -n) pidns=$(readlink /proc/self/ns/pid) pid=$keeper start=1" "$reused" clean
+outside="$tmp/outside/lsn-review.out"; mkdir -p "$tmp/outside"
+g worktree add -q --detach --lock --reason "lsn-security-review host=$(uname -n) pidns=$(readlink /proc/self/ns/pid) pid=$gonepid start=1" "$outside" clean
 cp "$tmp/m.tsv" "$tmp/one.tsv"; printf 'caught\tg.go\treturn n > 3\treturn true\t./\n' >"$tmp/one.tsv"
 run --mutations "$tmp/one.tsv" base..clean
 code 0 "a run with another run's worktree registered still passes"
 if g worktree list | grep -qF "$live"; then echo "ok   a live run's worktree is kept"; else echo "FAIL a live run's worktree was pruned"; fails=$((fails + 1)); fi
 if g worktree list | grep -qF "$dead"; then echo "FAIL a dead run's worktree is left"; fails=$((fails + 1)); else echo "ok   a dead run's worktree is pruned"; fi
 if g worktree list | grep -qF "$elsewhere"; then echo "ok   a lock from another host is never judged dead"; else echo "FAIL a lock from another host was pruned"; fails=$((fails + 1)); fi
+if g worktree list | grep -qF "$reused"; then echo "FAIL a lock whose pid was reused (other start time) is left"; fails=$((fails + 1)); else echo "ok   a lock whose pid now belongs to another process is pruned"; fi
+if g worktree list | grep -qF "$outside"; then echo "ok   a dead lock outside the temporary folder is never removed"; else echo "FAIL a worktree outside the temporary folder was removed"; fails=$((fails + 1)); fi
 kill "$keeper" 2>/dev/null; wait "$keeper" 2>/dev/null
-for w in "$live" "$elsewhere"; do g worktree unlock "$w"; g worktree remove --force "$w"; done
+for w in "$live" "$elsewhere" "$outside"; do g worktree unlock "$w"; g worktree remove --force "$w"; done
 
 echo "== SIGTERM cleans up"
 g checkout -q -b slow clean
@@ -298,6 +324,11 @@ sleep 2; kill -TERM "$pid"; wait "$pid"; rc=$?
 code 1 "SIGTERM ends the run with a failure"
 left="$(find "${TMPDIR:-/tmp}" -maxdepth 1 -newer "$tmp/key" \( -name 'lsn-review-tmp.*' -o -name 'lsn-review-home.*' \) -user "$(id -u)" 2>/dev/null | wc -l)"
 if [[ "$left" == 0 ]]; then echo "ok   no temporary directory is left after SIGTERM"; else echo "FAIL $left temporary directories left"; fails=$((fails + 1)); fi
+# A second TERM right after the first must not skip the killing of the tests.
+LSN_WORKSPACE="$ws" LSN_REVIEW_PATTERNS="$tmp/patterns" "$here/lsn-security-review.sh" --no-fetch --tests demo base..slow >/dev/null 2>&1 &
+pid2=$!
+for _ in $(seq 1 120); do pgrep -f '[/]demo[.]test( |$)' >/dev/null && break; sleep 0.5; done
+kill -TERM "$pid2"; kill -TERM "$pid2" 2>/dev/null; wait "$pid2"
 alive=1; for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f '[/]demo[.]test( |$)' >/dev/null || { alive=0; break; }; sleep 0.5; done
 if ((alive)); then echo "FAIL a test binary outlived the run"; fails=$((fails + 1)); else echo "ok   no test binary outlives the run"; fi
 g checkout -q devel

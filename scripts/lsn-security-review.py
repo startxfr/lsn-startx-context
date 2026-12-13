@@ -53,7 +53,16 @@ class Interrupted(Exception):
     """SIGTERM or SIGHUP: the cleanup runs as for Ctrl-C."""
 
 
+_stopping = False
+
+
 def on_signal(signum, _frame):
+    """The first signal stops the run; any later one is ignored, so that it cannot cut the cleanup short (a second TERM
+    that arrives before the signal mask is set would otherwise skip the killing of the tests)."""
+    global _stopping
+    if _stopping:
+        return
+    _stopping = True
     raise Interrupted(f"signal {signum}")
 
 
@@ -87,7 +96,7 @@ os.environ["GIT_GRAFT_FILE"] = os.path.join(os.devnull, "no-grafts")  # a path t
 
 def git(repo, *args, check=True, text=True):
     cmd = ["git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "color.ui=never", "-c", "core.quotePath=false",
-           "-c", "log.showSignature=false", "-C", repo, *args]
+           "-c", "log.showSignature=false", "-c", "log.showRoot=true", "-C", repo, *args]
     res = subprocess.run(cmd, capture_output=True, text=text, errors="surrogateescape" if text else None)
     if check and res.returncode != 0:
         err = res.stderr if text else res.stderr.decode("utf-8", "replace")
@@ -143,7 +152,7 @@ def check_gitleaks(repo, rng, context):
         with open(cfg, "w") as f:
             f.write(conf.stdout)
         os.mkdir(ignore)
-        res = subprocess.run(["gitleaks", "git", f"--log-opts=--text --no-textconv --no-ext-diff {rng}", "-c", cfg, "-i", ignore, "--ignore-gitleaks-allow",
+        res = subprocess.run(["gitleaks", "git", f"--log-opts=--root --text --no-textconv --no-ext-diff {rng}", "-c", cfg, "-i", ignore, "--ignore-gitleaks-allow",
                               "--no-banner", "--redact", "-f", "json", "-r", report, gitdir],
                              capture_output=True, text=True, errors="replace")
         leaks = []
@@ -258,7 +267,7 @@ def scan_commits(repo, rng, patterns, show):
         msg = git(repo, "log", "-1", "--format=%B", sha).stdout
         for n, line in enumerate(msg.splitlines(), 1):
             scan_text(line, f"{sha[:7]}:(message):{n}", patterns, show, hits)
-    raw = git(repo, "log", "-p", "--text", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-merges=off",
+    raw = git(repo, "log", "-p", "--root", "--text", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-merges=off",
               "--src-prefix=a/", "--dst-prefix=b/", "--format=%x00commit %H %P", rng, text=False).stdout
     commit, path, line_no, in_header = "?", "?", 0, False
     for bline in raw.split(b"\n"):
@@ -461,9 +470,12 @@ def remove_home(home):
     """The temporary HOME. A test that ran a rootless container engine leaves files of other user ids there."""
     shutil.rmtree(home, ignore_errors=True)
     if os.path.exists(home) and shutil.which("podman"):
-        subprocess.run(["podman", "unshare", "sh", "-c",
-                        'grep -F " $1" /proc/self/mountinfo | cut -d" " -f5 | sort -r | while read -r m; do umount -l "$m"; done; '
-                        'rm -rf "$1"', "sh", home], capture_output=True)
+        try:
+            subprocess.run(["podman", "unshare", "sh", "-c",
+                            'grep -F " $1" /proc/self/mountinfo | cut -d" " -f5 | sort -r | while read -r m; do umount -l "$m"; done; '
+                            'rm -rf "$1"', "sh", home], capture_output=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            pass
     if os.path.exists(home):
         fail(f"the temporary HOME {home} could not be removed: a test ran a container engine; remove it by hand")
 
@@ -544,17 +556,36 @@ def lock_reason():
     return f"{LOCK_REASON}host={os.uname().nodename} pidns={pid_ns()} pid={os.getpid()} start={proc_start(os.getpid())}"
 
 
+def pid_gone(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    return False
+
+
 def lock_is_dead(reason):
     """A lock of ours whose run is gone: same host and PID namespace, and no process with that pid and start time.
-    A lock of another host or namespace is never judged dead from here."""
-    fields = dict(f.split("=", 1) for f in reason[len(LOCK_REASON):].split() if "=" in f)
-    if fields.get("host") != os.uname().nodename or fields.get("pidns") != pid_ns():
+    A lock of another host or namespace is never judged dead from here, nor one that cannot be judged (no /proc)."""
+    rest = reason[len(LOCK_REASON):]
+    if rest.startswith("pid ") and "=" not in rest:  # the format of before eb1d809: "pid N", this host only
+        try:
+            return pid_gone(int(rest.split()[1]))
+        except (ValueError, IndexError):
+            return False
+    fields = dict(f.split("=", 1) for f in rest.split() if "=" in f)
+    if fields.get("host") != os.uname().nodename or fields.get("pidns") in (None, "?") or fields.get("pidns") != pid_ns():
         return False
     try:
         pid = int(fields.get("pid", ""))
     except ValueError:
         return False
-    return proc_start(pid) != fields.get("start")
+    recorded, now = fields.get("start"), proc_start(pid)
+    if recorded in (None, "None") or (now is None and not os.path.isdir("/proc/self")):
+        return pid_gone(pid)  # no start time to compare: only a pid that no longer exists counts as dead
+    return now != recorded
 
 
 def prune_stale(repo):
@@ -664,8 +695,8 @@ def check_tests_and_mutations(repo, tip, do_tests, rows, timeout, exclude):
 
 
 def main():
-    signal.signal(signal.SIGTERM, on_signal)
-    signal.signal(signal.SIGHUP, on_signal)
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(sig, on_signal)
     p = argparse.ArgumentParser(prog="lsn-security-review.sh", add_help=False)
     p.add_argument("repo_dir")
     p.add_argument("name")
@@ -705,7 +736,10 @@ def main():
         if n == 0:
             ok("nothing to review")
             return EXIT_OK
-        check_history(repo)
+        if not check_history(repo):
+            # The checks still read the real commits (no replacement objects, no grafts), but an "ok" below is partial: the
+            # run fails anyway, and its other results are a help to clean the repository, not evidence.
+            print("[warn] PARTIAL: the history is altered; every [ok] below is partial and the run fails", file=sys.stderr)
         check_signatures(repo, rng)
         check_attributes(repo)
         check_gitleaks(repo, rng, context)
