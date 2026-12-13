@@ -83,6 +83,13 @@ Do **not** add an expiry rule for the backups themselves: the backup tool delete
 
 - Close the AWS page: the secret access key cannot be shown again (create a new key if you missed it).
 
+## A key limited to a prefix cannot archive
+
+Barman's bucket check (`HeadBucket`) needs `s3:ListBucket` on the whole bucket, with no `s3:prefix` condition. A key limited to one prefix (such as `upgrade-test/`) therefore cannot archive WAL: `ContinuousArchiving` stays `False` with a `403`. Observed on the lab upgrade test on 2026-12-12, for about 9 hours.
+
+- **Lab**: the upgrade-test key got a separate, unconditioned `s3:ListBucket` statement, `BarmanHeadBucketLabUpgradeTest`, for the gate only. The user decided it on 2026-12-13 (option A, on the advice of lsn-security). It is time-boxed: it is removed with the key at the end of the gate.
+- **Production**: one bucket per `Suite` for the database backups, not a prefix in a shared bucket, because each key can list the names of all the backups in a shared bucket. The rule is the amendment of 2026-12-13 to lsn-operator [ADR-0024](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0024-per-suite-isolation-of-external-data.md) (one bucket per `Suite` for the backups of the databases) and task D5 of lsn-operator [WP-0013](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0013-security-audit-hardening-plan.md).
+
 ## Checks
 
 - With the script: `./create-backup-bucket.sh --check`. By hand: the bucket shows *Block all public access: On*, *Object Ownership: Bucket owner enforced*, *Default encryption: SSE-S3*; the user has one inline
