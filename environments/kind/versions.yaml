@@ -14,7 +14,7 @@ kind:
 
 registry:
   name: kind-registry       # container name; in-cluster address kind-registry:5000 (plain HTTP)
-  image: registry:3.1.3
+  image: registry:3.1.3@sha256:29172d09b5bc18e830ee72cb587f969766f6305b479daacab52575e1bbc27469   # by digest (the tag alone moves)
   hostPort: 5001            # host address localhost:5001
 
 mkcert:
