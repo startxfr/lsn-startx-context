@@ -26,6 +26,14 @@
       }
     },
     {
+      "Sid": "BarmanHeadBucketLabUpgradeTest",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket"
+      ],
+      "Resource": "arn:aws:s3:::__BUCKET__"
+    },
+    {
       "Sid": "ListInProgressUploads",
       "Effect": "Allow",
       "Action": [

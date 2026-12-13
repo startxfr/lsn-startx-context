@@ -22,11 +22,19 @@ It mirrors the CI job of lsn-operator (`test/e2e/backup_test.go`, `test/e2e/test
 2. **The backup bucket** `startx-lsnsno-backup` ([../../s3/backup-bucket.md](../../s3/backup-bucket.md); `create-backup-bucket.sh --check` reports it) **and a dedicated IAM user limited to the prefix
    `upgrade-test/`** (user decision of 2026-12-12, relayed by lsn-main), made by the person with AWS access: the policy is [iam-policy-upgrade-test.json](iam-policy-upgrade-test.json) (replace `__BUCKET__`).
    It is **not** `lsnsno-kc-backup`, the Keycloak backup user. The operator adds `lasuite-dev-upgrade/upgrade-postgresql` after the prefix. **Untested, and expect a first failure**: the plugin may test the bucket with `HeadBucket`, which `s3:ListBucket` authorises
-   without any prefix, so the prefix condition would deny it (`403`). If so, drop the condition of the `ListOnlyThePrefix` statement (listing on the whole bucket): the key can then list the object *names* of
+   without any prefix, so the prefix condition would deny it (`403`). If so, add a statement that allows `s3:ListBucket` on the whole bucket with no condition (see the finding below): the key can then list the object *names* of
    the bucket (the file names of the Keycloak backups), never read, write or delete them outside `upgrade-test/`. Record it and adjust the policy. `s3:ListBucketMultipartUploads` has its own statement with no
    `s3:prefix` condition, because that condition key may not be supported for it (check the IAM reference for the action when adjusting); versions cannot be erased, as `s3:DeleteObjectVersion` is not granted.
 3. **Two Secrets in `lasuite-dev-upgrade`** (step 3): `upgrade-backup-s3` (keys `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`: the key of that dedicated user, created from the local secrets folder with
    `--from-file`, never `--from-literal`) and `lasuite-s3` (the Docs media bucket, copied by a pipe).
+
+**Finding, 2026-12-13 (2e): the failure happened, and the policy now has a second `ListBucket` statement.** The Suite was applied on 2026-12-12 at 19:05:57Z. The Docs Suite was `Available`, but the cluster `upgrade-postgresql`
+had `ContinuousArchiving=False` and the sidecar logged `Permission denied when accessing bucket 'startx-lsnsno-backup' ... Forbidden` (`barman-cloud-check-wal-archive`, exit 4): Barman checks the bucket with a
+call that needs `s3:ListBucket` with no `s3:prefix`, which `ListOnlyThePrefix` denies. IAM cannot tell that call from an unprefixed listing, so any policy that lets the check through lets the key list every object name of the
+bucket. Decision of the user, on the advice of lsn-security, for this lab test only: a separate statement `BarmanHeadBucketLabUpgradeTest` (`s3:ListBucket` on the bucket, no condition); the other statements are unchanged,
+and read, write and delete stay limited to `upgrade-test/*`. **Time box:** the statement goes away with the dedicated access key at the end of the gate (`upgrade-test-aws.sh delete --yes`). The user applies it with
+`upgrade-test-aws.sh policy-update --yes` (no new key, the Secret stays valid). **For production:** a prefix in a shared bucket does not isolate Suites, since each key lists the names of every backup; use one bucket per Suite
+(or per backup set), as input to ADR-0024 and WP-0013 D5.
 
 Decisions that stay with the user and lsn-main, written here so that they are not missed:
 
