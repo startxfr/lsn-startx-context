@@ -118,6 +118,15 @@ g remote add other "$oth"; g fetch -q other; g merge -q --no-edit -X ours other/
 push origin devel; refused "a commit that only a third remote holds is still read"; has "o.md:1:" "the file of the third remote is named"
 g reset -q --hard HEAD~1; g remote remove other
 
+# an annotated tag on a commit that origin already holds (the normal release case): the tag message is read
+g tag -a v1 -m "released with the node at $pub"
+push origin v1; refused "a tag whose message holds an address, on an already pushed commit"; has "tag v1 (message):" "the tag message is named"; hasnt "$pub" "the tag value is not printed"
+g tag -d v1 >/dev/null; g tag -a v1 -m "clean release"
+push origin v1; want_rc 0 "a clean annotated tag goes through"
+g tag -a v1i -m "inner tag at $pub"; g -c advice.nestedTag=false tag -a v2 -m "clean outer tag" "$(g rev-parse v1i)"
+push origin v2; refused "a clean outer tag over an inner tag whose message holds an address (nested tags are followed)"
+g tag -d v2 >/dev/null 2>&1; g tag -d v1i >/dev/null 2>&1; g tag -d v1 >/dev/null 2>&1; git -C "$origin" tag -d v1 >/dev/null 2>&1
+
 # fail closed: no python3
 printf 'more\n' >"$repo/more.md"; g add more.md; g commit -q -m "docs(x): more"
 out="$(PATH="$nopy" git -C "$repo" push -q origin devel 2>&1)"; rc=$?
@@ -134,7 +143,12 @@ if command -v jq >/dev/null; then
   guard "echo x > $repo/.git/hooks/pre-push"; want_rc 2 "overwriting the pre-push hook by hand is refused"
   guard "rm $repo/.git/hooks/pre-commit"; want_rc 2 "removing the pre-commit hook by hand is still refused"
   guard "git push --no-verif origin feat/x"; want_rc 2 "an abbreviated --no-verif is refused"
-  guard "git push --no-v origin feat/x"; want_rc 2 "--no-v (git accepts it) is refused"
+  guard "git push --no-veri origin feat/x"; want_rc 2 "--no-veri (the shortest form git accepts) is refused"
+  guard "git push --no-verbose origin feat/x"; want_rc 0 "--no-verbose is another option: not refused"
+  guard "git push \"--no-verify\" origin feat/x"; want_rc 2 "a double-quoted --no-verify is refused"
+  guard "git push '--no-verify' origin feat/x"; want_rc 2 "a single-quoted --no-verify is refused"
+  guard "git commit -m \"notes: git push --no-verify\""; want_rc 2 "a commit message that shows --no-verify is refused (a known, accepted false positive)"
+  guard "git -c 'core.hooksPath=/dev/null' commit -m x"; want_rc 2 "a quoted core.hooksPath is refused"
   guard "git -c user.name=x push --no-verify origin feat/x"; want_rc 2 "git -c x=y push --no-verify is refused"
   guard "git --no-pager push --no-verify origin feat/x"; want_rc 2 "git --no-pager push --no-verify is refused"
   guard "git -C $repo -c a=b --no-pager push origin feat/x --no-verify"; want_rc 2 "--no-verify after the remote and branch is refused"

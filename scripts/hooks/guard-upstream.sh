@@ -105,13 +105,14 @@ if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit 
    [[ "$cmd" =~ commit[^\;\&\|]*[[:space:]](--no-verify|-[A-Za-z]*n[A-Za-z]*)([[:space:]]|$) ]]; then
   deny "git commit --no-verify (-n) skips the secret-scanning pre-commit hook. Fix the finding instead; for a false positive use gitleaks:allow or .gitleaksignore (ADR-0018)."
 fi
-# git options before the sub-command (`-C dir`, `-c x=y`, `--no-pager`), and an option that git accepts abbreviated (`--no-verif`, `--no-v`)
-push_re='git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+push[^;&|]*[[:space:]]--no-v[[:alnum:]-]*([[:space:];&|)"'"'"']|$)'
+# git options before the sub-command (`-C dir`, `-c x=y`, `--no-pager`); the option itself, abbreviated (`--no-veri`, `--no-verif`; git refuses
+# `--no-v` as ambiguous, and `--no-verbose` is another option), possibly quoted
+push_re='git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+push[^;&|]*[[:space:]]['"'"'"]?--no-veri[[:alnum:]-]*([[:space:];&|)"'"'"']|$)'
 if [[ "$cmd" =~ $push_re ]]; then
   deny "a push with --no-verify skips the pre-push address and key id scan. Fix the finding instead (ADR-0018)."
 fi
 shopt -s nocasematch                                # core.hooksPath is not case sensitive in git
-if [[ "$cmd" =~ -c[[:space:]]*core\.hooksPath ]] ||
+if [[ "$cmd" =~ -c[[:space:]]*[\'\"]?core\.hooksPath ]] ||
    [[ "$cmd" =~ config[^\;\&\|]*core\.hooksPath[[:space:]]+[^[:space:]-] ]]; then
   deny "changing core.hooksPath disables the secret-scanning pre-commit hook (ADR-0018)."
 fi

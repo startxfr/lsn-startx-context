@@ -8,6 +8,7 @@
 #              history that a push publishes. A single revision scans its whole history. The commit messages, and the messages of
 #              the annotated tags that point into the range, are read too.
 #   --stdin    a unified diff on standard input
+#   --text-stdin <label>   a message on standard input (an annotated tag, for instance), read as text and named by its label
 # Exit: 0 nothing found, 1 something found, 2 the scan could not run (fail closed: a push must not go on).
 # The output names `file:line` and the kind of finding, NEVER the value found. A path that itself holds an address is not printed:
 # it is shown as `<path holds an address #hash>`.
@@ -31,10 +32,11 @@
 # on purpose. The message of a commit that is not made yet is not read (no commit-msg hook).
 set -uo pipefail
 
-mode=staged; range=(); paths=()
+mode=staged; range=(); paths=(); label=""
 case "${1:-}" in
-  -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   --stdin) mode=stdin ;;
+  --text-stdin) mode=text; label="${2:-text}" ;;
   --range) mode=range; shift; range=("$@"); ((${#range[@]})) || { echo "lsn-scan-diff: --range needs a revision (a..b, or HEAD --not --remotes)" >&2; exit 2; } ;;
   --staged|"") mode=staged; shift || true; [[ "${1:-}" == -- ]] && { shift; paths=("$@"); } ;;
   *) echo "lsn-scan-diff: unknown option: $1" >&2; exit 2 ;;
@@ -43,6 +45,7 @@ command -v python3 >/dev/null || { echo "lsn-scan-diff: python3 is needed" >&2; 
 
 case $mode in
   stdin)  diff_cmd=(cat) ;;
+  text)   diff_cmd=(true) ;;
   range)  diff_cmd=(git log --root --format='commit %H' -p -U0 --no-color --no-ext-diff --no-textconv --text --cc "${range[@]}" --) ;;
   staged) diff_cmd=(git diff --cached -U0 --no-color --no-ext-diff --no-textconv --text --)
           ((${#paths[@]})) && diff_cmd+=("${paths[@]}") ;;
@@ -52,6 +55,10 @@ tmp="$(mktemp -d)" || exit 2
 trap 'rm -rf "$tmp"' EXIT
 "${diff_cmd[@]}" >"$tmp/diff" 2>/dev/null || { echo "lsn-scan-diff: cannot read the diff (mode $mode)" >&2; exit 2; }
 : >"$tmp/msgs"
+if [[ $mode == text ]]; then
+  # a message on stdin (for instance an annotated tag): read as text, line by line, under a label
+  { printf '\001%s\n' "$label"; cat; } >"$tmp/msgs"
+fi
 if [[ $mode == range ]]; then
   # the messages: one record per commit (\001 label, then the text), then the annotated tags that point into the range
   git log --root --format='%x01commit %h%n%B' "${range[@]}" -- >"$tmp/msgs" 2>/dev/null || { echo "lsn-scan-diff: cannot read the messages" >&2; exit 2; }
@@ -71,7 +78,7 @@ HOSTFORM = re.compile(r'(?<![\w])(?:ec2|ip)-(\d{1,3})-(\d{1,3})-(\d{1,3})-(\d{1,
 MARKER = re.compile(r'lsn-allow-ip:[ \t]*\S{3,}')
 AWS = re.compile(r'(?<![A-Z0-9])(AKIA|ASIA)([A-Z0-9]{16})(?![A-Z0-9])')
 IMAGE_BEFORE = re.compile(r'[\w.-]+/[\w./-]+:$')   # `registry/name:` right before the number: an image tag
-VERSION_WORD = re.compile(r'(?:^|[^A-Za-z0-9])(?:v|V|ver|version|Version|release|Release)[-_]?$')
+VERSION_WORD = re.compile(r'(?:^|[^A-Za-z0-9])(?:v|ver|version|release)[-_]?$', re.I)
 
 # The special-use ranges (RFC 6890), explicit: the answer must not change with the Python version.
 SPECIAL = [ipaddress.ip_network(x) for x in (
@@ -86,30 +93,36 @@ def is_public(ip):
         return False
     return not any(ip in net for net in SPECIAL)
 
+ARCHIVE_AFTER = re.compile(r'\.(?:tar|tgz|whl|zip|gz|bz2|xz|egg|jar|deb|rpm)\b', re.I)
+
 def is_version(line, m):
     """The match sits in a version string rather than being an address."""
     s, e = m.span()
     before = line[s - 1] if s else ''
     after = line[e] if e < len(line) else ''
     nxt = line[e + 1] if e + 1 < len(line) else ''
+    # what comes AFTER the number first: it settles a name or a lock file whatever the word before it
+    if after == '.' and nxt.isdigit():
+        return True                                   # 1.2.3.4.5, a section number 4.5.3.1.6
+    if after == '.' and ARCHIVE_AFTER.match(line, e):
+        return True                                   # click_plugins-1.1.1.2.tar.gz, name-1.1.1.2.whl
+    if after and after in '_+':
+        return True                                   # 1.2.3.4+build
+    if after == '-' and nxt.isalpha():
+        return True                                   # 1.2.3.4-rc1, 1.2.3.4-py3
+    if after.isalpha():
+        return True                                   # 1.2.3.4rc1
+    # what comes BEFORE
     if before == '.':
         return True                                   # 0.1.2.3.4
     if before.isalpha() and s > 1 and line[s - 2] == '\\':
         return False                                  # "\\t203.0.113.4": an escape in a JSON string, not a version
     if before and (before.isalpha() or before in '-_'):
         if VERSION_WORD.search(line[:s]):
-            return True                               # v1.2.3.4, version1.2.3.4, release-1.2.3.4
+            return True                               # v1.2.3.4, Version1.2.3.4, VERSION-1.2.3.4, release-1.2.3.4
         return False                                  # host-203.0.113.4, node_203.0.113.4, abc203.0.113.4: an address
     if before == ':' and IMAGE_BEFORE.search(line[:s]):
         return True                                   # registry/name:1.2.3.4
-    if after == '.' and nxt.isdigit():
-        return True                                   # 1.2.3.4.5
-    if after in '_+' and after:
-        return True                                   # 1.2.3.4+build
-    if after == '-' and nxt.isalpha():
-        return True                                   # 1.2.3.4-rc1
-    if after.isalpha():
-        return True                                   # 1.2.3.4rc1
     return False
 
 def placeholder_key(body):
@@ -154,9 +167,9 @@ def note_path(path):
         if shown(path) != path:
             found.append((shown(path), 0, 'public IPv4 address in the name of the file'))
 
-def scan_text(f, n, text):
-    """Added text at f:n -> findings."""
-    label = shown(f) if f.startswith(('<', 'commit ', 'tag ')) is False else f
+def scan_text(f, n, text, is_label=False):
+    """Added text at f:n -> findings. is_label: f is already a label (a commit or a tag message), not a path."""
+    label = f if is_label else shown(f)
     if not MARKER.search(text):
         for m in HOSTFORM.finditer(text):
             try:
@@ -197,7 +210,7 @@ for line in msgs.decode('utf-8', 'replace').split('\n'):
         continue
     if label is not None:
         mn += 1
-        scan_text('%s (message)' % label, mn, line)
+        scan_text('%s (message)' % label, mn, line, True)
 
 # split on \n ONLY: str.splitlines() also breaks on \r, \f, \v, \x1c-\x1e, \x85 and U+2028, and the hunk counts would drift
 for line in raw.decode('utf-8', 'replace').split('\n'):
@@ -226,6 +239,10 @@ for line in raw.decode('utf-8', 'replace').split('\n'):
             pass                                      # "\ No newline at end of file"
         else:
             old_left -= 1; new_left -= 1; n += 1
+        continue
+    m = re.match(r'^diff --git a/.+ b/(.+)$', line) or re.match(r'^diff --(?:cc|combined) (.+)$', line)
+    if m:
+        note_path(m.group(1))                         # a new EMPTY file has no +++ line: its name is only here
         continue
     if line.startswith('+++ '):
         f = line[4:].split('\t')[0]

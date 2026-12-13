@@ -48,6 +48,17 @@ done
 clean "a version with a v" "version v$(ip 1 2 3 4)"
 clean "a release word, with a dash or an underscore" "release-$(ip 1 2 3 4) and version_$(ip 1 2 3 4)"
 flagged "an address after a dash or an underscore" "node-$pub or host_$pub"
+# lock files and package names: what follows the number settles it, whatever the word before it
+q="$(ip 8 8 4 4)"
+clean "a package name with a fifth number" "pkg-$q.5"
+clean "a package name with a pre-release" "pkg-$q-rc1 and pkg$q-py3"
+clean "a package name with a letter after the number" "pkg$(ip 8 8 4 4)rc1"
+clean "an upper-case VERSION word" "VERSION-$q and Version_$q"
+clean "an sdist file name" "click_plugins-$(ip 1 1 1 2).tar.gz and name-$(ip 1 1 1 2).whl and x-$(ip 1 1 1 2).tgz"
+clean "a wheel with a python tag" "name-$(ip 1 1 1 2)-py3-none-any.whl"
+clean "a section number" "RFC 5321 §$(ip 4 5 3 1).6 and $(ip 4 5 3 1).6"
+flagged "an address followed by a host name suffix" "host-$q.nip.io"
+flagged "an address before a file name that is not an archive" "host-$q.txt and $q.json"
 clean "a pre-release" "tag $(ip 1 2 3 4)-rc1 and $(ip 1 2 3 4)+build7"
 clean "a pre-release without a dash" "tag $(ip 1 2 3 4)rc1 and $(ip 1 2 3 4)b2"
 clean "a five-part version" "release $(ip 1 2 3 4).5 and 0.$(ip 1 2 3 4)"
@@ -154,6 +165,24 @@ printf 'z\n' >"$r4/z.txt"; r4g add -A; r4g commit -q -m "clean tagged"; r4g tag 
 out="$(cd "$r4" && "$here/lsn-scan-diff.sh" --range "$r4base..HEAD" 2>&1)"; rc=$?
 want_rc 1 "an address in an annotated tag message is a finding"; has "tag v9 (message):" "the tag is named"
 r4g tag -d v9 >/dev/null; out="$(cd "$r4" && "$here/lsn-scan-diff.sh" --range "$r4base..HEAD" 2>&1)"; rc=$?; want_rc 0 "without the tag the range is clean"
+# a new EMPTY file has no +++ line: its name is read from the diff header, and never printed
+: >"$r4/empty-host-$pub.txt"; r4g add -A; staged_scan
+want_rc 1 "a new empty file with an address in its name is a finding"; has "path holds an address" "the empty file name is replaced by a hash"; hasnt "$pub" "the empty file name is not printed"
+# a name that LOOKS like a label is still a path: never printed in clear
+: >"$r4/tag $pub.txt"; r4g add -A; staged_scan
+want_rc 1 "a file named like a tag label with an address is a finding"; hasnt "$pub" "that name is not printed either"
+: >"$r4/commit $pub"; r4g add -A; staged_scan
+hasnt "$pub" "a name that starts with commit is not printed"
+printf 'x\n' >"$r4/<$pub>.txt"; r4g add -A; staged_scan
+hasnt "$pub" "a name that starts with a bracket is not printed"
+# the CONTENT of a file whose name holds an address: the finding names the file by a hash, also when the name looks like a label
+pub2="$(ip 9 9 9 9)"
+printf 'host %s\n' "$pub2" >"$r4/host-$pub.txt"; r4g add -A; staged_scan
+want_rc 1 "an address in a file whose name holds another address is a finding"; has ":1: public IPv4 address" "the content finding is reported"; hasnt "$pub" "the name of that file is not printed"
+printf 'host %s\n' "$pub2" >"$r4/tag $pub.txt"; r4g add -A; staged_scan
+hasnt "$pub" "the name of a file that starts with tag is not printed"; has "path holds an address" "it is shown as a hash"
+printf 'host %s\n' "$pub2" >"$r4/commit $pub.txt"; r4g add -A; staged_scan
+hasnt "$pub" "the name of a file that starts with commit is not printed"
 # the root commit is read even when log.showRoot is false
 r5="$tmp/root"; git init -q -b devel "$r5"; git -C "$r5" config user.email t@example.com; git -C "$r5" config user.name t; git -C "$r5" config commit.gpgsign false
 printf 'host %s\n' "$pub" >"$r5/root.md"; git -C "$r5" add -A; git -C "$r5" commit -q -m "root"; git -C "$r5" config log.showRoot false
@@ -223,6 +252,32 @@ g remote add other "$oth"; g fetch -q other; g merge -q --no-edit -X ours other/
 before="$(origin_head)"; push; want_rc 1 "a commit that only a third remote holds is still read"; has "o.md:1:" "the file of the third remote is named"
 [[ "$(origin_head)" == "$before" ]] && pass "origin did not move (third remote)" || bad "origin moved (third remote)"
 g reset -q --hard HEAD~1; g remote remove other
+
+# what is scanned is what is pushed: a commit that ANOTHER session makes between the scan and the push is not pushed.
+# A copy of the scripts, whose scanner (after it has done its work) commits a leak on the branch, once, as another session would.
+copy="$tmp/pushcopy"; mkdir -p "$copy/scripts"
+cp "$here/lsn-push.sh" "$here/lib.sh" "$copy/scripts/"; cp "$here/../repos.tsv" "$here/../forks.tsv" "$copy/" 2>/dev/null
+cp "$here/lsn-scan-diff.sh" "$copy/scripts/lsn-scan-real.sh"
+cat >"$copy/scripts/lsn-scan-diff.sh" <<'EOS'
+#!/usr/bin/env bash
+"$(dirname "$0")/lsn-scan-real.sh" "$@"; rc=$?
+if [[ ! -e "$LSN_TEST_FLAG" ]]; then
+  : >"$LSN_TEST_FLAG"
+  printf 'host %s\n' "$LSN_TEST_IP" >"$LSN_TEST_REPO/race.md"
+  git -C "$LSN_TEST_REPO" add race.md
+  git -C "$LSN_TEST_REPO" -c commit.gpgsign=false -c user.email=o@example.com -c user.name=o commit -q -n -m "race: a leak made by another session"
+fi
+exit $rc
+EOS
+chmod +x "$copy/scripts/"*.sh
+printf 'racing\n' >"$repo/racing.md"; g add racing.md; g commit -q -m "docs(x): before the race"
+scanned="$(g rev-parse HEAD)"; before="$(origin_head)"
+out="$(LSN_WORKSPACE="$ws" LSN_TEST_REPO="$repo" LSN_TEST_IP="$pub" LSN_TEST_FLAG="$tmp/race.flag" "$copy/scripts/lsn-push.sh" startx-context 2>&1)"; rc=$?
+want_rc 0 "the push of the scanned commit goes through"
+[[ "$(origin_head)" == "$scanned" ]] && pass "origin holds the scanned commit, not the one that came after" || bad "origin holds $(origin_head | cut -c1-7), the scanned one was $(cut -c1-7 <<<"$scanned")"
+[[ "$(g rev-parse HEAD)" != "$scanned" ]] && pass "the other session's commit is on the branch, unpushed" || bad "the race did not happen (the test proves nothing)"
+git -C "$origin" cat-file -e "$(g rev-parse HEAD)" 2>/dev/null && bad "the leak made after the scan reached origin" || pass "the leak made after the scan did not reach origin"
+g reset -q --hard "$scanned"
 
 # a feature branch is scanned too (the force-with-lease path)
 g checkout -q -b feat/leak; printf 'dns %s\n' "$pub" >"$repo/feat.md"; g add feat.md; g commit -q -m "docs(x): feature leak"
