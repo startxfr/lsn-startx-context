@@ -97,8 +97,10 @@ def is_public(ip):
 # the value of a key called version (any case, also appVersion or app_version): `version = "..."`, `"version": "..."`, `version: ...`.
 # A lock file (uv.lock) is written by a tool: a marker cannot live in it, so this has to be settled by the scanner.
 VERSION_KEY = re.compile(r'version["\']?[ \t]*[:=][ \t]*["\']?$', re.I)
-# (ii) the whitespace-delimited token that holds the number ends with an archive name (a sdist or a wheel in a lock file, in a URL)
-ARCHIVE_TOKEN = re.compile(r'\.(?:tar|tgz|whl|zip|egg|jar|deb|rpm|gz|bz2|xz)["\'`,;)\]}>]*$', re.I)
+# (ii) the number is the version part of a FILE NAME: glued to the name by - or _ before it, and followed, without a / : , = or @ between, by
+# an archive suffix (a sdist or a wheel of a lock file: click_plugins-1.1.1.2.tar.gz, ...-1.1.1.2-py2.py3-none-any.whl). A URL whose HOST is an address
+# (http://A.B.C.D/x.tar.gz, A.B.C.D:80/a.whl, A.B.C.D/x.tar.gz) is not a file name: the address is read.
+ARCHIVE_FILE = re.compile(r'^[-.\w+]*\.(?:tar|tgz|whl|zip|egg|jar|deb|rpm|gz|bz2|xz)\b["\'`,;)\]}>]*(?:\s|$)', re.I)
 # (iii) a pre-release or wheel word right after the number: 1.2.3.4-rc1, -alpha, -beta, -pre, -dev, -post, -py3, -cp311
 PRERELEASE_AFTER = re.compile(r'^-(?:(?:rc|alpha|beta|pre|dev|post)\d*|(?:py|cp)\d+)\b', re.I)
 
@@ -112,11 +114,8 @@ def is_version(line, m):
     # (i) a more dotted number: 1.2.3.4.5, a section number 4.5.3.1.6
     if after == '.' and nxt.isdigit():
         return True
-    # (ii) the token ends with an archive name: click_plugins-1.1.1.2.tar.gz", name-1.1.1.2-py2.py3-none-any.whl",
-    ts = line.rfind(' ', 0, s) + 1
-    te = line.find(' ', e)
-    token = line[ts:te if te >= 0 else len(line)]
-    if ARCHIVE_TOKEN.search(token):
+    # (ii) the version part of an archive file name: click_plugins-1.1.1.2.tar.gz", name-1.1.1.2-py2.py3-none-any.whl",
+    if before in ('-', '_') and ARCHIVE_FILE.match(line[e:]):
         return True
     # (iii) a pre-release or wheel word after the number: -rc1, -py3
     if PRERELEASE_AFTER.match(line[e:]):
