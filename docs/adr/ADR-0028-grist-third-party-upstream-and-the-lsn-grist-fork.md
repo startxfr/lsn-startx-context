@@ -1,4 +1,4 @@
-# ADR-0028: Grist, a third-party upstream, and the fork lsn-grist
+# ADR-0028: Grist, a third-party upstream, and the fork lsn-grist-core
 
 - Status: proposed
 - Date: 2026-12-14
@@ -22,12 +22,12 @@ redistribute (the project ships a second image with extensions under a non-free 
 ## Considered options
 
 1. No fork: use the upstream image by digest and a chart that lives in lsn-operator.
-2. A fork `startxfr/lsn-grist` of `gristlabs/grist-core`, with the same rules as the other forks.
+2. A fork `startxfr/lsn-grist-core` of `gristlabs/grist-core`, with the same rules as the other forks.
 3. Reuse an image or chart published by the French state, if it exists.
 
 ## Decision
 
-Chosen option 2 (user, 2026-12-14): `startxfr/lsn-grist`, a fork of `gristlabs/grist-core` with `main` (exchanges
+Chosen option 2 (user, 2026-12-14), named `startxfr/lsn-grist-core` (the user chose that name over `lsn-grist` on 2026-12-14: `lsn-fork.sh` names a fork `lsn-` plus the name of the upstream repository, as for every other fork): `startxfr/lsn-grist-core`, a fork of `gristlabs/grist-core` with `main` (exchanges
 with upstream) and `devel` (working branch), as [ADR-0008](ADR-0008-devel-integration-branch.md) and
 [ADR-0019](ADR-0019-devel-single-working-branch.md) describe. No state chart or image was found.
 

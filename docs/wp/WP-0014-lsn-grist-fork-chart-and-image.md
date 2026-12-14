@@ -1,4 +1,4 @@
-# WP-0014: lsn-grist, the fork, the chart and the image
+# WP-0014: lsn-grist-core, the fork, the chart and the image
 
 - Status: draft
 - Owner: Christophe Larue
@@ -11,7 +11,7 @@
 
 ## Objective
 
-`startxfr/lsn-grist` exists as a fork of `gristlabs/grist-core` under the usual rules, it publishes a Helm chart of
+`startxfr/lsn-grist-core` exists as a fork of `gristlabs/grist-core` under the usual rules, it publishes a Helm chart of
 Grist and carries the community image by digest on `quay.io/startx_lsn`, and the guardrails protect `gristlabs/*` as
 they protect the two other upstream organisations.
 
@@ -25,12 +25,14 @@ they protect the two other upstream organisations.
 ## Tasks
 
 - [ ] T1 ADR-0028 accepted (lsn-main, lsn-security). The user already chose the fork on 2026-12-14.
-- [ ] T2 Guardrails: add `gristlabs` to `LSN_UPSTREAM_ORGS` (`scripts/lib.sh`) and to the organisation pattern of
+- [ ] T2 (the commit is on `origin/devel` since 2026-12-14, 7597114; its follow-up from lsn-security's review, the guard refusing a
+  `gh api` call with fields, a GraphQL mutation and an owner in any case, waits for its review) Guardrails: add `gristlabs` to `LSN_UPSTREAM_ORGS` (`scripts/lib.sh`) and to the organisation pattern of
   `scripts/hooks/guard-upstream.sh`, a test for each, `make guards-test`; a commit of its own, read by lsn-security
   **before any push**.
-- [ ] T3 Create the fork: `scripts/lsn-fork.sh gristlabs/grist-core` (a GitHub write on the `startxfr` account, the user's
+- [x] T3 (done on 2026-12-14: `startxfr/lsn-grist-core` created, `devel` pushed, the push URL of the upstream remote reads
+  `DISABLED-no-push-to-upstream`, the hooks installed, registered in `forks.tsv`) Create the fork: `scripts/lsn-fork.sh gristlabs/grist-core` (a GitHub write on the `startxfr` account, the user's
   go of 2026-12-14); check `origin` and `upstream` (push disabled), the branch `devel` on the fork, the entry in `forks.tsv`
-  (name `lsn-grist`: check that the script derives it from `grist-core`, or pass the name), the hooks, `make status`.
+  (name `lsn-grist-core`: check that the script derives it from `grist-core`, or pass the name), the hooks, `make status`.
   Commit the registry change with Conventional Commits.
 - [ ] T4 Chart: `src/helm/grist` in the fork (the layout of the other forks), with the lsn-operator T2 of
   WP-0014; the publication workflow `startx-chart-oci.yml` on `devel` (guarded by `github.repository`), tags
@@ -48,7 +50,7 @@ they protect the two other upstream organisations.
 
 ## Done criteria
 
-- `lsn-status` lists `lsn-grist` with `main` and `devel`; `git push upstream` on it fails; the guard refuses a write to
+- `lsn-status` lists `lsn-grist-core` with `main` and `devel`; `git push upstream` on it fails; the guard refuses a write to
   `gristlabs/*`.
 - The chart is published on Quay by digest and the image is mirrored and readable without a login.
 - The guardrail tests pass and lsn-security has read the change.
