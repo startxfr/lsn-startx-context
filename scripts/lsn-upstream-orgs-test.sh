@@ -50,6 +50,26 @@ if command -v jq >/dev/null; then
   guard "git clone https://github.com/startxfr/lsn-grist.git"; want_rc 0 "a clone of our own fork is allowed"
   guard "gh issue create --repo startxfr/lsn-grist --title x"; want_rc 0 "an issue on our own fork is not refused"
   guard "gh api -X POST repos/startxfr/lsn-grist/issues"; want_rc 0 "a gh api POST on our own fork is not refused"
+  # (a) gh api turns into a POST as soon as it has fields or a body, with no -X (lsn-security, 2026-12-14)
+  for org in gristlabs/grist-core suitenumerique/docs suiteterritoriale/messages; do
+    for opt in "-f title=x" "-F title=x" "--field title=x" "--raw-field title=x" "--input body.json"; do
+      guard "gh api repos/$org/issues $opt"; want_rc 2 "gh api on $org with '${opt%% *}' is a write: refused"
+    done
+  done
+  guard "gh api repos/gristlabs/grist-core/issues -X GET -f per_page=5"; want_rc 0 "a read with parameters and an explicit -X GET is allowed"
+  guard "gh api repos/gristlabs/grist-core/issues --method get -F per_page=5"; want_rc 0 "an explicit --method get (any case) is allowed"
+  guard "gh api repos/gristlabs/grist-core/issues --jq length"; want_rc 0 "a plain read with --jq is allowed"
+  guard "gh api repos/gristlabs/grist-core/issues -x post -f title=x"; want_rc 2 "a lower-case method is a write too"
+  # (b) the owner is not case sensitive on GitHub
+  guard "gh issue create --repo GristLabs/grist-core --title x"; want_rc 2 "GristLabs/ (case) is refused"
+  guard "gh api -X POST repos/SUITENUMERIQUE/docs/issues"; want_rc 2 "SUITENUMERIQUE/ (case) is refused"
+  guard "git push https://github.com/GristLabs/grist-core.git feat/x"; want_rc 2 "a push to GristLabs (case) is refused"
+  guard "git push git@github.com:SuiteTerritoriale/messages.git feat/x"; want_rc 2 "a push to SuiteTerritoriale (case) is refused"
+  # (c) a GraphQL mutation names a node id, not a repository: refused whatever the target
+  guard "gh api graphql -f query='mutation { addComment(input: {subjectId: \"x\", body: \"y\"}) { clientMutationId } }'"; want_rc 2 "a GraphQL mutation is refused"
+  guard "gh api graphql -f query='Mutation { x }'"; want_rc 2 "a GraphQL mutation in any case is refused"
+  guard "gh api graphql --input query.json"; want_rc 2 "a GraphQL call with --input is refused (the body is not visible)"
+  guard "gh api graphql -f query='query { viewer { login } }'"; want_rc 0 "a GraphQL query is allowed"
   # known and accepted: the pattern is not anchored, so a lookalike owner is refused too (the safe direction)
   guard "gh issue create --repo xgristlabs/other --title x"; want_rc 2 "a lookalike owner is refused as well (not anchored, like the two others)"
 else

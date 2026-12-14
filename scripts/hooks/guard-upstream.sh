@@ -19,6 +19,9 @@ deny() {
   exit 2
 }
 
+# A GitHub owner is case-insensitive (GristLabs/grist-core is gristlabs/grist-core), and so is an HTTP method: match without case.
+ci_match() { shopt -s nocasematch; [[ "$1" =~ $2 ]]; local rc=$?; shopt -u nocasematch; return $rc; }
+
 # A fork's main and devel (ADR-0008) are only pushed by these scripts.
 allow_main_push=0
 [[ "$cmd" =~ lsn-(sync|merge|promote|devel)\.sh ]] && allow_main_push=1
@@ -58,7 +61,7 @@ if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push ]]
   if [[ "$cmd" =~ push[^\;\&\|]*[[:space:]]upstream([[:space:]]|$) ]]; then
     deny "pushing to the 'upstream' remote is forbidden. Push to the startxfr fork (origin) instead."
   fi
-  if [[ "$cmd" =~ github\.com[:/]$UPSTREAM_ORGS_RE/ ]]; then
+  if ci_match "$cmd" "github\\.com[:/]$UPSTREAM_ORGS_RE/"; then
     deny "pushing to an upstream organisation repository is forbidden."
   fi
   # Forks and the STARTX repositories of repos.tsv (ADR-0008, ADR-0016): their
@@ -78,13 +81,23 @@ if [[ "$cmd" =~ gh[[:space:]]+pr[[:space:]]+(create|merge|review|comment|edit|cl
 fi
 
 # --- any GitHub write on upstream organisations ----------------------------
-if [[ "$cmd" =~ gh[[:space:]] && "$cmd" =~ $UPSTREAM_ORGS_RE/ ]]; then
+if [[ "$cmd" =~ gh[[:space:]] ]] && ci_match "$cmd" "$UPSTREAM_ORGS_RE/"; then
   if [[ "$cmd" =~ gh[[:space:]]+(issue|release|repo|label|workflow|run|secret|variable|gist)[[:space:]]+(create|edit|delete|close|reopen|comment|transfer|rename|archive|unarchive|sync|run|set|enable|disable|cancel|rerun|lock|pin) ]]; then
     deny "write actions on upstream repositories are forbidden."
   fi
-  if [[ "$cmd" =~ gh[[:space:]]+api && "$cmd" =~ (-X|--method)[[:space:]]*(POST|PUT|PATCH|DELETE) ]]; then
-    deny "write API calls on upstream repositories are forbidden."
+  if [[ "$cmd" =~ gh[[:space:]]+api ]]; then
+    if ci_match "$cmd" "(-X|--method)[[:space:]=]*(POST|PUT|PATCH|DELETE)"; then
+      deny "write API calls on upstream repositories are forbidden."
+    fi
+    # gh api sends a POST as soon as it has fields or a body, with no -X at all, unless the method is GET on purpose.
+    if ! ci_match "$cmd" "(-X|--method)[[:space:]=]*GET" && [[ "$cmd" =~ (^|[[:space:]])(-f|-F|--field|--raw-field|--input)([[:space:]=]|$) ]]; then
+      deny "a gh api call with fields or --input is a POST (a write) on an upstream repository: forbidden. Add -X GET for a read with parameters."
+    fi
   fi
+fi
+# A GraphQL mutation is a write whatever the target (the target is a node id, not a name that we can match).
+if [[ "$cmd" =~ gh[[:space:]]+api[[:space:]]+graphql ]] && { ci_match "$cmd" "mutation" || [[ "$cmd" =~ (^|[[:space:]])--input([[:space:]=]|$) ]]; }; then
+  deny "a GraphQL mutation (or a GraphQL call with --input) can write to an upstream repository: forbidden. Ask the user."
 fi
 
 # --- no commit on main of a fork or STARTX repository ---------------------
