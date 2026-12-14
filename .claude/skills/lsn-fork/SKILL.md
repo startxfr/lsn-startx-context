@@ -20,7 +20,7 @@ lsn-startx-context/scripts/lsn-fork.sh suitenumerique/find
 
 The script:
 
-1. Checks the owner is an upstream organisation (`suitenumerique`, `suiteterritoriale`)
+1. Checks the owner is an upstream organisation (`suitenumerique`, `suiteterritoriale`, `gristlabs`)
    and follows GitHub transfers (e.g. `suitenumerique/messages` → `suiteterritoriale/messages`).
 2. Creates `startxfr/lsn-<repo>` with `gh repo fork` if it does not exist, or
    checks that the existing one really is a fork of that upstream.

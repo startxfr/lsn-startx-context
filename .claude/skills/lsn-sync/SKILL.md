@@ -1,6 +1,6 @@
 ---
 name: lsn-sync
-description: Update the STARTX lsn-* forks and the STARTX repositories (lsn-startx-context, lsn-operator, lsn-socle). In a fork, bring upstream (suitenumerique / suiteterritoriale) into main, then main into devel; in a STARTX repository, fast-forward from origin and merge main into devel. Push the result to startxfr, and optionally rebase a feature branch on devel. Use when the user wants to update a fork or repository, get upstream updates, or rebase their work.
+description: Update the STARTX lsn-* forks and the STARTX repositories (lsn-startx-context, lsn-operator, lsn-socle). In a fork, bring upstream (suitenumerique / suiteterritoriale / gristlabs) into main, then main into devel; in a STARTX repository, fast-forward from origin and merge main into devel. Push the result to startxfr, and optionally rebase a feature branch on devel. Use when the user wants to update a fork or repository, get upstream updates, or rebase their work.
 ---
 
 # lsn-sync

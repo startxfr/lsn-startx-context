@@ -1,7 +1,8 @@
 # lsn-startx-context
 
 Coordination repository for STARTX contributions to La Suite numérique
-(upstream: GitHub organisations `suitenumerique` and `suiteterritoriale`).
+(upstream: GitHub organisations `suitenumerique` and `suiteterritoriale`, and `gristlabs`
+for the Grist fork, ADR-0028).
 The full rules are in [docs/rules.md](docs/rules.md); this file is the summary
 Claude must follow in every session of the workspace.
 
@@ -23,7 +24,7 @@ The workspace is the folder that contains this repository. Next to it:
 ## Rules (summary)
 
 1. Never write to upstream: no commit, push, branch, PR, issue or comment on
-   `suitenumerique/*` or `suiteterritoriale/*` from automation.
+   `suitenumerique/*`, `suiteterritoriale/*` or `gristlabs/*` from automation.
 2. Upstream code changes happen only in a `startxfr/lsn-<name>` fork. Create it
    with the `lsn-fork` skill.
 3. A fork has two long-lived branches (ADR-0008): `main` exchanges with upstream
