@@ -37,7 +37,9 @@ they protect the two other upstream organisations.
   `<version>-startx.<run>` ([ADR-0017](../adr/ADR-0017-release-cadence-and-versioning.md)); test job on pull requests.
 - [ ] T5 Image: mirror `gristlabs/grist-oss` by digest into `quay.io/startx_lsn/grist-oss` (`skopeo`, the user logs in
   to Quay; same method as `hack/mirror-e2e-fixtures.sh`); verify the digest, the signature if the project signs, and
-  the licence file; public repository on Quay.
+  the licence file; public repository on Quay. Record whether upstream signs `grist-oss` and the full-edition image
+  (cosign): if it does not, write what replaces the verification (the digest read twice, the SBOM, the date). The
+  image of the full edition is pinned by digest by the user of it, never mirrored (lsn-security, 2026-12-14).
 - [ ] T6 Supply chain ([ADR-0027](../adr/ADR-0027-ci-supply-chain-rules.md)): the workflows follow the rules (pinned actions, minimal
   permissions, signature, SBOM).
 - [ ] T7 Documents: a row in `docs/analysis/build-map-images-and-charts.md`, the fork in `docs/workflow.md`, and the
