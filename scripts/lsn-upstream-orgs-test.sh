@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Tests of the list of upstream organisations: `gristlabs` is one of them (ADR-0028), so that lsn-fork.sh accepts a fork
+# of gristlabs/grist-core and that every protection of suitenumerique and suiteterritoriale covers it. Offline: the gh
+# command of the fork test is a stub that records its calls and fails. Usage: scripts/lsn-upstream-orgs-test.sh
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/lsn-orgs-test.XXXXXX")"
+trap '[[ -n "${KEEP:-}" ]] || rm -rf "$tmp"' EXIT
+fails=0 out="" rc=0
+
+pass() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fails=$((fails + 1)); }
+want_rc() { [[ "$rc" == "$1" ]] && pass "exit $1: $2" || bad "$2 (exit $rc, want $1)"; }
+has() { grep -qF -- "$1" <<<"$out" && pass "$2" || bad "$2 (no \"$1\")"; }
+hasnt() { grep -qF -- "$1" <<<"$out" && bad "$2 (found \"$1\")" || pass "$2"; }
+
+# --- the list of lib.sh ------------------------------------------------------------------------------
+is_org() { (source "$here/lib.sh"; lsn_is_upstream_org "$1"); }
+for o in suitenumerique suiteterritoriale gristlabs; do is_org "$o" && pass "$o is an upstream organisation" || bad "$o is not in the list"; done
+for o in startxfr acme gristlabs-fork xgristlabs Gristlabs ""; do is_org "$o" && bad "'$o' must not be an upstream organisation" || pass "'$o' is not an upstream organisation"; done
+
+# --- lsn-fork.sh: the owner check ----------------------------------------------------------------------
+bin="$tmp/bin"; mkdir -p "$bin"; log="$tmp/gh.log"; : >"$log"
+printf '#!/usr/bin/env bash\necho "$*" >>"%s"\nexit 1\n' "$log" >"$bin/gh"; chmod +x "$bin/gh"
+fork() { out="$(PATH="$bin:$PATH" LSN_WORKSPACE="$tmp/ws" "$here/lsn-fork.sh" "$1" 2>&1)"; rc=$?; }
+fork acme/widgets; want_rc 1 "a fork of an owner outside the list is refused"; has "is not an upstream organisation" "the refusal says why"
+[[ ! -s "$log" ]] && pass "nothing was asked of GitHub for it" || bad "gh was called for a refused owner"
+fork gristlabs/grist-core; hasnt "is not an upstream organisation" "gristlabs/grist-core passes the owner check"
+grep -q 'fork' "$log" && bad "a fork was started (the stub gh must fail first)" || pass "no fork was created by the test"
+
+# --- the guard hook --------------------------------------------------------------------------------------
+if command -v jq >/dev/null; then
+  guard() { out="$(jq -cn --arg c "$1" --arg d "$tmp" '{tool_input:{command:$c},cwd:$d}' | "$here/hooks/guard-upstream.sh" 2>&1)"; rc=$?; }
+  # writes to gristlabs are refused, like the writes to the two other organisations
+  guard "git push https://github.com/gristlabs/grist-core.git feat/x"; want_rc 2 "a push to a gristlabs URL is refused"
+  guard "git push git@github.com:gristlabs/grist-core.git feat/x"; want_rc 2 "a push to a gristlabs ssh URL is refused"
+  guard "git -C /tmp/x push https://github.com/gristlabs/grist-core main"; want_rc 2 "git -C ... push to gristlabs is refused"
+  guard "gh issue create --repo gristlabs/grist-core --title x"; want_rc 2 "a gh issue create on gristlabs is refused"
+  guard "gh api -X POST repos/gristlabs/grist-core/issues -f title=x"; want_rc 2 "a gh api POST on gristlabs is refused"
+  guard "gh api --method DELETE repos/gristlabs/grist-core/issues/1"; want_rc 2 "a gh api DELETE on gristlabs is refused"
+  guard "gh repo sync gristlabs/grist-core"; want_rc 2 "a gh repo sync on gristlabs is refused"
+  guard "gh pr create --repo gristlabs/grist-core --title x"; want_rc 2 "a pull request on gristlabs is refused (by hand only)"
+  # the same for the other two, as before
+  guard "gh issue create --repo suitenumerique/docs --title x"; want_rc 2 "a gh issue create on suitenumerique is still refused"
+  guard "gh api -X POST repos/suiteterritoriale/messages/issues"; want_rc 2 "a gh api POST on suiteterritoriale is still refused"
+  # reads and the fork itself are allowed
+  guard "gh api repos/gristlabs/grist-core --jq .license"; want_rc 0 "a read of gristlabs/grist-core is allowed"
+  guard "gh repo view gristlabs/grist-core"; want_rc 0 "gh repo view gristlabs/grist-core is allowed"
+  guard "gh repo fork gristlabs/grist-core --clone=false --fork-name lsn-grist"; want_rc 0 "the fork of gristlabs/grist-core is allowed"
+  guard "git clone https://github.com/startxfr/lsn-grist.git"; want_rc 0 "a clone of our own fork is allowed"
+  guard "gh issue create --repo startxfr/lsn-grist --title x"; want_rc 0 "an issue on our own fork is not refused"
+  guard "gh api -X POST repos/startxfr/lsn-grist/issues"; want_rc 0 "a gh api POST on our own fork is not refused"
+  # known and accepted: the pattern is not anchored, so a lookalike owner is refused too (the safe direction)
+  guard "gh issue create --repo xgristlabs/other --title x"; want_rc 2 "a lookalike owner is refused as well (not anchored, like the two others)"
+else
+  echo "skip the guard hook tests: jq is missing"
+fi
+
+echo
+if ((fails)); then echo "$fails check(s) FAILED"; exit 1; fi
+echo "all checks passed"

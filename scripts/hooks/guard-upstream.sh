@@ -12,7 +12,7 @@ cmd="$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)"
 cwd="$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)"
 [[ -n "$cmd" ]] || exit 0
 
-UPSTREAM_ORGS_RE='(suitenumerique|suiteterritoriale)'
+UPSTREAM_ORGS_RE='(suitenumerique|suiteterritoriale|gristlabs)'
 
 deny() {
   printf 'Blocked by lsn-startx-context guard (docs/rules.md): %s\n' "$1" >&2
