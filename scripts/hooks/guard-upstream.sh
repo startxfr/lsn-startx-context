@@ -90,13 +90,14 @@ if [[ "$cmd" =~ gh[[:space:]] ]] && ci_match "$cmd" "$UPSTREAM_ORGS_RE/"; then
       deny "write API calls on upstream repositories are forbidden."
     fi
     # gh api sends a POST as soon as it has fields or a body, with no -X at all, unless the method is GET on purpose.
-    if ! ci_match "$cmd" "(-X|--method)[[:space:]=]*GET" && [[ "$cmd" =~ (^|[[:space:]])(-f|-F|--field|--raw-field|--input)([[:space:]=]|$) ]]; then
+    if ! ci_match "$cmd" "(-X|--method)[[:space:]=]*GET" && [[ "$cmd" =~ (^|[[:space:]])(-[A-Za-z]*[fF][^[:space:]]*|--field|--raw-field|--input)([[:space:]=]|$) ]]; then
       deny "a gh api call with fields or --input is a POST (a write) on an upstream repository: forbidden. Add -X GET for a read with parameters."
     fi
   fi
 fi
 # A GraphQL mutation is a write whatever the target (the target is a node id, not a name that we can match).
-if [[ "$cmd" =~ gh[[:space:]]+api[[:space:]]+graphql ]] && { ci_match "$cmd" "mutation" || [[ "$cmd" =~ (^|[[:space:]])--input([[:space:]=]|$) ]]; }; then
+# `graphql` is a token of the call, wherever the options put it (gh api --method POST graphql, gh api -H x:y graphql); `query=@file` hides the query.
+if [[ "$cmd" =~ gh[[:space:]]+api[[:space:]]+([^\;\&\|]*[[:space:]])?graphql([[:space:]]|$) ]] && { ci_match "$cmd" "mutation" || [[ "$cmd" =~ query=@ || "$cmd" =~ (^|[[:space:]])--input([[:space:]=]|$) ]]; }; then
   deny "a GraphQL mutation (or a GraphQL call with --input) can write to an upstream repository: forbidden. Ask the user."
 fi
 
@@ -141,7 +142,8 @@ if [[ "$cmd" =~ (rm|mv|cp|chmod|truncate|ln|tee|install|dd|sed[[:space:]]+-[^[:s
    [[ "$cmd" =~ \>\>?[[:space:]]*[^[:space:]]*$hooks_target ]]; then
   deny "the pre-commit and pre-push hooks, and their copies in .git/hooks/lsn/, are managed by scripts/lsn-hooks.sh (ADR-0018); do not edit or remove them by hand."
 fi
-# Known limits: aliases, GIT_CONFIG_* variables and a script that does the same are not seen. This guard is a safety net against
+# Known limits: a `-X GET` anywhere in a compound command (a write, then a read with -X GET, on one line) exempts the fields of the
+# whole line (the check reads the line, not each command); aliases, GIT_CONFIG_* variables and a script that does the same are not seen. This guard is a safety net against
 # mistakes, not a boundary against a hostile agent (the pre-push hook and the review of lsn-security are the other layers).
 
 exit 0
