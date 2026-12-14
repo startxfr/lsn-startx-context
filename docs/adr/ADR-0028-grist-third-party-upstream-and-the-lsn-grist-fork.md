@@ -42,7 +42,7 @@ with upstream) and `devel` (working branch), as [ADR-0008](ADR-0008-devel-integr
 - **Licence.** `grist-core` is Apache-2.0 and is mirrored or built by STARTX (the community image, `grist-oss`).
   The image of the full edition holds extensions under a non-free licence: STARTX does not mirror it. A user who
   wants the full edition names the image and its digest in the resource, and provides the activation key
-  as a Secret. The question of the licence of that use is for lsn-main and the user, before the first release.
+  as a Secret. The question of the licence of that use for the customers of STARTX is open and owned by the user, who raises it with lsn-main separately.
 - **Guardrails.** Adding the organisation is a change of the guardrails: it is a commit of its own, read by
   lsn-security before any push (rule R11), with a test.
 - **Rules text.** `docs/rules.md` and the summary in the workspace instructions name the two organisations. lsn-main
