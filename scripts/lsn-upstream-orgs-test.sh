@@ -70,6 +70,17 @@ if command -v jq >/dev/null; then
   guard "gh api graphql -f query='Mutation { x }'"; want_rc 2 "a GraphQL mutation in any case is refused"
   guard "gh api graphql --input query.json"; want_rc 2 "a GraphQL call with --input is refused (the body is not visible)"
   guard "gh api graphql -f query='query { viewer { login } }'"; want_rc 0 "a GraphQL query is allowed"
+  # 1b (lsn-security, 2026-12-14): a short flag stuck to its value, graphql anywhere after api, a query read from a file
+  for opt in "-ftitle=x" "-Fbody=@x" "-if title=x" "-Ftitle=x"; do
+    guard "gh api repos/gristlabs/grist-core/issues $opt"; want_rc 2 "gh api with the stuck or grouped flag '${opt%% *}' is a write: refused"
+  done
+  guard "gh api repos/gristlabs/grist-core/issues -qlength"; want_rc 0 "a glued -q (no f) is a read: allowed"
+  guard "gh api --method POST graphql -f query='mutation { x }'"; want_rc 2 "graphql after --method POST is refused"
+  guard "gh api -H X:y graphql -f query='mutation { x }'"; want_rc 2 "graphql after -H is refused"
+  guard "gh api --hostname github.com graphql -f query='Mutation { x }'"; want_rc 2 "graphql after --hostname is refused"
+  guard "gh api graphql -F query=@file.graphql"; want_rc 2 "a GraphQL query read from a file is refused"
+  guard "gh api graphql -f query=@q.graphql"; want_rc 2 "a GraphQL query read from a file (-f) is refused"
+  guard "gh api -H X:y graphql -f query='query { viewer { login } }'"; want_rc 0 "a GraphQL query after -H is allowed"
   # known and accepted: the pattern is not anchored, so a lookalike owner is refused too (the safe direction)
   guard "gh issue create --repo xgristlabs/other --title x"; want_rc 2 "a lookalike owner is refused as well (not anchored, like the two others)"
 else
