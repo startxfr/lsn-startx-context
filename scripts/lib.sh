@@ -13,7 +13,7 @@ LSN_OWN_REGISTRY="$LSN_CONTEXT_DIR/repos.tsv"
 LSN_FORK_OWNER="${LSN_FORK_OWNER:-startxfr}"
 LSN_FORK_PREFIX="lsn-"
 # Organisations considered upstream: never written to.
-LSN_UPSTREAM_ORGS=(suitenumerique suiteterritoriale)
+LSN_UPSTREAM_ORGS=(suitenumerique suiteterritoriale gristlabs)
 # Value used as push URL for the upstream remote, so `git push upstream` always fails.
 LSN_PUSH_DISABLED="DISABLED-no-push-to-upstream"
 
