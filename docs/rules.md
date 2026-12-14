@@ -7,9 +7,12 @@ skills and the guard hook implement them. Changing a rule requires an ADR in
 
 **Upstream** means any repository owned by an organisation listed in
 `LSN_UPSTREAM_ORGS` ([`scripts/lib.sh`](../scripts/lib.sh)): today
-[`suitenumerique`](https://github.com/suitenumerique) and
+[`suitenumerique`](https://github.com/suitenumerique),
 [`suiteterritoriale`](https://github.com/suiteterritoriale)
-([ADR-0002](adr/ADR-0002-upstream-scope-and-fork-model.md)).
+([ADR-0002](adr/ADR-0002-upstream-scope-and-fork-model.md)) and
+[`gristlabs`](https://github.com/gristlabs), the owner of Grist, which is not an
+organisation of La Suite but whose app we run
+(ADR-0028, proposed: it joins `docs/adr/` when it is reviewed).
 
 ## R1. Never write to upstream directly
 
@@ -21,7 +24,7 @@ Claude). Any interaction with upstream on GitHub is done by a person.
 
 To change the code of an upstream repository, fork it into the
 [`startxfr`](https://github.com/startxfr) GitHub account as `lsn-<upstream name>`
-(`docs` → `startxfr/lsn-docs`). Every fork is listed in
+(`docs` → `startxfr/lsn-docs`, `grist-core` → `startxfr/lsn-grist-core`). Every fork is listed in
 [`forks.tsv`](../forks.tsv) and cloned next to `lsn-startx-context` in the
 workspace. Create forks with the `lsn-fork` skill
 ([`scripts/lsn-fork.sh`](../scripts/lsn-fork.sh)).
