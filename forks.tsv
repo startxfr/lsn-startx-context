@@ -11,3 +11,4 @@ lsn-conversations	suitenumerique/conversations	startxfr/lsn-conversations	main
 lsn-messages	suiteterritoriale/messages	startxfr/lsn-messages	main
 lsn-django-lasuite	suitenumerique/django-lasuite	startxfr/lsn-django-lasuite	main
 lsn-file-scanner	suitenumerique/file-scanner	startxfr/lsn-file-scanner	main
+lsn-grist-core	gristlabs/grist-core	startxfr/lsn-grist-core	main
