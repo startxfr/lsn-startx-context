@@ -87,7 +87,7 @@ else
   gh api "repos/$fork" >/dev/null 2>&1 || lsn_die "fork $fork did not appear on GitHub"
 fi
 
-if lsn_registry_names | grep -qx "$name"; then
+if lsn_is_registered "$name"; then
   lsn_info "$name already registered"
 else
   printf '%s\t%s\t%s\t%s\n' "$name" "$upstream" "$fork" "$branch" >> "$LSN_REGISTRY"

@@ -35,7 +35,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 state="$root/.progress.state"
 cd "$root"
 
-field() { sed -n "s/^- $2: *//p" "$1" | head -1; }
+# first match only: sed quits itself (no `| head -1`: under pipefail, sed killed by SIGPIPE on a later match fails the pipeline)
+field() { sed -n "/^- $2: */{s///;p;q;}" "$1"; }
 
 # id <TAB> kind <TAB> status <TAB> owner <TAB> done <TAB> total <TAB> updated <TAB> title
 inventory() {
@@ -84,7 +85,7 @@ if ((changes)); then
       git log --format='  %h %ad %s' --date=short "$base_commit..HEAD" -- docs/adr docs/wp || true
       echo
       echo "== other commits since $base_commit (context for the report)"
-      git log --format='  %h %ad %s' --date=short "$base_commit..HEAD" -- . ':!docs/adr' ':!docs/wp' | head -30
+      git log -30 --format='  %h %ad %s' --date=short "$base_commit..HEAD" -- . ':!docs/adr' ':!docs/wp'
     else
       echo "  (baseline commit not found in this clone: only the comparison above is available)"
     fi

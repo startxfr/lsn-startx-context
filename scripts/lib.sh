@@ -48,6 +48,9 @@ lsn_registry_rows() {
 }
 
 lsn_registry_names() { lsn_registry_rows | cut -f1; }
+# lsn_is_registered <name>: a fork of forks.tsv. awk reads every row: `| grep -q` would quit at the first match and
+# the producer, killed by SIGPIPE, would fail the pipeline under pipefail (a registered fork reported as missing).
+lsn_is_registered() { lsn_registry_rows | awk -F'\t' -v n="$1" '$1 == n { found=1 } END { exit !found }'; }
 
 # STARTX repositories without upstream: name<TAB>repo<TAB>branch<TAB>direct-devel
 lsn_own_rows() {
