@@ -6,6 +6,9 @@ Lab material for the items V3 (an upgrade between two suite releases), V4 (the d
 It mirrors the CI job of lsn-operator (`test/e2e/backup_test.go`, `test/e2e/testdata/backup/`); the behaviour is in
 [upgrading.md](https://github.com/startxfr/lsn-operator/blob/main/docs/user-guide/upgrading.md).
 
+**This material is a record of operator `v0.10`.** The `Suite` backs up under a path in a shared bucket, which the operator completed with the namespace and the name of the `Suite`. From `v0.11` a destination with a path is
+refused for a new database: it names a bucket of its own and nothing else ([Backups of the databases](https://github.com/startxfr/lsn-operator/blob/devel/docs/user-guide/upgrading.md#backups-of-the-databases)). A run on `v0.11` needs such a bucket and a key limited to it; do not apply `10-suite.yaml` as it stands.
+
 **Nothing here is applied by Claude.** Every cluster write below is a user action, announced to lsn-main before it is made (several sessions work on the lab), with
 `KUBECONFIG=~/.kube/lsnsno.kubeconfig` in the shell only. No Secret value is in this folder: the commands pipe a Secret from one namespace to another and print nothing.
 
@@ -33,8 +36,8 @@ had `ContinuousArchiving=False` and the sidecar logged `Permission denied when a
 call that needs `s3:ListBucket` with no `s3:prefix`, which `ListOnlyThePrefix` denies. IAM cannot tell that call from an unprefixed listing, so any policy that lets the check through lets the key list every object name of the
 bucket. User decision 2026-12-13 (option A, chosen with lsn-main, on the recommendation of lsn-security), to be applied by the user with `policy-update` (applied on 2026-12-13 at about 04:18Z, commit 1d35a8b; ContinuousArchiving turned True at 04:19Z and the first WAL files were archived), for this lab test only: a separate statement `BarmanHeadBucketLabUpgradeTest` (`s3:ListBucket` on the bucket, no condition); the other statements are unchanged,
 and read, write and delete stay limited to `upgrade-test/*`. **Time box:** the statement goes away with the dedicated access key at the end of the gate (`upgrade-test-aws.sh delete --yes`). The user applies it with
-`upgrade-test-aws.sh policy-update --yes` (no new key, the Secret stays valid). **For production:** a prefix in a shared bucket does not isolate Suites, since each key lists the names of every backup; use one bucket per Suite
-(or per backup set), as input to ADR-0024 and WP-0013 D5.
+`upgrade-test-aws.sh policy-update --yes` (no new key, the Secret stays valid). **For production:** a prefix in a shared bucket does not isolate Suites, since each key lists the names of every backup; use one bucket per database,
+with a key limited to it (lsn-operator ADR-0024, second amendment; WP-0013 D5).
 
 **End of the time box, 2026-12-13 at about 05:15Z:** the user ran `upgrade-test-aws.sh delete --yes` after the Suite and the namespace were deleted (about 05:11Z and 05:14Z): the access key, the inline policy (with `BarmanHeadBucketLabUpgradeTest`) and the IAM user `lsnsno-upgrade-test-backup` are gone, and the local key files too. The statement was in force from about 04:18Z to about 05:15Z. The objects under `upgrade-test/` of the bucket stay (about 250 MB) until the user removes them; the Barman plugin stays installed.
 
