@@ -8,7 +8,7 @@ consoles (the GUI guide below).
 
 | Object | Name (change it with the variables of the script) | Why |
 |---|---|---|
-| bucket | `startx-lsnsno-backup`, region `eu-north-1` (the SNO's) | private, ACLs disabled, encrypted (SSE-S3), HTTPS and TLS 1.2 only. The Keycloak database first, other databases later, one folder per cluster |
+| bucket | `startx-lsnsno-backup`, region `eu-north-1` (the SNO's) | private, ACLs disabled, encrypted (SSE-S3), HTTPS and TLS 1.2 only. The Keycloak database first, other databases later; on `v0.10` one folder per cluster, see [From `v0.11`](#from-v011-a-bucket-for-each-database) |
 | IAM user | `lsnsno-kc-backup`, no console access | its single inline policy names this bucket only ([backup-iam-policy.json](backup-iam-policy.json)); it is not `lsnsno-s3` because that user already carries three bucket policies and IAM inline policies share a 2048-character limit, and a backup key should not open the app buckets |
 | Secret | `lasuite-backup-s3` in the namespace `lasuite-dev` | the keys `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, the layout that `spec.identity.keycloak.database.backup.credentialsSecretRef` of lsn-operator expects. The bucket and the region are not secret: they are written in the backup settings, not here |
 
@@ -89,6 +89,15 @@ Barman's bucket check (`HeadBucket`) needs `s3:ListBucket` on the whole bucket, 
 
 - **Lab**: the upgrade-test key got a separate, unconditioned `s3:ListBucket` statement, `BarmanHeadBucketLabUpgradeTest`, for the gate only. The user decided it on 2026-12-13 (option A, on the advice of lsn-security). It is time-boxed: it is removed with the key at the end of the gate.
 - **Production**: one bucket per `Suite` for the database backups, not a prefix in a shared bucket, because each key can list the names of all the backups in a shared bucket. The rule is the amendment of 2026-12-13 to lsn-operator [ADR-0024](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0024-per-suite-isolation-of-external-data.md) (one bucket per `Suite` for the backups of the databases) and task D5 of lsn-operator [WP-0013](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0013-security-audit-hardening-plan.md).
+
+## From `v0.11`: a bucket for each database
+
+Read [Backups of the databases](https://github.com/startxfr/lsn-operator/blob/devel/docs/user-guide/upgrading.md#backups-of-the-databases) of the operator guide first; this section only says what changes for this note. It describes the guide at lsn-operator `473db86`, before `v0.11` is released.
+
+- **A new database names a bucket and nothing else.** `destinationPath` is `s3://<bucket>` with no path, and the operator adds nothing to it. A destination with a path is refused (the condition is `InfrastructureReady`, `IdentityReady` for the Keycloak database), and no PostgreSQL cluster is applied. The folder of the cluster is then inside the bucket: `<name>-postgresql/` for a `Suite`, `<platform>-keycloak-db/` for the Keycloak database (guide, `upgrading.md` lines 393 to 395). The shared lab backup bucket of this note therefore serves a database that already runs on `v0.10` and nothing new.
+- **The key is the isolation.** The operator does not look at who else uses a bucket (second amendment of 2026-12-13 to lsn-operator ADR-0024). It checks that the key of `credentialsSecretRef` opens the bucket, when the database is new and when its destination, its endpoint or the Secret changes; the failure reads `BackupBucketUnreachable`. One key per bucket is made by the cluster admin: the policy of the guide (`upgrading.md` lines 219 to 227) names that bucket only. [backup-iam-policy.json](backup-iam-policy.json) names the bucket the same way and adds four actions that the guide does not list (`s3:GetBucketLocation`, `s3:ListBucketMultipartUploads`, `s3:AbortMultipartUpload`, `s3:ListMultipartUploadParts`); whether the plugin needs them is not verified.
+- **Create the bucket before the `Suite`.** A bucket that is not there counts as a failed check, and the `Suite` waits before it asks again; the guide gives the wait and the budget of failed checks of a namespace (`upgrading.md` lines 311 and 317).
+- **A database that backs up under a prefix today keeps running** and keeps writing there. It shows the condition `BackupBucketShared` with the reason `BackupPrefix` until its backups are moved to a bucket of its own; the steps (create the bucket and the key, copy the tree, change `destinationPath` and the Secret, take a new backup, delete the old tree) are in the guide (`upgrading.md` lines 383 to 404).
 
 ## Checks
 
