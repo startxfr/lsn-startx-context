@@ -83,6 +83,16 @@ lsn_lab_want() {
   printf -v "$name" '%s' "$val"
 }
 
+# lsn_lab_identity: reads the AWS account id and the ARN of the caller into ACCOUNT and CALLER_ARN, prints nothing, keeps the aws error text to itself.
+# Call it before lsn_lab_mask_start and give both names to it: an AccessDenied message of aws carries the ARN of the caller.
+lsn_lab_identity() {
+  local id
+  command -v aws >/dev/null || lsn_lab_die "missing command: aws"
+  id=$(aws sts get-caller-identity --query '[Account,Arn]' --output text 2>/dev/null) || lsn_lab_die "no AWS access: aws sts get-caller-identity failed, set AWS_PROFILE and log in"
+  ACCOUNT=${id%%[[:space:]]*}; CALLER_ARN=${id#*[[:space:]]}
+  [[ $ACCOUNT =~ ^[0-9]{12}$ ]] || lsn_lab_die "the account id that aws returned is not 12 digits (the value is not shown)"
+}
+
 # lsn_lab_mask_start NAME...: from now on the output of the script (stdout and stderr) is filtered: the value of each NAME (BUCKETS: each bucket)
 # is replaced by <NAME>. The original stderr stays on fd 6 for a prompt (lsn_lab_prompt).
 lsn_lab_mask_start() {

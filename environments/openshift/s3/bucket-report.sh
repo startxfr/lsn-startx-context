@@ -18,8 +18,8 @@ if [ $# -gt 0 ]; then
   BUCKETS="$*"
 else lsn_lab_want BUCKETS; fi
 read -ra BUCKETS_LIST <<<"$BUCKETS"
-lsn_lab_mask_start BUCKETS REGION
-aws sts get-caller-identity --query '[Account,Arn]' --output text >/dev/null || { echo "no AWS access: set AWS_PROFILE" >&2; exit 1; }
+lsn_lab_identity
+lsn_lab_mask_start BUCKETS REGION ACCOUNT CALLER_ARN
 human() { python3 - "$1" <<'PY'
 import sys
 n = float(sys.argv[1] or 0)

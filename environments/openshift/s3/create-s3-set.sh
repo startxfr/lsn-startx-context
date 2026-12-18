@@ -49,7 +49,8 @@ COPY_FROM=${COPY_FROM:-}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$HERE/lab-env.sh"
 lsn_lab_want PREFIX "$SET"; lsn_lab_want IAMUSER "$SET"; lsn_lab_want POLICY "$SET"; lsn_lab_want REGION "$SET"
-lsn_lab_mask_start PREFIX IAMUSER POLICY REGION
+lsn_lab_identity
+lsn_lab_mask_start PREFIX IAMUSER POLICY REGION ACCOUNT CALLER_ARN
 LAB_SERVER=https://api.lsnsno.startx.fr:6443
 if [ "$SET" = demo ]; then
   # the demo set: the lab defaults only on the lab cluster; anywhere else the names must be given
@@ -121,8 +122,7 @@ if [ "$SET" = demo ] && [ "$CHECK" = 0 ] && [ "$DRY" = 0 ]; then
   if [ "${CONFIRM:-}" != yes ]; then lsn_lab_prompt "Type 'yes' to continue: "; read -r answer; [ "$answer" = yes ] || { echo "not confirmed" >&2; exit 1; }; fi
 fi
 say "Set '$SET': buckets $(for a in "${APPS[@]}"; do printf '%s ' "$(bucket $a)"; done)"
-ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
-aws sts get-caller-identity --query '[Account,Arn]' --output text
+ok "AWS credentials work (the account id and the ARN are not printed)"
 echo "   IAM user : $IAMUSER   managed policy: $POLICY   Secret: $NAMESPACE/$SECRET   cluster: $( [ -n "${KUBECONFIG:-}" ] && command -v oc >/dev/null && oc whoami --show-server 2>/dev/null || echo 'none (--no-secret)')"
 
 if [ "$CHECK" = 1 ]; then

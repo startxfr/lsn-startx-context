@@ -22,7 +22,8 @@ B_BACKUP="$(r zzb)-bk" U_BACKUP="$(r zzu)_bk" REG="zz-test-9"
 P_AIO="$(r zzp)-aio" U_AIO="$(r zzu)_aio" POL_AIO="$(r zzpol)_aio"
 P_DEMO="$(r zzp)-demo" U_DEMO="$(r zzu)_demo" POL_DEMO="$(r zzpol)_demo"
 B1="$(r zzr)-one" B2="$(r zzr)-two"
-all_values=("$B_BACKUP" "$U_BACKUP" "$REG" "$P_AIO" "$U_AIO" "$POL_AIO" "$P_DEMO" "$U_DEMO" "$POL_DEMO" "$B1" "$B2")
+ACCT="$(printf '%012d' "$((RANDOM * RANDOM + 100000000))")" CALLER="arn:aws:iam::$ACCT:user/$(r zzw)"
+all_values=("$ACCT" "$CALLER" "$B_BACKUP" "$U_BACKUP" "$REG" "$P_AIO" "$U_AIO" "$POL_AIO" "$P_DEMO" "$U_DEMO" "$POL_DEMO" "$B1" "$B2")
 
 home="$tmp/home"; mkdir -p "$home/.config/lsn" "$tmp/bin"
 log="$tmp/calls.log"; : >"$log"
@@ -31,7 +32,7 @@ cat >"$tmp/bin/aws" <<EOF
 #!/usr/bin/env bash
 echo "aws \$*" >>"$log"
 case "\$*" in
-  *get-caller-identity*) echo "000000000000 arn:stub" ;;
+  *get-caller-identity*) echo "$ACCT $CALLER" ;;
   *get-bucket-versioning*) echo Enabled ;;
   *list-objects-v2*) printf '0\t0\n' ;;
   *list-object-versions*) echo 0 ;;

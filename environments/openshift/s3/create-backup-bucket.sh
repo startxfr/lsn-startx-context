@@ -37,7 +37,8 @@ done
 source "$HERE/lab-env.sh"
 lsn_lab_want BUCKET; lsn_lab_want IAMUSER; lsn_lab_want REGION
 export AWS_REGION=$REGION AWS_DEFAULT_REGION=$REGION
-lsn_lab_mask_start BUCKET IAMUSER REGION
+lsn_lab_identity
+lsn_lab_mask_start BUCKET IAMUSER REGION ACCOUNT CALLER_ARN
 
 say() { printf '\033[1m== %s\033[0m\n' "$*"; }
 ok()  { printf '   ok: %s\n' "$*"; }
@@ -50,7 +51,7 @@ for f in backup-iam-policy.json bucket-policy.json encryption.json lifecycle.jso
 done
 
 say "AWS identity (the account that will own the bucket)"
-aws sts get-caller-identity --query '[Account,Arn]' --output text
+ok "AWS credentials work (the account id and the ARN are not printed)"
 echo "   bucket   : $BUCKET ($REGION)"
 echo "   IAM user : $IAMUSER"
 echo "   Secret   : $NAMESPACE/$SECRET (cluster: $KUBECONFIG)"
