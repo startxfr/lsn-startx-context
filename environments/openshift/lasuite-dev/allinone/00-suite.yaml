@@ -5,6 +5,7 @@
 # The dev Suites (`docs`, `drive`, `messages`, one realm each) stay as they are: SSO holds inside a Suite, never between Suites (ADR-0022).
 # The bucket names below are placeholders (<lab-...-bucket>): the real names are kept in the user's local file ~/.config/lsn/s3-lab.env, never in this repository.
 # Replace them in a copy before applying, and do not commit the copy. S3 notes: ../../s3/README.md.
+# Apply only after substituting the placeholders from your local file.
 apiVersion: lasuite.startx.fr/v1alpha1
 kind: Suite
 metadata:

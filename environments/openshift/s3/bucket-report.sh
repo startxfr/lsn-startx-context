@@ -3,19 +3,22 @@
 #
 # FOR THE PERSON WITH AWS ACCESS, run on your own workstation: Claude never runs it and never handles an AWS credential.
 #   AWS_PROFILE=<a profile that may list the buckets> ./bucket-report.sh [bucket ...]
-# Without arguments it reports the buckets of the lab: the three dev buckets (their Suites were retired on 2026-12-10), the set `aio`, the set `demo` and the backup bucket.
+# Without arguments it reports the buckets listed in BUCKETS (space separated), in the environment or in ~/.config/lsn/s3-lab.env (see lab-env.sh); no list is kept in this repository.
+# The names are never printed: the report shows <BUCKETS_1>, <BUCKETS_2>, ... in the order of the list (or <BUCKETS_n> for the arguments, which are given on the command line).
 # The size and the count are summed from `list-objects-v2` (a few LIST requests per thousand objects, no data transfer), with `--versions` counted separately when the bucket is versioned.
-# Environment: REGION [eu-north-1].
+# Environment: REGION, no default (environment or ~/.config/lsn/s3-lab.env).
 set -Eeuo pipefail
-REGION=${REGION:-eu-north-1}
-case ${1:-} in -h|--help) sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+case ${1:-} in -h|--help) sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 command -v aws >/dev/null || { echo "missing command: aws" >&2; exit 1; }
-if [ $# -gt 0 ]; then BUCKETS=("$@"); else
-  BUCKETS=(startx-lsnsno-docs startx-lsnsno-drive startx-lsnsno-messages
-           startx-lsnsno-aio-docs startx-lsnsno-aio-drive startx-lsnsno-aio-messages
-           startx-lsnsno-demo-docs startx-lsnsno-demo-drive startx-lsnsno-demo-messages
-           startx-lsnsno-backup)
-fi
+source "$HERE/lab-env.sh"
+lsn_lab_want REGION
+if [ $# -gt 0 ]; then
+  for b in "$@"; do [[ $b =~ $(lsn_lab_pattern BUCKET) ]] || { echo "ERROR: an argument is not a bucket name (the value is not shown)" >&2; exit 2; }; done
+  BUCKETS="$*"
+else lsn_lab_want BUCKETS; fi
+read -ra BUCKETS_LIST <<<"$BUCKETS"
+lsn_lab_mask_start BUCKETS REGION
 aws sts get-caller-identity --query '[Account,Arn]' --output text >/dev/null || { echo "no AWS access: set AWS_PROFILE" >&2; exit 1; }
 human() { python3 - "$1" <<'PY'
 import sys
@@ -27,7 +30,7 @@ PY
 }
 printf '%-34s %-10s %-11s %9s %12s  %s\n' BUCKET EXISTS VERSIONING OBJECTS SIZE NOTE
 total_objects=0; total_bytes=0
-for b in "${BUCKETS[@]}"; do
+for b in "${BUCKETS_LIST[@]}"; do
   if ! aws s3api head-bucket --bucket "$b" --region "$REGION" >/dev/null 2>&1; then
     printf '%-34s %-10s\n' "$b" "no/denied"; continue
   fi

@@ -14,18 +14,14 @@
 #     --dry-run   print the commands that would run, run none
 #     --no-secret create the bucket and the user, but do not create the Secret (use the console guide for it)
 # Environment (defaults in brackets):
-#   AWS_PROFILE   AWS CLI profile (the default profile)      BUCKET   [startx-lsnsno-backup]
-#   REGION        [eu-north-1], the region of the SNO        IAMUSER  [lsnsno-kc-backup]
-#   NAMESPACE     [lasuite-dev]                              SECRET   [lasuite-backup-s3]
+#   AWS_PROFILE   AWS CLI profile (the default profile)      NAMESPACE [lasuite-dev]      SECRET [lasuite-backup-s3]
+#   BUCKET, IAMUSER, REGION: no default. Give them in the environment or in ~/.config/lsn/s3-lab.env (template: s3-lab.env.template, see lab-env.sh).
+#   The names are never printed: the output shows <BUCKET> and <IAMUSER>.
 #   KUBECONFIG    always ~/.kube/lsnsno.kubeconfig; an exported KUBECONFIG is ignored; never ~/.kube/config
 set -euo pipefail
 
-BUCKET=${BUCKET:-startx-lsnsno-backup}
-REGION=${REGION:-eu-north-1}
-IAMUSER=${IAMUSER:-lsnsno-kc-backup}
 NAMESPACE=${NAMESPACE:-lasuite-dev}
 SECRET=${SECRET:-lasuite-backup-s3}
-export AWS_REGION=$REGION AWS_DEFAULT_REGION=$REGION
 export KUBECONFIG=$HOME/.kube/lsnsno.kubeconfig   # always the lab: an exported KUBECONFIG (another cluster in the same shell) is ignored
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
@@ -37,6 +33,11 @@ for a in "$@"; do
     *) echo "unknown option: $a (see --help)" >&2; exit 2 ;;
   esac
 done
+
+source "$HERE/lab-env.sh"
+lsn_lab_want BUCKET; lsn_lab_want IAMUSER; lsn_lab_want REGION
+export AWS_REGION=$REGION AWS_DEFAULT_REGION=$REGION
+lsn_lab_mask_start BUCKET IAMUSER REGION
 
 say() { printf '\033[1m== %s\033[0m\n' "$*"; }
 ok()  { printf '   ok: %s\n' "$*"; }

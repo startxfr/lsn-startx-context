@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Tests of lab-env.sh and of the four scripts that use it (create-backup-bucket.sh, create-s3-set.sh, bucket-report.sh, ../demo/scripts/demo.sh):
+# no default name, the local file is checked and never evaluated, a value is checked before any aws call and never printed.
+# Every name is made up at run time; `aws` and `oc` are stubs that only write their arguments to a log file. Nothing runs against AWS or a cluster.
+# Usage: environments/openshift/s3/lab-env-test.sh
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/lab-env-test.XXXXXX")"
+trap '[[ -n "${KEEP:-}" ]] || rm -rf "$tmp"' EXIT
+fails=0 out="" rc=0
+
+pass() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fails=$((fails + 1)); }
+want_rc() { [[ "$rc" == "$1" ]] && pass "exit $1: $2" || bad "$2 (exit $rc, want $1)"; }
+refused() { [[ "$rc" != 0 ]] && pass "refused: $1" || bad "$1 (it went through)"; }
+has() { grep -qF -- "$1" <<<"$out" && pass "$2" || bad "$2 (no \"$1\")"; }
+hasnt() { grep -qF -- "$1" <<<"$out" && bad "$2 (found a value)" || pass "$2"; }
+r() { printf '%s%s' "$1" "$RANDOM$RANDOM"; }   # a made-up name
+
+# made-up names
+B_BACKUP="$(r zzb)-bk" U_BACKUP="$(r zzu)_bk" REG="zz-test-9"
+P_AIO="$(r zzp)-aio" U_AIO="$(r zzu)_aio" POL_AIO="$(r zzpol)_aio"
+P_DEMO="$(r zzp)-demo" U_DEMO="$(r zzu)_demo" POL_DEMO="$(r zzpol)_demo"
+B1="$(r zzr)-one" B2="$(r zzr)-two"
+all_values=("$B_BACKUP" "$U_BACKUP" "$REG" "$P_AIO" "$U_AIO" "$POL_AIO" "$P_DEMO" "$U_DEMO" "$POL_DEMO" "$B1" "$B2")
+
+home="$tmp/home"; mkdir -p "$home/.config/lsn" "$tmp/bin"
+log="$tmp/calls.log"; : >"$log"
+# stubs: the arguments go to the log file and to stdout (so that the filter of the script is exercised), never anywhere else
+cat >"$tmp/bin/aws" <<EOF
+#!/usr/bin/env bash
+echo "aws \$*" >>"$log"
+case "\$*" in
+  *get-caller-identity*) echo "000000000000 arn:stub" ;;
+  *get-bucket-versioning*) echo Enabled ;;
+  *list-objects-v2*) printf '0\t0\n' ;;
+  *list-object-versions*) echo 0 ;;
+  *) echo "stub aws \$*" ;;
+esac
+exit 0
+EOF
+cat >"$tmp/bin/oc" <<EOF
+#!/usr/bin/env bash
+echo "oc \$*" >>"$log"
+case "\$*" in *"whoami --show-server"*) echo "https://stub.invalid:6443";; esac
+exit 0
+EOF
+chmod +x "$tmp/bin/aws" "$tmp/bin/oc"
+
+envfile="$home/.config/lsn/s3-lab.env"
+write_env() {  # write_env <content>: a good file, mode 600
+  rm -f "$envfile"; printf '%s\n' "$1" >"$envfile"; chmod 600 "$envfile"
+}
+good_env="REGION=$REG
+BUCKET=$B_BACKUP
+IAMUSER=$U_BACKUP
+AIO_PREFIX=$P_AIO
+AIO_IAMUSER=$U_AIO
+AIO_POLICY=$POL_AIO
+DEMO_PREFIX=$P_DEMO
+DEMO_IAMUSER=$U_DEMO
+DEMO_POLICY=$POL_DEMO
+BUCKETS=$B1 $B2"
+run() {  # run <script> [args]: clean environment, HOME in the temp folder, the stubs first in PATH
+  : >"$log"
+  out="$(env -i HOME="$home" PATH="$tmp/bin:/usr/bin:/bin" TERM=dumb "$@" 2>&1)"; rc=$?
+}
+run_env() {  # run_env VAR=value ... -- <script> [args]
+  local vars=(); while [ "$1" != -- ]; do vars+=("$1"); shift; done; shift
+  : >"$log"
+  out="$(env -i HOME="$home" PATH="$tmp/bin:/usr/bin:/bin" TERM=dumb "${vars[@]}" "$@" 2>&1)"; rc=$?
+}
+no_value_in_output() { local v; for v in "${all_values[@]}"; do hasnt "$v" "$1: a value is not in the output"; done; }
+no_aws_call() { [ ! -s "$log" ] && pass "$1: no aws or oc call was made" || bad "$1: aws or oc was called"; }
+
+backup="$here/create-backup-bucket.sh" set="$here/create-s3-set.sh" report="$here/bucket-report.sh" demo="$here/../demo/scripts/demo.sh"
+
+# 1. help needs no value
+run "$backup" --help; want_rc 0 "create-backup-bucket.sh --help works with no file and no value"
+run "$set" aio --help; want_rc 0 "create-s3-set.sh aio --help works with no file and no value"
+run "$report" --help; want_rc 0 "bucket-report.sh --help works with no file and no value"
+run "$demo" status --help; want_rc 0 "demo.sh status --help works with no file and no value"
+
+# 2. no default: nothing in the environment and no file
+rm -f "$envfile"
+run "$backup" --dry-run; refused "create-backup-bucket.sh with no value"; has "BUCKET" "it names the variable"; no_aws_call "no value"
+run "$set" aio --dry-run --no-secret; refused "create-s3-set.sh aio with no value"; has "PREFIX" "it names the variable"; no_aws_call "no value (set)"
+run "$report"; refused "bucket-report.sh with no value"; no_aws_call "no value (report)"
+run "$demo" status; refused "demo.sh with no value"; has "PREFIX" "it names the variable"
+
+# 3. a good file: the dry run works, the real value reaches aws, and no value is printed
+write_env "$good_env"
+run "$backup" --dry-run; want_rc 0 "create-backup-bucket.sh --dry-run with a good file"
+no_value_in_output "backup dry run"; has "<BUCKET>" "the bucket is shown as <BUCKET>"; has "<IAMUSER>" "the IAM user is shown as <IAMUSER>"
+grep -qF -- "$B_BACKUP" "$log" && pass "the real bucket reached the aws call" || bad "the aws call did not receive the bucket"
+run "$set" aio --dry-run --no-secret; want_rc 0 "create-s3-set.sh aio --dry-run --no-secret"
+no_value_in_output "set aio dry run"; has "<PREFIX>" "the prefix is shown as <PREFIX>"
+grep -qF -- "$P_AIO-docs" "$log" && pass "the aio prefix (qualified key) reached the aws call" || bad "the qualified AIO_PREFIX was not used"
+grep -qF -- "$P_DEMO" "$log" && bad "the demo prefix leaked into the aio set" || pass "the demo prefix is not used for the aio set"
+run "$report"; want_rc 0 "bucket-report.sh with BUCKETS in the file"
+no_value_in_output "report"; has "<BUCKETS_1>" "the first bucket is shown as <BUCKETS_1>"
+run "$report" "$B1"; want_rc 0 "bucket-report.sh with a bucket as argument"; no_value_in_output "report with an argument"
+run "$report" 'Bad_Name'; refused "bucket-report.sh with an argument that is not a bucket name"; no_aws_call "bad argument"; hasnt "Bad_Name" "the bad argument is not echoed"
+
+# 4. the environment wins over the file; a trace does not print a value
+B_ENV="$(r zze)-env"
+run_env "BUCKET=$B_ENV" -- "$backup" --dry-run; want_rc 0 "a value in the environment"
+grep -qF -- "$B_ENV" "$log" && ! grep -qF -- "$B_BACKUP" "$log" && pass "the environment wins over the file" || bad "the environment did not win"
+out="$(env -i HOME="$home" PATH="$tmp/bin:/usr/bin:/bin" TERM=dumb bash -x "$backup" --dry-run 2>&1)"; rc=$?
+want_rc 0 "create-backup-bucket.sh under bash -x"; no_value_in_output "bash -x"
+
+# 5. the file is refused when it is not safe
+write_env "$good_env"; chmod 660 "$envfile"
+run "$backup" --dry-run; refused "a file writable by the group"; no_aws_call "group-writable file"; no_value_in_output "group-writable file"
+chmod 602 "$envfile"; run "$backup" --dry-run; refused "a file writable by others"; no_aws_call "other-writable file"
+chmod 640 "$envfile"; run "$backup" --dry-run; want_rc 0 "a file readable by the group but not writable is accepted"
+rm -f "$envfile"; write_env "$good_env"; mv "$envfile" "$tmp/real.env"; ln -s "$tmp/real.env" "$envfile"
+run "$backup" --dry-run; refused "a link"; no_aws_call "link"
+rm -f "$envfile"
+# the owner check, with an `id` that answers another user (a good file cannot be made foreign without root)
+mkdir -p "$tmp/bin2"; printf '#!/usr/bin/env bash\necho 424242\n' >"$tmp/bin2/id"; chmod +x "$tmp/bin2/id"
+write_env "$good_env"
+run_env "PATH=$tmp/bin2:$tmp/bin:/usr/bin:/bin" -- "$backup" --dry-run; refused "a file that the user running the script does not own"; no_aws_call "foreign owner"
+run "$backup" --dry-run; want_rc 0 "the same good file is accepted by its owner"
+if [ "$(id -u)" != 0 ] && [ -f /etc/hostname ] && [ "$(stat -c %u /etc/hostname)" != "$(id -u)" ]; then
+  run_env "LSN_S3_LAB_ENV=/etc/hostname" -- "$backup" --dry-run; refused "a file that another user owns"; no_aws_call "foreign file"
+else echo "skip a file that another user owns (no foreign file to point at)"; fi
+
+# 6. a value that is not valid is refused by name, before any call, and never shown; nothing is evaluated
+bad_values=('Bad_Name!' 'UPPERZq' 'Zq9' "x\$(touch $tmp/pwned)" "x;touch $tmp/pwned2" 'a b')
+for v in "${bad_values[@]}"; do
+  write_env "REGION=$REG
+BUCKET=$v
+IAMUSER=$U_BACKUP"
+  run "$backup" --dry-run; refused "an invalid bucket value"; no_aws_call "invalid bucket value"
+  has "BUCKET" "the message names the variable"
+  grep -qF -- "$v" <<<"$out" && bad "the invalid value was echoed" || pass "the invalid value is not echoed"
+done
+[ ! -e "$tmp/pwned" ] && [ ! -e "$tmp/pwned2" ] && pass "no value was evaluated" || bad "a value was evaluated"
+write_env "REGION=$REG
+BUCKET=$B_BACKUP
+IAMUSER=bad user"; run "$backup" --dry-run; refused "an IAM user with a space"
+write_env "REGION=Not-A-Region
+BUCKET=$B_BACKUP
+IAMUSER=$U_BACKUP"; run "$backup" --dry-run; refused "an invalid region"
+write_env "REGION=$REG
+BUCKET=<lab-backup-bucket>
+IAMUSER=$U_BACKUP"; run "$backup" --dry-run; refused "a placeholder left in the file"; has "BUCKET" "the message names the variable"
+write_env "$good_env
+export FOO=1"; run "$backup" --dry-run; refused "a line that is not KEY=VALUE"
+write_env "$good_env
+UNKNOWN_NAME=1"; run "$backup" --dry-run; refused "a key that is not known"
+write_env "$good_env
+BUCKET=\$(touch $tmp/pwned3)"; run "$backup" --dry-run; [ ! -e "$tmp/pwned3" ] && pass "a repeated key with a command is not run" || bad "a command was run"
+
+# 7. the repository holds no default name
+if grep -rIlE 'startx-lsn''sno|lsn''sno-[a-z]' "$here" "$here/../demo/scripts" >/dev/null 2>&1; then bad "a lab name is still in these folders"; else pass "no lab name is left in the S3 and demo folders"; fi
+
+((fails == 0)) && echo "all passed" || { echo "$fails failed"; exit 1; }

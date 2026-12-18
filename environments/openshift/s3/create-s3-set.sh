@@ -11,23 +11,23 @@
 #     --dry-run      print the commands that would run, run none
 #     --secret-only  do not touch AWS buckets or IAM: only (re)create the Secret in the namespace (use it once the namespace exists)
 #     --no-secret    buckets and IAM only
-#     --rotate       replace the access key of the user (new key stored first, old keys deleted after): for `demo`, and for `aio` when `lsnsno-s3` already has two keys (AWS allows two) -
+#     --rotate       replace the access key of the user (new key stored first, old keys deleted after): for `demo`, and for `aio` when the shared IAM user already has two keys (AWS allows two) -
 #                    then the OLDEST key of that shared user is deleted, check first what still uses it
 #     --new-key      aio only: create a new key even when COPY_FROM is set
-# What each set is (change with the variables below):
-#   aio   buckets startx-lsnsno-aio-{docs,drive,messages}; IAM user `lsnsno-s3` (the existing one of the dev buckets, it must exist) with ONE managed
-#         policy startx-lsnsno-aio-access (the three inline policies of the dev buckets leave no room for three more under the 2048-character limit);
+# What each set is:
+#   aio   buckets PREFIX-{docs,drive,messages}; the IAM user IAMUSER (the existing one of the dev buckets, it must exist) with ONE managed
+#         policy POLICY (the three inline policies of the dev buckets leave no room for three more under the 2048-character limit);
 #         CORS (PUT) for https://drive-aio.<DOMAIN> and https://messages-aio.<DOMAIN>; Secret `lasuite-s3` in `lasuite-dev-allinone`, with a NEW access key of
-#         `lsnsno-s3` (the default since 2026-12-10, when the namespace that held the old Secret was retired: a user has two keys at most, see --rotate). With COPY_FROM=<namespace>
+#         that user (the default since 2026-12-10, when the namespace that held the old Secret was retired: a user has two keys at most, see --rotate). With COPY_FROM=<namespace>
 #         set, the Secret is COPIED from the one of that namespace instead (the same user, so the same key); --new-key forces a new key even then.
-#   demo  buckets startx-lsnsno-demo-{docs,drive,messages}; its own IAM user `lsnsno-s3-demo` (created) with the managed policy
-#         startx-lsnsno-demo-access; CORS for https://drive-demo.<DOMAIN> and https://messages-demo.<DOMAIN>; Secret `lasuite-s3` in `lasuite-demo-suite`
-#         with a NEW key of that user.
-# Environment (defaults in brackets): REGION [eu-north-1]  DOMAIN [apps.lsnsno.startx.fr]  KUBECONFIG [`aio`: always ~/.kube/lsnsno.kubeconfig, an exported one is ignored; `demo`: the cluster of the demo, set explicitly]
-#   PREFIX, IAMUSER, NAMESPACE, COPY_FROM (namespace to copy the aio Secret from, [none: a new key]) can be overridden.
-#   The lab defaults (PREFIX startx-lsnsno-demo, DOMAIN apps.lsnsno.startx.fr, KUBECONFIG) are for the STARTX lab only. S3 bucket names are global to AWS: for `demo` on any other
-#   cluster, PREFIX (a name nobody else uses), DOMAIN (the router wildcard domain of the cluster) and KUBECONFIG must be set explicitly, and the script prints them and asks for
-#   confirmation (CONFIRM=yes to skip). `demo` uses the lab defaults only when KUBECONFIG points at the lab cluster (https://api.lsnsno.startx.fr:6443).
+#   demo  buckets PREFIX-{docs,drive,messages}; its own IAM user IAMUSER (created) with the managed policy POLICY; CORS for https://drive-demo.<DOMAIN>
+#         and https://messages-demo.<DOMAIN>; Secret `lasuite-s3` in `lasuite-demo-suite` with a NEW key of that user.
+# Environment: PREFIX, IAMUSER, POLICY and REGION have NO default: give them in the environment or in ~/.config/lsn/s3-lab.env (template: s3-lab.env.template, see lab-env.sh);
+#   for a set the qualified name is read first (AIO_PREFIX, DEMO_IAMUSER, ...). The names are never printed: the output shows <PREFIX>, <IAMUSER>, <POLICY>, <REGION>.
+#   DOMAIN [apps.lsnsno.startx.fr, on the lab cluster only]  KUBECONFIG [`aio`: always ~/.kube/lsnsno.kubeconfig, an exported one is ignored; `demo`: the cluster of the demo, set explicitly]
+#   NAMESPACE and COPY_FROM (namespace to copy the aio Secret from, [none: a new key]) can be overridden.
+#   S3 bucket names are global to AWS: for `demo` on any other cluster, DOMAIN (the router wildcard domain of the cluster) and KUBECONFIG must be set explicitly, and the script prints the plan and asks for
+#   confirmation (CONFIRM=yes to skip). `demo` uses the lab domain only when KUBECONFIG points at the lab cluster (https://api.lsnsno.startx.fr:6443).
 set -Eeuo pipefail
 trap 'echo "FAILED (exit $?) at line $LINENO: $BASH_COMMAND" >&2' ERR
 
@@ -41,34 +41,36 @@ for a in "$@"; do
   esac
 done
 case $SET in
-  aio)  PREFIX=${PREFIX:-startx-lsnsno-aio};  IAMUSER=${IAMUSER:-lsnsno-s3};      CREATEUSER=0; NAMESPACE=${NAMESPACE:-lasuite-dev-allinone}; HOSTSUFFIX=aio ;;
-  demo) PREFIX=${PREFIX:-};                   IAMUSER=${IAMUSER:-lsnsno-s3-demo}; CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-demo-suite};   HOSTSUFFIX=demo ;;
+  aio)  CREATEUSER=0; NAMESPACE=${NAMESPACE:-lasuite-dev-allinone}; HOSTSUFFIX=aio ;;
+  demo) CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-demo-suite};   HOSTSUFFIX=demo ;;
   *) echo "usage: $0 aio|demo [--check|--dry-run|--secret-only|--no-secret|--rotate|--new-key]" >&2; exit 2 ;;
 esac
-REGION=${REGION:-eu-north-1}; COPY_FROM=${COPY_FROM:-}
+COPY_FROM=${COPY_FROM:-}
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$HERE/lab-env.sh"
+lsn_lab_want PREFIX "$SET"; lsn_lab_want IAMUSER "$SET"; lsn_lab_want POLICY "$SET"; lsn_lab_want REGION "$SET"
+lsn_lab_mask_start PREFIX IAMUSER POLICY REGION
 LAB_SERVER=https://api.lsnsno.startx.fr:6443
 if [ "$SET" = demo ]; then
   # the demo set: the lab defaults only on the lab cluster; anywhere else the names must be given
   lab=no
   if [ -n "${KUBECONFIG:-}" ] && command -v oc >/dev/null 2>&1 && [ "$(KUBECONFIG=$KUBECONFIG oc whoami --show-server 2>/dev/null)" = "$LAB_SERVER" ]; then lab=yes; fi
-  if [ -z "$PREFIX" ] || [ -z "${DOMAIN:-}" ]; then
-    if [ "$lab" = yes ]; then PREFIX=${PREFIX:-startx-lsnsno-demo}; DOMAIN=${DOMAIN:-apps.lsnsno.startx.fr}
+  if [ -z "${DOMAIN:-}" ]; then
+    if [ "$lab" = yes ]; then DOMAIN=apps.lsnsno.startx.fr
     else
-      echo "The set 'demo' needs PREFIX and DOMAIN, because this cluster is not the STARTX lab (or KUBECONFIG is not set):" >&2
-      echo "  PREFIX  the bucket prefix: S3 bucket names are global to AWS, take a name nobody else uses (the buckets are PREFIX-docs, PREFIX-drive, PREFIX-messages)" >&2
+      echo "The set 'demo' needs DOMAIN, because this cluster is not the STARTX lab (or KUBECONFIG is not set):" >&2
       echo "  DOMAIN  the router wildcard domain of the cluster, for the CORS origins (oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')" >&2
       echo "  KUBECONFIG  the cluster of the demo, for the Secret" >&2
-      echo "Example:  PREFIX=acme-demo DOMAIN=apps.example.com KUBECONFIG=~/.kube/demo AWS_PROFILE=... $0 demo" >&2; exit 2
+      echo "Example:  DOMAIN=apps.example.com KUBECONFIG=~/.kube/demo AWS_PROFILE=... $0 demo" >&2; exit 2
     fi
   fi
 else
   DOMAIN=${DOMAIN:-apps.lsnsno.startx.fr}
 fi
-POLICY="startx-lsnsno-$SET-access"; SECRET=lasuite-s3
+SECRET=lasuite-s3
 APPS=(docs drive messages)
 export AWS_REGION=$REGION AWS_DEFAULT_REGION=$REGION
 if [ "$SET" = aio ]; then export KUBECONFIG=$HOME/.kube/lsnsno.kubeconfig; fi   # aio is the lab: an exported KUBECONFIG (another cluster) is ignored
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 say() { printf '\033[1m== %s\033[0m\n' "$*"; }
 ok()  { printf '   ok: %s\n' "$*"; }
@@ -115,8 +117,8 @@ if [ "$NOSECRET" = 0 ] && command -v oc >/dev/null && [ -n "${KUBECONFIG:-}" ]; 
 if [ "$SET" = demo ] && [ "$CHECK" = 0 ] && [ "$DRY" = 0 ]; then
   echo "About to create, for the set 'demo':"
   echo "   buckets  $PREFIX-docs, $PREFIX-drive, $PREFIX-messages  ($REGION)   CORS origins  https://drive-demo.$DOMAIN and https://messages-demo.$DOMAIN"
-  echo "   IAM user $IAMUSER with the managed policy startx-lsnsno-demo-access, Secret lasuite-s3 in $NAMESPACE of $( [ -n "${KUBECONFIG:-}" ] && oc whoami --show-server 2>/dev/null || echo 'no cluster (--no-secret)')"
-  if [ "${CONFIRM:-}" != yes ]; then read -r -p "Type 'yes' to continue: " answer; [ "$answer" = yes ] || { echo "not confirmed" >&2; exit 1; }; fi
+  echo "   IAM user $IAMUSER with the managed policy $POLICY, Secret lasuite-s3 in $NAMESPACE of $( [ -n "${KUBECONFIG:-}" ] && oc whoami --show-server 2>/dev/null || echo 'no cluster (--no-secret)')"
+  if [ "${CONFIRM:-}" != yes ]; then lsn_lab_prompt "Type 'yes' to continue: "; read -r answer; [ "$answer" = yes ] || { echo "not confirmed" >&2; exit 1; }; fi
 fi
 say "Set '$SET': buckets $(for a in "${APPS[@]}"; do printf '%s ' "$(bucket $a)"; done)"
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)

@@ -119,6 +119,7 @@ guards-test: ## Test the push guard, lsn-preflight.sh, the hooks, the list of up
 	"$(SCRIPTS)/lsn-hooks-test.sh"
 	"$(SCRIPTS)/lsn-upstream-orgs-test.sh"
 	"$(SCRIPTS)/lsn-progress-test.sh"
+	"$(ROOT)/environments/openshift/s3/lab-env-test.sh"
 
 check: ## Syntax-check every script (and shellcheck them when it is installed)
 	@for f in "$(SCRIPTS)"/*.sh "$(SCRIPTS)"/hooks/*.sh; do bash -n "$$f" || exit 1; done
