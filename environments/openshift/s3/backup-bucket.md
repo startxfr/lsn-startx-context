@@ -8,8 +8,8 @@ consoles (the GUI guide below).
 
 | Object | Name (change it with the variables of the script) | Why |
 |---|---|---|
-| bucket | `startx-lsnsno-backup`, region `eu-north-1` (the SNO's) | private, ACLs disabled, encrypted (SSE-S3), HTTPS and TLS 1.2 only. The Keycloak database first, other databases later; on `v0.10` one folder per cluster, see [From `v0.11`](#from-v011-a-bucket-for-each-database) |
-| IAM user | `lsnsno-kc-backup`, no console access | its single inline policy names this bucket only ([backup-iam-policy.json](backup-iam-policy.json)); it is not `lsnsno-s3` because that user already carries three bucket policies and IAM inline policies share a 2048-character limit, and a backup key should not open the app buckets |
+| bucket | `<lab-backup-bucket>`, in the lab region (the SNO's) | private, ACLs disabled, encrypted (SSE-S3), HTTPS and TLS 1.2 only. The Keycloak database first, other databases later; on `v0.10` one folder per cluster, see [From `v0.11`](#from-v011-a-bucket-for-each-database) |
+| IAM user | `<lab-backup-iam-user>`, no console access | its single inline policy names this bucket only ([backup-iam-policy.json](backup-iam-policy.json)); it is not `<lab-app-iam-user>` because that user already carries three bucket policies and IAM inline policies share a 2048-character limit, and a backup key should not open the app buckets |
 | Secret | `lasuite-backup-s3` in the namespace `lasuite-dev` | the keys `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, the layout that `spec.identity.keycloak.database.backup.credentialsSecretRef` of lsn-operator expects. The bucket and the region are not secret: they are written in the backup settings, not here |
 
 ## Option A: the script
@@ -34,7 +34,7 @@ Console labels move a little between AWS releases; the settings matter, not the 
 
 **1. Create the bucket** (AWS console, S3, *Create bucket*)
 
-- *General purpose*, name `startx-lsnsno-backup`, region **Europe (Stockholm) eu-north-1**.
+- *General purpose*, name `<lab-backup-bucket>`, the lab region (the SNO's).
 - *Object Ownership*: **ACLs disabled (recommended)**.
 - *Block Public Access*: **Block all public access** (the four boxes ticked).
 - *Bucket Versioning*: **Enable** (the lab bucket was created with it off; the user enabled it on 2026-12-12, see the second lifecycle rule of step 3). *Default encryption*: **SSE-S3**, bucket key disabled. Create the bucket.
@@ -56,8 +56,8 @@ Do **not** add an expiry rule for the backups themselves: the backup tool delete
 
 **4. IAM user and policy** (IAM, *Users*, *Create user*)
 
-- User name `lsnsno-kc-backup`, **no** console access, no group, no managed policy. A second user, for the upgrade test only (prefix `upgrade-test/`), was created the same way on 2026-12-12; its name and key stay in the user's local secrets, not here.
-- Open the user, *Add permissions*, *Create inline policy*, *JSON*, paste the policy below with `BUCKET` replaced (or [backup-iam-policy.json](backup-iam-policy.json)), name it `startx-lsnsno-backup-access`.
+- User name `<lab-backup-iam-user>`, **no** console access, no group, no managed policy. A second user, for the upgrade test only (prefix `upgrade-test/`), was created the same way on 2026-12-12; its name and key stay in the user's local secrets, not here.
+- Open the user, *Add permissions*, *Create inline policy*, *JSON*, paste the policy below with `BUCKET` replaced (or [backup-iam-policy.json](backup-iam-policy.json)), name it `<lab-backup-policy>`.
 
 ```json
 {"Version":"2012-10-17","Statement":[

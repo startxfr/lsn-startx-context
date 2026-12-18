@@ -114,8 +114,8 @@ Plan for the internal door of the Docs chart (or an equivalent) in the WOPI work
 
 ## S3 on the real AWS bucket (2026-12-09)
 
-First end-to-end proof of the S3 baseline of [WP-0003](WP-0003-openshift-platform-baseline.md) with an application: namespace `lsn-drive-test`, the real bucket `startx-lsnsno-drive`
-(AWS `eu-north-1`, ACLs disabled, Block Public Access on, CORS PUT), credentials of the IAM user `lsnsno-s3` in a Secret `lasuite-s3` that **the user created** from their local files
+First end-to-end proof of the S3 baseline of [WP-0003](WP-0003-openshift-platform-baseline.md) with an application: namespace `lsn-drive-test`, the real bucket `<lab-dev-drive-bucket>`
+(in the lab region, ACLs disabled, Block Public Access on, CORS PUT), credentials of the IAM user `<lab-app-iam-user>` in a Secret `lasuite-s3` that **the user created** from their local files
 (I read only its key names). Run from the backend pod; every object created was deleted, the bucket is empty afterwards.
 
 | Check | Result |

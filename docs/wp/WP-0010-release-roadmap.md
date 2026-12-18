@@ -68,7 +68,8 @@ Lab namespaces, as they already appear in this repository: `lasuite-dev` (the pl
 5. **The S3 services**: if the platform sets `spec.allowedS3Endpoints`, it must name AWS S3 too; unset, only AWS is allowed for the backups (lines 257 to 264). The lab buckets must exist before the `Suite` that uses them (line 311). See [../../environments/openshift/s3/README.md](../../environments/openshift/s3/README.md).
 6. **A database backup, if one is wanted on the lab**: a new database names a bucket of its own and no path ([../../environments/openshift/s3/backup-bucket.md](../../environments/openshift/s3/backup-bucket.md), section "From `v0.11`"). The upgrade-test `Suite` was a `v0.10` record and is not to be applied as it stands.
 7. **The values of the lab `Suite`s** against the allowed keys of the suite release (`ValueNotAllowed`, [ADR-0029](https://github.com/startxfr/lsn-operator/blob/devel/docs/adr/ADR-0029-allowlist-of-user-values-in-the-suite-release.md)): a value that is not allowed is ignored and the app keeps running, per the troubleshooting page. Not compared yet.
-8. **D1** (Keycloak over HTTPS and its ADR): to add here when D1 lands in lsn-operator `devel`.
+8. **New buckets, retire the old shared one** (decision of the user, 2026-12-18): the lab moves to a bucket per database anyway, so the new buckets get names that appear in no repository (the real names stay in the user's local file `~/.config/lsn/s3-lab.env`, read by the lab S3 scripts, see [../../environments/openshift/s3/README.md](../../environments/openshift/s3/README.md)), and the old shared backup bucket is retired. This cluster and AWS step belongs to the user and lsn-main; the guide says how an old prefix is moved (`upgrading.md` lines 383 to 404).
+9. **D1** (Keycloak over HTTPS and its ADR): to add here when D1 lands in lsn-operator `devel`.
 
 ## Tasks
 

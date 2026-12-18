@@ -19,8 +19,8 @@ suite release (hosts, connections, the CA of the database, the STARTX backend im
 
 ## Before applying
 
-1. **The S3 set `aio`**, by the person with AWS access: `environments/openshift/s3/create-s3-set.sh aio` (the buckets `startx-lsnsno-aio-docs`, `-drive`, `-messages`, their CORS for the `*-aio` hosts,
-   the managed policy on `lsnsno-s3`) and the Secret `lasuite-s3` in this namespace. It exists and is never deleted: **never delete this namespace**.
+1. **The S3 set `aio`**, by the person with AWS access: `environments/openshift/s3/create-s3-set.sh aio` (the buckets `<lab-aio-docs-bucket>`, `-drive`, `-messages`, their CORS for the `*-aio` hosts,
+   the managed policy on `<lab-app-iam-user>`) and the Secret `lasuite-s3` in this namespace. It exists and is never deleted: **never delete this namespace**.
 2. **lsn-operator `v0.7`** on the SNO, and the cleanup of the hand installs of [../v0.7-gate.md](../v0.7-gate.md) (step 3: uninstall the Drive and Messages releases, delete the hand `Docs`).
    On `v0.7` a hand-made `Docs`, `Drive` or `Messages` of the same name gives `AppConflict`: the Suite never takes an object it did not create.
 3. `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell only.

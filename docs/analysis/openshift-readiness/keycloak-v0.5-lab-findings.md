@@ -91,7 +91,7 @@ for `spec.unsupported.podTemplate` for the external database mode. The point to 
 
 ## 4. T4: the S3 backup of the Keycloak database, spike stopped (2026-12-09)
 
-The user created the bucket `startx-lsnsno-backup`, the IAM user `lsnsno-kc-backup` and the Secret `lasuite-dev/lasuite-backup-s3` with
+The user created the bucket `<lab-backup-bucket>`, the IAM user `<lab-backup-iam-user>` and the Secret `lasuite-dev/lasuite-backup-s3` with
 [create-backup-bucket.sh](../../../environments/openshift/s3/backup-bucket.md); the check passed (public access blocked, AES256, BucketOwnerEnforced, one policy, one active key, the two key names in the Secret).
 The backup itself was **deferred to `v0.8`, with the other CloudNativePG backups (user decision, 2026-12-09)**; this is what the spike found before it stopped, so that `v0.8` starts from it.
 

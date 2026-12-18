@@ -10,7 +10,7 @@ since the **v0.7 gate** ([v0.7-gate.md](v0.7-gate.md), run on 2026-12-10) and no
 | `lasuite-dev` | the `SuitePlatform` `dev`; the RHBK operator by hand; the Keycloak `dev-keycloak`, its CNPG cluster `dev-keycloak-db` and the realm `allinone` (host `auth-dev`) are run by lsn-operator since the v0.5 gate (the realms `docs`, `drive`, `messages` went with their `Suite`s); the shared OpenSearch `dev-opensearch` | [keycloak/](keycloak/README.md) |
 | `lasuite-dev-allinone` | the all-in-one `Suite` `allinone`: Docs, Drive and Messages in one realm (hosts `*-aio`), for the single sign-on and the global logout | [allinone/](allinone/README.md) |
 
-Hosts are under `apps.lsnsno.startx.fr`. S3: the three lab buckets and the IAM user `lsnsno-s3` of [../s3/](../s3/README.md), the Secret `lasuite-s3` copied by the user into the app namespace (`lasuite-dev-allinone` uses the buckets of the set `aio`, [../s3/s3-sets.md](../s3/s3-sets.md)).
+Hosts are under `apps.lsnsno.startx.fr`. S3: the three lab buckets and the IAM user `<lab-app-iam-user>` of [../s3/](../s3/README.md), the Secret `lasuite-s3` copied by the user into the app namespace (`lasuite-dev-allinone` uses the buckets of the set `aio`, [../s3/s3-sets.md](../s3/s3-sets.md)).
 `retired-test-beds/` is the record of the old lab (`lsn-docs-test`, `lsn-drive-test`, `lsn-messages-test`, `lsn-kc-test`, `lsn-kc-pg`, `lasuite-prod`): the scripts there name namespaces that no longer exist.
 `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell of the work only, never `~/.kube/config`.
 
@@ -57,14 +57,14 @@ The user decided on 2026-12-09 to leave the leader-election timings of lsn-opera
 
 ## Morning checklist for the person with AWS and cluster-admin access (steps 1 to 4 done on 2026-12-09, kept as the record of what was needed)
 
-1. **AWS, once** (the profile that created the buckets): give `lsnsno-s3` the right to read the CORS of the buckets, which lsn-operator checks. Today `s3:GetBucketCORS` is denied on the three buckets:
+1. **AWS, once** (the profile that created the buckets): give `<lab-app-iam-user>` the right to read the CORS of the buckets, which lsn-operator checks. Today `s3:GetBucketCORS` is denied on the three buckets:
 
    ```bash
    export AWS_PROFILE=PROFILE AWS_REGION=eu-north-1
    cd environments/openshift/s3
    for APP in docs drive messages; do
-     B="startx-lsnsno-$APP"
-     aws iam put-user-policy --user-name lsnsno-s3 --policy-name "$B-access" --policy-document "$(sed "s/__BUCKET__/$B/g" iam-policy.json)"
+     B="$DEV_PREFIX-$APP"   # DEV_PREFIX: the common prefix of the lab dev buckets, from the local file of the user
+     aws iam put-user-policy --user-name <lab-app-iam-user> --policy-name "$B-access" --policy-document "$(sed "s/__BUCKET__/$B/g" iam-policy.json)"
    done
    ```
 

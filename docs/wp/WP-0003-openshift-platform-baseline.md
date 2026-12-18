@@ -40,9 +40,9 @@ tested on an OCP 4.22 SNO cluster. The compact 3-node cluster and OKD are in
 - [x] Find the S3 for SNO: a customer-like external S3 reachable from browsers, with its Route, TLS and CORS.
       Amazon S3, one bucket per app (docs, drive, messages) with CORS where browsers upload: TLS is native and no Route is needed.
       Package in [environments/openshift/s3/](../../environments/openshift/s3/README.md); the Secret `lasuite-s3` was created in `lasuite-prod`
-      (see the install log), and since 2026-12-09 is copied into the three `lasuite-dev-<app>` namespaces ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)). The user created the buckets and the IAM user `lsnsno-s3` on 2026-12-08 in AWS `eu-north-1`, with the `aws` CLI
-      loop of the package, and pasted the output to lsn-main, who checked it: buckets `startx-lsnsno-docs`, `startx-lsnsno-drive` and
-      `startx-lsnsno-messages`, CORS on drive and messages only; lsn-main never saw the key. lsn-assist has no AWS access and did not check
+      (see the install log), and since 2026-12-09 is copied into the three `lasuite-dev-<app>` namespaces ([ADR-0021](../adr/ADR-0021-dev-environment-naming.md)). The user created the buckets and the IAM user `<lab-app-iam-user>` on 2026-12-08 in the lab region, with the `aws` CLI
+      loop of the package, and pasted the output to lsn-main, who checked it: buckets `<lab-dev-docs-bucket>`, `<lab-dev-drive-bucket>` and
+      `<lab-dev-messages-bucket>`, CORS on drive and messages only; lsn-main never saw the key. lsn-assist has no AWS access and did not check
       them itself. The first end-to-end proof is an upload from a browser in Drive and Messages
       ([WP-0005](WP-0005-drive-chart-openshift.md), [WP-0006](WP-0006-messages-helm-chart.md)), and `AWS_S3_UPLOAD_ACL=default` for Drive
       was to be confirmed there.

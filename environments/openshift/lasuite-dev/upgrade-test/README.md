@@ -15,16 +15,16 @@ refused for a new database: it names a bucket of its own and nothing else ([Back
 | File | What |
 |---|---|
 | [00-namespace.yaml](00-namespace.yaml) | the namespace `lasuite-dev-upgrade` |
-| [10-suite.yaml](10-suite.yaml) | the `Suite` `upgrade`: Docs only, release `alpha.10`, PostgreSQL by CloudNativePG with `backup` to `s3://startx-lsnsno-backup/upgrade-test`, Docs media in the existing bucket `startx-lsnsno-aio-docs` |
+| [10-suite.yaml](10-suite.yaml) | the `Suite` `upgrade`: Docs only, release `alpha.10`, PostgreSQL by CloudNativePG with `backup` to `s3://<lab-backup-bucket>/upgrade-test`, Docs media in the existing bucket `<lab-aio-docs-bucket>` |
 | [20-barman-plugin.sh](20-barman-plugin.sh) | the Barman Cloud plugin `v0.16.0` pinned (SHA-256 of the upstream manifest, images by digest) and moved to the namespace of the CloudNativePG operator; `render`, `check`, `apply --yes`, `undo --yes` |
 | [30-observe.sh](30-observe.sh) | read-only view of the test `Suite` (versions, gate, backup, archiving, apps, pods); `--watch` repeats it |
 
 ## Before: what the user provides (nothing is created by these files)
 
 1. **The plugin** on the SNO (step 1). cert-manager is there already (Red Hat operator `1.21.0`).
-2. **The backup bucket** `startx-lsnsno-backup` ([../../s3/backup-bucket.md](../../s3/backup-bucket.md); `create-backup-bucket.sh --check` reports it) **and a dedicated IAM user limited to the prefix
+2. **The backup bucket** `<lab-backup-bucket>` ([../../s3/backup-bucket.md](../../s3/backup-bucket.md); `create-backup-bucket.sh --check` reports it) **and a dedicated IAM user limited to the prefix
    `upgrade-test/`** (user decision of 2026-12-12, relayed by lsn-main), made by the person with AWS access: the policy is [iam-policy-upgrade-test.json](iam-policy-upgrade-test.json) (replace `__BUCKET__`).
-   It is **not** `lsnsno-kc-backup`, the Keycloak backup user. The operator adds `lasuite-dev-upgrade/upgrade-postgresql` after the prefix. **Untested, and expect a first failure**: the plugin may test the bucket with `HeadBucket`, which `s3:ListBucket` authorises
+   It is **not** `<lab-backup-iam-user>`, the Keycloak backup user. The operator adds `lasuite-dev-upgrade/upgrade-postgresql` after the prefix. **Untested, and expect a first failure**: the plugin may test the bucket with `HeadBucket`, which `s3:ListBucket` authorises
    without any prefix, so the prefix condition would deny it (`403`). If so, add a statement that allows `s3:ListBucket` on the whole bucket with no condition (see the finding below): the key can then list the object *names* of
    the bucket (the file names of the Keycloak backups), never read, write or delete them outside `upgrade-test/`. Record it and adjust the policy. `s3:ListBucketMultipartUploads` has its own statement with no
    `s3:prefix` condition, because that condition key may not be supported for it (check the IAM reference for the action when adjusting); versions cannot be erased, as `s3:DeleteObjectVersion` is not granted.
@@ -32,21 +32,21 @@ refused for a new database: it names a bucket of its own and nothing else ([Back
    `--from-file`, never `--from-literal`) and `lasuite-s3` (the Docs media bucket, copied by a pipe).
 
 **Finding, 2026-12-13 (2e): the failure happened, and the policy now has a second `ListBucket` statement.** The Suite was applied on 2026-12-12 at 19:05:57Z. The Docs Suite was `Available`, but the cluster `upgrade-postgresql`
-had `ContinuousArchiving=False` and the sidecar logged `Permission denied when accessing bucket 'startx-lsnsno-backup' ... Forbidden` (`barman-cloud-check-wal-archive`, exit 4): Barman checks the bucket with a
+had `ContinuousArchiving=False` and the sidecar logged `Permission denied when accessing bucket '<lab-backup-bucket>' ... Forbidden` (`barman-cloud-check-wal-archive`, exit 4): Barman checks the bucket with a
 call that needs `s3:ListBucket` with no `s3:prefix`, which `ListOnlyThePrefix` denies. IAM cannot tell that call from an unprefixed listing, so any policy that lets the check through lets the key list every object name of the
 bucket. User decision 2026-12-13 (option A, chosen with lsn-main, on the recommendation of lsn-security), to be applied by the user with `policy-update` (applied on 2026-12-13 at about 04:18Z, commit 1d35a8b; ContinuousArchiving turned True at 04:19Z and the first WAL files were archived), for this lab test only: a separate statement `BarmanHeadBucketLabUpgradeTest` (`s3:ListBucket` on the bucket, no condition); the other statements are unchanged,
 and read, write and delete stay limited to `upgrade-test/*`. **Time box:** the statement goes away with the dedicated access key at the end of the gate (`upgrade-test-aws.sh delete --yes`). The user applies it with
 `upgrade-test-aws.sh policy-update --yes` (no new key, the Secret stays valid). **For production:** a prefix in a shared bucket does not isolate Suites, since each key lists the names of every backup; use one bucket per database,
 with a key limited to it (lsn-operator ADR-0024, second amendment; WP-0013 D5).
 
-**End of the time box, 2026-12-13 at about 05:15Z:** the user ran `upgrade-test-aws.sh delete --yes` after the Suite and the namespace were deleted (about 05:11Z and 05:14Z): the access key, the inline policy (with `BarmanHeadBucketLabUpgradeTest`) and the IAM user `lsnsno-upgrade-test-backup` are gone, and the local key files too. The statement was in force from about 04:18Z to about 05:15Z. The objects under `upgrade-test/` of the bucket stay (about 250 MB) until the user removes them; the Barman plugin stays installed.
+**End of the time box, 2026-12-13 at about 05:15Z:** the user ran `upgrade-test-aws.sh delete --yes` after the Suite and the namespace were deleted (about 05:11Z and 05:14Z): the access key, the inline policy (with `BarmanHeadBucketLabUpgradeTest`) and the IAM user `<lab-upgrade-test-iam-user>` are gone, and the local key files too. The statement was in force from about 04:18Z to about 05:15Z. The objects under `upgrade-test/` of the bucket stay (about 250 MB) until the user removes them; the Barman plugin stays installed.
 
 Decisions that stay with the user and lsn-main, written here so that they are not missed:
 
-- **The Docs media bucket is the existing `startx-lsnsno-aio-docs`** (set `aio`), reached with the same key as `allinone`. The test uploads nothing, and no step deletes an object. If you prefer
+- **The Docs media bucket is the existing `<lab-aio-docs-bucket>`** (set `aio`), reached with the same key as `allinone`. The test uploads nothing, and no step deletes an object. If you prefer
   a bucket of its own, change `bucket.docs` and the Secret: it needs the person with AWS access.
 - **Versioning of the bucket**: [../../s3/backup-bucket.md](../../s3/backup-bucket.md) says *disabled*, the gate page says *enabled*. One of the two is out of date: read it first, without changing anything
-  (`aws s3api get-bucket-versioning --bucket startx-lsnsno-backup`, or `create-backup-bucket.sh --check`), then correct the page or the guide, and have it enabled before V5 (the safety net against a leaked key).
+  (`aws s3api get-bucket-versioning --bucket <lab-backup-bucket>`, or `create-backup-bucket.sh --check`), then correct the page or the guide, and have it enabled before V5 (the safety net against a leaked key).
 
 ## Order
 

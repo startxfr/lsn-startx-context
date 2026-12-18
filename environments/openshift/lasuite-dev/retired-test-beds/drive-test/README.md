@@ -1,7 +1,7 @@
 # Drive chart tests on the SNO (WP-0005)
 
 Throwaway namespace `lsn-drive-test`: a CNPG cluster `pg`, one Valkey, the Drive release, OIDC through the RHBK lab realm of `lsn-kc-test`
-(client `drive` of the realm `lsn-docs-test-lab`, see `../identity-test`), and **the real S3 bucket `startx-lsnsno-drive`** (AWS eu-north-1, CORS PUT).
+(client `drive` of the realm `lsn-docs-test-lab`, see `../identity-test`), and **the real S3 bucket `<lab-dev-drive-bucket>`** (in the lab region, CORS PUT).
 Random Secrets through pipes, nothing printed. `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell of the test only.
 
 | File | What |
@@ -12,7 +12,7 @@ Random Secrets through pipes, nothing printed. `KUBECONFIG=~/.kube/lsnsno.kubeco
 | `drive-overlay.yaml` | the overlay of the chart: `openshift: true`, the real bucket, the lab realm; installs the chart published on Quay or the local path |
 
 **The S3 credentials are the user's:** the Secret `lasuite-s3` of `lasuite-prod` is neither copied nor read. The user creates the one of this namespace from their local
-files (the IAM user `lsnsno-s3`), in their own shell:
+files (the IAM user `<lab-app-iam-user>`), in their own shell:
 
 ```bash
 read -rsp 'AWS_ACCESS_KEY_ID: ' AK; echo; read -rsp 'AWS_SECRET_ACCESS_KEY: ' SK; echo      # pasted from the local secret file, not echoed

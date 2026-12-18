@@ -2,7 +2,7 @@
 
 Throwaway namespace `lsn-messages-test`: a CNPG cluster `pg`, one Valkey, a dedicated single-node OpenSearch (TLS, the SCC `lsn-opensearch` of ADR-0020), the Messages release,
 OIDC through the RHBK lab realm of `lsn-kc-test` (client `messages` of the realm `lsn-docs-test-lab`, see `../identity-test`), and **the real S3 bucket
-`startx-lsnsno-messages`** (AWS eu-north-1, CORS PUT). Random Secrets through pipes, nothing printed. `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell of the test only.
+`<lab-dev-messages-bucket>`** (in the lab region, CORS PUT). Random Secrets through pipes, nothing printed. `KUBECONFIG=~/.kube/lsnsno.kubeconfig` for the shell of the test only.
 
 | File | What |
 |---|---|
@@ -38,7 +38,7 @@ oc apply -f oidc-client-secret.yaml
 oc apply -f 10-opensearch.yaml
 ```
 
-**3. By the user: the S3 Secret**, from their local files (the IAM user `lsnsno-s3`; the Secret of `lasuite-prod` is neither copied nor read):
+**3. By the user: the S3 Secret**, from their local files (the IAM user `<lab-app-iam-user>`; the Secret of `lasuite-prod` is neither copied nor read):
 
 ```bash
 read -rsp 'AWS_ACCESS_KEY_ID: ' AK; echo; read -rsp 'AWS_SECRET_ACCESS_KEY: ' SK; echo      # pasted from the local secret file, not echoed

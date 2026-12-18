@@ -97,7 +97,7 @@ runs the same three apps in one realm, and it is the one that shows the single s
 - The naming rule does not change: an environment with one `Suite` per app would still be `lasuite-<env>-<app>`. The SNO does not use that form any more.
 - **kind is not affected**: it keeps `lasuite-dev-docs`, `lasuite-dev-drive` and `lasuite-dev-messages` for its own apps ([environments/kind](../../environments/kind/README.md)).
 - The hosts `docs-dev`, `drive-dev` and `messages-dev` are free again; the apps are at `docs-aio`, `drive-aio` and `messages-aio`.
-- The S3 buckets `startx-lsnsno-docs`, `-drive` and `-messages` are not deleted by this decision (the user decides), and the IAM user `lsnsno-s3` still holds the Secret `lasuite-s3` of `lasuite-dev-allinone`.
+- The S3 buckets `<lab-dev-docs-bucket>`, `-drive` and `-messages` are not deleted by this decision (the user decides), and the IAM user `<lab-app-iam-user>` still holds the Secret `lasuite-s3` of `lasuite-dev-allinone`.
 - The manifests and READMEs of the retired folders are in the git history (`git log --diff-filter=D -- environments/openshift/lasuite-dev/{docs,drive,messages}`); what was still useful moved to the
   [allinone README](../../environments/openshift/lasuite-dev/allinone/README.md).
 

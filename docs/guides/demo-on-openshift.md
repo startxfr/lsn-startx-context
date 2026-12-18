@@ -194,7 +194,7 @@ export KUBECONFIG=~/.kube/demo.kubeconfig   # the cluster that receives the Secr
 ```
 
 For the set `demo`, the script **requires** `PREFIX`, `DOMAIN` and `KUBECONFIG` and stops with an example if one is
-missing. The STARTX lab values (the prefix `startx-lsnsno-demo`, its domain and kubeconfig) are used only when
+missing. The STARTX lab values (the prefix `<lab-demo-prefix>`, its domain and kubeconfig) are used only when
 `KUBECONFIG` points at the STARTX lab cluster; on any other cluster nothing is taken by default. Before it creates
 anything, the script prints the buckets, the CORS origins, the IAM user and the cluster that receives the Secret, and
 asks you to type `yes` (`CONFIRM=yes` skips the question).

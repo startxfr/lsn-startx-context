@@ -3,6 +3,8 @@
 # Created on 2026-12-10 (v0.6 gate, step 5, ../v0.6-gate.md) with Docs by the operator and Drive and Messages by hand. Since operator v0.7 the Suite creates and owns the three app resources
 # (nothing else is applied: the hand Docs and the Helm overlays are retired, ../v0.7-gate.md). Needs the buckets and the Secret `lasuite-s3` of this namespace (../../s3/s3-sets.md, `create-s3-set.sh aio`).
 # The dev Suites (`docs`, `drive`, `messages`, one realm each) stay as they are: SSO holds inside a Suite, never between Suites (ADR-0022).
+# The bucket names below are placeholders (<lab-...-bucket>): the real names are kept in the user's local file ~/.config/lsn/s3-lab.env, never in this repository.
+# Replace them in a copy before applying, and do not commit the copy. S3 notes: ../../s3/README.md.
 apiVersion: lasuite.startx.fr/v1alpha1
 kind: Suite
 metadata:
@@ -50,7 +52,7 @@ spec:
             imports: {concurrency: 1}
             reindex: {concurrency: 1}
   components:
-    # the three buckets of ../../s3/s3-sets.md (set `aio`), through the IAM user lsnsno-s3; the Secret `lasuite-s3` is in this namespace
+    # the three buckets of ../../s3/s3-sets.md (set `aio`), through the IAM user <lab-app-iam-user>; the Secret `lasuite-s3` is in this namespace
     - kind: objectStorage
       managed: false
       external:
@@ -58,6 +60,6 @@ spec:
         credentialsSecretRef: {name: lasuite-s3}
         settings:
           region: eu-north-1
-          bucket.docs: startx-lsnsno-aio-docs
-          bucket.drive: startx-lsnsno-aio-drive
-          bucket.messages: startx-lsnsno-aio-messages
+          bucket.docs: <lab-aio-docs-bucket>
+          bucket.drive: <lab-aio-drive-bucket>
+          bucket.messages: <lab-aio-messages-bucket>

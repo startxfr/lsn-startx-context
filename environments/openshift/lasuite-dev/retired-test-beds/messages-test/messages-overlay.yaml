@@ -4,7 +4,7 @@
 # Credentials come from Secrets only. The published chart, by digest (anonymous pull):
 #   helm upgrade --install messages oci://quay.io/startx_lsn/charts/messages@sha256:62642a2cc1e992d223050aab081fff4150189f6a004f812846908f0a3fefc26a \
 #     -n lsn-messages-test -f messages-overlay.yaml     # chart 0.1.0-startx.2
-# S3: the REAL bucket startx-lsnsno-messages of AWS eu-north-1 (WP-0003, CORS PUT), with the Secret lasuite-s3 created by the user from their local files.
+# S3: the REAL bucket <lab-dev-messages-bucket> in the lab region (WP-0003, CORS PUT), with the Secret lasuite-s3 created by the user from their local files.
 openshift: true
 host: messages-test.apps.lsnsno.startx.fr
 
@@ -33,7 +33,7 @@ opensearch:
 s3:
   endpoint: https://s3.eu-north-1.amazonaws.com
   region: eu-north-1
-  bucket: startx-lsnsno-messages
+  bucket: <lab-dev-messages-bucket>
   existingSecret: lasuite-s3
 
 # The browser goes to the public host, the backend to the in-cluster Service of the RHBK lab realm (client `messages`, realm of ../identity-test)
