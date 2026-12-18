@@ -29,6 +29,13 @@ create them: Docs and Drive both write at the bucket root, and a shared bucket a
 buckets, `docs`, `drive` and `messages`, and one IAM user** whose policy is attached once per bucket. (An earlier draft of this package
 used a single bucket; lsn-main to confirm with the user, the files do not change, only the loop below.)
 
+**From operator `v0.11`** (read in the lsn-operator guide at `473db86`, [Backups of the databases](https://github.com/startxfr/lsn-operator/blob/devel/docs/user-guide/upgrading.md#backups-of-the-databases), section "Where the operator may call"; the guide is not released yet):
+
+- The `SuitePlatform` can list the S3 services that its `Suite`s may use in `spec.allowedS3Endpoints`. The list also limits the external `objectStorage` of the `Suite`s, so the buckets of this package are covered by it (`upgrading.md` lines 257 to 264).
+- With no list, only AWS S3 is allowed for the backups. With a list, only what it names is allowed, **AWS included**: a platform that sets the list and whose `Suite`s use AWS S3 must name it (`upgrading.md` lines 257 to 260 give the form). The `SuitePlatform` shows the condition `S3EndpointsOpen` while a `Suite` uses an external S3 service and no list is set.
+- A bucket that is not there counts as a failed check of the `Suite`: create the three buckets of this package before the `Suite` that uses them (`upgrading.md` line 311).
+- What this lab's `SuitePlatform` does about the list is not read here: check it before the move to `v0.11` (see the draft checklist in [WP-0010](../../../docs/wp/WP-0010-release-roadmap.md#before-moving-the-sno-to-v011-draft)).
+
 ## What the apps need (read from the code of our forks, 2026-12-08)
 
 | App | Flow | Consequence for its bucket |
