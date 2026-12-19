@@ -12,7 +12,7 @@ skills and the guard hook implement them. Changing a rule requires an ADR in
 ([ADR-0002](adr/ADR-0002-upstream-scope-and-fork-model.md)) and
 [`gristlabs`](https://github.com/gristlabs), the owner of Grist, which is not an
 organisation of La Suite but whose app we run
-(ADR-0028, proposed: it joins `docs/adr/` when it is reviewed).
+([ADR-0028](adr/ADR-0028-grist-third-party-upstream-and-the-lsn-grist-fork.md), accepted on 2026-12-19).
 
 ## R1. Never write to upstream directly
 
