@@ -55,4 +55,4 @@ with upstream) and `devel` (working branch), as [ADR-0008](ADR-0008-devel-integr
 - Bad: one more fork to keep in sync (`lsn-sync`), and a project with a release rhythm of its own.
 - Bad: the full edition cannot be mirrored: its users pull from Docker Hub, unless the licence allows more.
 - Follow-up: [WP-0014](../wp/WP-0014-lsn-grist-fork-chart-and-image.md) (guardrail change, fork, chart, image),
-  lsn-operator ADR-0031 and WP-0014 (the app in the operator).
+  lsn-operator ADR-0031 and WP-0014 (the app in the operator; the ADR-0028 of lsn-operator is the access model, not this one).

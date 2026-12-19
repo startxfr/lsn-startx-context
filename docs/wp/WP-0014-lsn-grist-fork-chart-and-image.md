@@ -24,9 +24,9 @@ they protect the two other upstream organisations.
 
 ## Tasks
 
-- [ ] T1 ADR-0028 accepted (lsn-main, lsn-security). The user already chose the fork on 2026-12-14.
-- [ ] T2 (the commit is on `origin/devel` since 2026-12-14, 7597114; its follow-up from lsn-security's review, the guard refusing a
-  `gh api` call with fields, a GraphQL mutation and an owner in any case, waits for its review) Guardrails: add `gristlabs` to `LSN_UPSTREAM_ORGS` (`scripts/lib.sh`) and to the organisation pattern of
+- [ ] T1 ADR-0028 (this repository, the Grist one; lsn-operator has an ADR-0028 too, the access model) accepted (lsn-main, lsn-security). The user already chose the fork on 2026-12-14.
+- [x] T2 (done: the commit is on `origin/devel` since 2026-12-14, 7597114, and its follow-up from lsn-security's review, the guard refusing a
+  `gh api` call with fields, a GraphQL mutation and an owner in any case, is merged too, 0b5b6ee and 4da805f) Guardrails: add `gristlabs` to `LSN_UPSTREAM_ORGS` (`scripts/lib.sh`) and to the organisation pattern of
   `scripts/hooks/guard-upstream.sh`, a test for each, `make guards-test`; a commit of its own, read by lsn-security
   **before any push**.
 - [x] T3 (done on 2026-12-14: `startxfr/lsn-grist-core` created, `devel` pushed, the push URL of the upstream remote reads
@@ -46,6 +46,13 @@ they protect the two other upstream organisations.
   permissions, signature, SBOM).
 - [ ] T7 Documents: a row in `docs/analysis/build-map-images-and-charts.md`, the fork in `docs/workflow.md`, and the
   rules text (R1, R2) and the workspace summary, by lsn-main.
+- [ ] T9 The boot key, in the fork (lsn-security, 2026-12-19; the proper fix of the blocking requirement of lsn-operator ADR-0031): `lsn-grist-core` stops
+  printing `BOOT KEY` in the log and in the configuration echo, or disables the boot login (`/boot`) when an OIDC login is active. The operator cannot
+  close the log path (the pod logs also go to the log aggregator of the cluster), so until this is done every user who can read the pod logs of the Grist
+  namespace is treated as a possible administrator. A fix of this kind is a patch carried by the fork; a pull request to `gristlabs/grist-core` stays a team decision (R6).
+- [ ] T10 One issuer URL (lsn-security, 2026-12-19, D1): Grist reads `GRIST_OIDC_IDP_ISSUER` only, and ADR-0030 of lsn-operator has a public issuer for the
+  browsers and an internal one for the pods. Decide with lsn-operator T1: the pods go through the router, or the fork carries an option for a second URL; and which
+  CA semantics Grist gets (`NODE_EXTRA_CA_CERTS` adds to the system roots, the mechanism of ADR-0030 is the only CA).
 - [ ] T8 Licence note: what STARTX may mirror, what a customer pulls itself; answered by lsn-main and the user.
 
 ## Done criteria
