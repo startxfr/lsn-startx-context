@@ -53,6 +53,13 @@ they protect the two other upstream organisations.
 - [ ] T10 One issuer URL (lsn-security, 2026-12-19, D1): Grist reads `GRIST_OIDC_IDP_ISSUER` only, and ADR-0030 of lsn-operator has a public issuer for the
   browsers and an internal one for the pods. Decide with lsn-operator T1: the pods go through the router, or the fork carries an option for a second URL; and which
   CA semantics Grist gets (`NODE_EXTRA_CA_CERTS` adds to the system roots, the mechanism of ADR-0030 is the only CA).
+- [ ] T11 The settings of the database, in the fork (lsn-security, 2026-12-19; a LATER task, not a condition of `adminEmail` in v0.11, user decision of 2026-12-19): a patch carried by `lsn-grist-core`
+  that makes Grist ignore the environment variables stored in its database (`activation.prefs.envVars`), or refuse unknown keys on `PATCH /api/install/prefs`. It removes this risk: the administrator of a
+  `Suite` (the customer, `adminEmail`) widening their own instance with any of the about 80 variables that `appSettings` reads and that the operator does not pin (a chat endpoint that receives the content
+  of documents, webhook domains, the template org, the session check). Until it lands the residual of lsn-operator ADR-0031 stays open and is written in the user guide. A pull request to upstream stays a team decision (R6).
+- [ ] T12 The settings list, classified (lsn-security, 2026-12-19): a script that reads `envVar:` in `app/server` at the pinned commit of the fork, and a table that classifies each variable as pinned (the pin table of
+  lsn-operator ADR-0031), refused (the effect assertion refuses it) or free; a CI check fails when a variable is not in the table. The operator test `TestGristSettingsAreClassified` (lsn-operator WP-0014) is
+  this check or reads its table; it lives where the list can be read.
 - [ ] T8 Licence note (decision of the user, 2026-12-19: `edition: full` stays in the operator API and is refused by the controller until the user tells lsn-main that
   the licence is confirmed with Grist Labs; the licence itself is not ruled on): what STARTX may mirror, what a customer pulls itself; answered by lsn-main and the user.
 
