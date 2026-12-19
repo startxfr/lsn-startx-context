@@ -24,7 +24,7 @@ they protect the two other upstream organisations.
 
 ## Tasks
 
-- [ ] T1 ADR-0028 (this repository, the Grist one; lsn-operator has an ADR-0028 too, the access model) accepted (lsn-main, lsn-security). The user already chose the fork on 2026-12-14.
+- [x] T1 ADR-0028 (this repository, the Grist one; lsn-operator has an ADR-0028 too, the access model) accepted by the user on 2026-12-19. The user already chose the fork on 2026-12-14.
 - [x] T2 (done: the commit is on `origin/devel` since 2026-12-14, 7597114, and its follow-up from lsn-security's review, the guard refusing a
   `gh api` call with fields, a GraphQL mutation and an owner in any case, is merged too, 0b5b6ee and 4da805f) Guardrails: add `gristlabs` to `LSN_UPSTREAM_ORGS` (`scripts/lib.sh`) and to the organisation pattern of
   `scripts/hooks/guard-upstream.sh`, a test for each, `make guards-test`; a commit of its own, read by lsn-security
@@ -53,7 +53,8 @@ they protect the two other upstream organisations.
 - [ ] T10 One issuer URL (lsn-security, 2026-12-19, D1): Grist reads `GRIST_OIDC_IDP_ISSUER` only, and ADR-0030 of lsn-operator has a public issuer for the
   browsers and an internal one for the pods. Decide with lsn-operator T1: the pods go through the router, or the fork carries an option for a second URL; and which
   CA semantics Grist gets (`NODE_EXTRA_CA_CERTS` adds to the system roots, the mechanism of ADR-0030 is the only CA).
-- [ ] T8 Licence note: what STARTX may mirror, what a customer pulls itself; answered by lsn-main and the user.
+- [ ] T8 Licence note (decision of the user, 2026-12-19: `edition: full` stays in the operator API and is refused by the controller until the user tells lsn-main that
+  the licence is confirmed with Grist Labs; the licence itself is not ruled on): what STARTX may mirror, what a customer pulls itself; answered by lsn-main and the user.
 
 ## Done criteria
 
