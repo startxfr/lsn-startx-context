@@ -37,4 +37,4 @@ ADR pointing to them ([rule R7](../rules.md#r7-adrs-and-work-packages-live-here-
 | [ADR-0025](ADR-0025-docs-keeps-a-file-on-unknown-verdict.md) | Docs keeps a file when the scan verdict is unknown | accepted | 2026-12-11 |
 | [ADR-0026](ADR-0026-drive-rescans-suspicious-items.md) | Drive re-scans suspicious items after a scanner outage | accepted | 2026-12-11 |
 | [ADR-0027](ADR-0027-ci-supply-chain-rules.md) | Supply-chain rules for STARTX CI workflows | proposed | 2026-12-12 |
-| [ADR-0028](ADR-0028-grist-third-party-upstream-and-the-lsn-grist-fork.md) | Grist, a third-party upstream, and the fork lsn-grist-core | proposed | 2026-12-14 |
+| [ADR-0028](ADR-0028-grist-third-party-upstream-and-the-lsn-grist-fork.md) | Grist, a third-party upstream, and the fork lsn-grist-core | accepted | 2026-12-14 |

@@ -1,6 +1,6 @@
 # ADR-0028: Grist, a third-party upstream, and the fork lsn-grist-core
 
-- Status: proposed
+- Status: accepted (2026-12-19)
 - Date: 2026-12-14
 - Deciders: STARTX La Suite numérique team; key points decided by the user on 2026-12-14 (an app of La Suite, a
   fork of it, the edition model, the topology); lsn-main and lsn-security review the guardrail change
@@ -43,9 +43,11 @@ with upstream) and `devel` (working branch), as [ADR-0008](ADR-0008-devel-integr
   The image of the full edition holds extensions under a non-free licence: STARTX does not mirror it. A user who
   wants the full edition names the image and its digest in the resource, and provides the activation key
   as a Secret. The question of the licence of that use for the customers of STARTX is open and owned by the user, who raises it with lsn-main separately.
+  Decision of the user, 2026-12-19: the field `edition: full` stays in the API of the operator and the controller REFUSES it, with a condition that
+  names the reason only, until the user tells lsn-main that the licence of that use is confirmed with Grist Labs. The user did not rule on the licence itself.
 - **Guardrails.** Adding the organisation is a change of the guardrails: it is a commit of its own, read by
   lsn-security before any push (rule R11), with a test.
-- **Rules text.** `docs/rules.md` and the summary in the workspace instructions name the two organisations. lsn-main
+- **Rules text.** `docs/rules.md` and the summary in the workspace instructions name the organisations (`suitenumerique`, `suiteterritoriale` and `gristlabs`). lsn-main
   updates them once this ADR is accepted.
 
 ## Consequences
