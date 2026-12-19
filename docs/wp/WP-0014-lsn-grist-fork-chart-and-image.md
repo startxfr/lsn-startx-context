@@ -2,7 +2,7 @@
 
 - Status: draft
 - Owner: Christophe Larue
-- Created: 2026-12-14 · Updated: 2026-12-14
+- Created: 2026-12-14 · Updated: 2026-12-19
 - Related: [ADR-0028](../adr/ADR-0028-grist-third-party-upstream-and-the-lsn-grist-fork.md), [ADR-0002](../adr/ADR-0002-upstream-scope-and-fork-model.md),
   [ADR-0015](../adr/ADR-0015-startx-artifact-registry.md), [ADR-0027](../adr/ADR-0027-ci-supply-chain-rules.md),
   [build-map-images-and-charts](../analysis/build-map-images-and-charts.md), lsn-operator
@@ -50,6 +50,16 @@ they protect the two other upstream organisations.
   printing `BOOT KEY` in the log and in the configuration echo, or disables the boot login (`/boot`) when an OIDC login is active. The operator cannot
   close the log path (the pod logs also go to the log aggregator of the cluster), so until this is done every user who can read the pod logs of the Grist
   namespace is treated as a possible administrator. A fix of this kind is a patch carried by the fork; a pull request to `gristlabs/grist-core` stays a team decision (R6).
+  State on 2026-12-19: the patch is on the fork branch `fix/boot-key-in-service` (95214c9aa, two commits on `devel` 7d92ab029). When the install is in
+  service and an external login system is set (`GRIST_LOGIN_SYSTEM_TYPE` other than `boot-key` or `minimal`), `getBootKey` returns no key. It was tested in
+  a rootless container with no network: the new test passes 8 of 8 with the patch and fails its 4 in-service cases without it. lsn-security read it and the
+  test log, and gave its OK on 95214c9aa. Open before T9 is done:
+  1. The HTTP checks belong to lsn-operator T12 on the lab: the `x-boot-key` header on an API route answers 401; `POST /boot/verify-boot-key` and
+     `POST /boot/login` are refused; `/BOOT` and `/Boot` are refused; no `BOOT KEY` line appears in the log.
+  2. The image that ships is built from a commit that contains the patch, and its digest is tied to that commit (the user's build and signing).
+  3. The deny of `/boot` in the chart stays as a second layer.
+  4. How the branch reaches `devel`: `origin/devel` of the fork is 7d92ab029, so `devel` can fast-forward to 95214c9aa with no rebase and no new hash.
+     A push of `devel` starts none of the fork's workflows (see Notes).
 - [ ] T10 One issuer URL (lsn-security, 2026-12-19, D1): Grist reads `GRIST_OIDC_IDP_ISSUER` only, and ADR-0030 of lsn-operator has a public issuer for the
   browsers and an internal one for the pods. Decide with lsn-operator T1: the pods go through the router, or the fork carries an option for a second URL; and which
   CA semantics Grist gets (`NODE_EXTRA_CA_CERTS` adds to the system roots, the mechanism of ADR-0030 is the only CA).
@@ -79,3 +89,15 @@ here (rule R6) and the contributor rules of the project.
 
 - `lsn-fork.sh` today refuses an owner that is not an upstream organisation; T2 comes before T3.
 - The chart is needed by the operator at its task T4 (the suite release lists it by digest).
+- The fork's workflows (read on `origin/devel` 7d92ab029, 2026-12-19). The fork carries the upstream workflows, and Actions are enabled on
+  `startxfr/lsn-grist-core`. None of them runs on a push of `devel`. A push of `main` starts `main.yml`: the full test suite, then a job that
+  force-pushes the branch `latest_candidate` with `GITHUB_TOKEN`. The other workflows:
+  - `docker.yml` runs on a published release and pushes images with Docker Hub and AWS secrets.
+  - `docker_latest.yml` (daily cron) skips every job while the variable `RUN_DAILY_BUILD` is unset.
+  - The `fly-*` workflows run on pull requests labelled `preview`; `fly-cleanup` is guarded by the owner `gristlabs`.
+  - `cla-trigger.yml` and `cla.yml` run on pull requests and comments.
+  - `self-hosted.yml` runs on issues, with no guard.
+  - `translation_keys.yml` is guarded by the owner `gristlabs`.
+
+  Before the first promotion of the fork's `main`, the user turns Actions off at the repository level ("Disable actions"). Turning off single workflows
+  is the minimum alternative. It only works once GitHub has registered them, and the list is empty today.
