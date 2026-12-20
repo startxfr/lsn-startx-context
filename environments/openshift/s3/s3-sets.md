@@ -1,4 +1,4 @@
-# S3 buckets for the all-in-one Suite (`aio`) and the demo (`demo`)
+# S3 buckets for the all-in-one Suite (`aio`), the demo (`demo`) and the release gate (`gate`)
 
 WP-0013 (L1 and L2) needs two more sets of three buckets, each with its IAM access and the Secret `lasuite-s3` in the namespace that uses it. Decided by the user on 2026-12-09.
 Nothing here is run by Claude, and Claude never handles a key ([README](README.md)). Two ways, same result: the script `create-s3-set.sh`, or the AWS and OpenShift consoles (below).
@@ -17,6 +17,41 @@ Why a managed policy, not three more inline ones: IAM inline policies of a user 
 for three more buckets about 620, so the total (about 1900, before the policy names) would sit right at the limit and leave nothing for a fourth set. A managed policy has its own 6144-character limit, does
 not count toward the 2048, and one user can carry ten of them. `demo` has its own user, because its key has another life (destroyed and recreated with the demo).
 
+## The set `gate` (release gate of `v0.11.0-rc.2`)
+
+A third set, for the platform that the gate of a release candidate installs on the lab SNO: Docs and Messages need their buckets (Drive gets its bucket too, the script makes the three of a set).
+Same settings as the two sets above, same script: `./create-s3-set.sh gate`.
+
+| | `gate` |
+|---|---|
+| Buckets | `<lab-gate-prefix>-docs`, `-drive`, `-messages` |
+| CORS (`PUT`, `ETag` exposed) | drive and messages only, for `https://drive-gate.<lab domain>` and `https://messages-gate.<lab domain>`; another host name word: `HOSTSUFFIX=<word>` |
+| IAM user | a new `<lab-gate-iam-user>` (created), because its key has its own life: it is replaced or deleted with the gate platform |
+| IAM policy | one managed policy `<lab-gate-policy>` for the three buckets, attached to its user |
+| Secret `lasuite-s3` | in `lasuite-dev-gate`, with a new key of `<lab-gate-iam-user>` |
+| Cluster | the lab SNO: `KUBECONFIG` is always `~/.kube/lsnsno.kubeconfig` (an exported one is ignored) and `DOMAIN` is the lab domain, as for `aio` |
+
+The three names are read like those of the other sets: from the environment, or from the local file `~/.config/lsn/s3-lab.env`, as `GATE_PREFIX`, `GATE_IAMUSER` and `GATE_POLICY` (template: [s3-lab.env.template](s3-lab.env.template)).
+`REGION` is the one of the file. The names are never printed (`<PREFIX>`, `<IAMUSER>`, `<POLICY>`), and neither is a key. The older `lasuite-gate` plan of ADR-0021 (v0.4) stays abandoned: this set is new.
+
+What you run, once, on your workstation (names only, never a key):
+
+```bash
+# 1. the names: add the three GATE_ lines to the file (the template shows them; the file stays outside every repository, mode 600)
+[ -e ~/.config/lsn/s3-lab.env ] || { mkdir -p ~/.config/lsn && install -m 600 s3-lab.env.template ~/.config/lsn/s3-lab.env; }   # only if there is no file yet
+${EDITOR:-vi} ~/.config/lsn/s3-lab.env                           # replace <lab-gate-prefix>, <lab-gate-iam-user>, <lab-gate-policy> by your names
+cd environments/openshift/s3 && export AWS_PROFILE=<your profile>
+# 2. what it would do
+./create-s3-set.sh gate --dry-run
+# 3. do it: buckets, CORS, user, managed policy, the key straight into the Secret lasuite-s3
+./create-s3-set.sh gate
+# 4. read-only report
+./create-s3-set.sh gate --check
+```
+
+If the namespace `lasuite-dev-gate` does not exist yet when step 3 runs, the script stops after the buckets and the policy and tells you: create the namespace, then `./create-s3-set.sh gate --secret-only`.
+Run again at any time: buckets and the policy are updated, an existing Secret is left alone, `--rotate` replaces the key. Tell `lsn-main` when the Secret exists.
+
 ## Option A: the script
 
 From the root of the `lsn-startx-context` checkout, with an AWS CLI profile that may create buckets and IAM users and policies, and `oc` logged in to the SNO:
@@ -27,7 +62,7 @@ export AWS_PROFILE=<your profile>
 ./create-s3-set.sh aio  --dry-run     # prints what it would do, runs nothing
 ./create-s3-set.sh aio                # buckets, CORS, managed policy attached to <lab-app-iam-user>, Secret copied
 ./create-s3-set.sh demo               # buckets, CORS, user <lab-demo-iam-user>, managed policy, new key into the Secret
-./create-s3-set.sh aio --check        # read-only report (also for demo)
+./create-s3-set.sh aio --check        # read-only report (also for demo and gate)
 ```
 
 - The key goes from `aws` into `oc` through a pipe: not printed, not in a file, not in a process list. The script sets `KUBECONFIG=~/.kube/lsnsno.kubeconfig` itself.
@@ -86,7 +121,7 @@ Per bucket, follow steps 1 to 3 of [backup-bucket.md](backup-bucket.md) with the
 
 ## Checks and afterwards
 
-- `./create-s3-set.sh aio --check` (or `demo`): for each bucket *public access block* four times `True`, *encryption* `AES256`, *ownership* `BucketOwnerEnforced`, the CORS origin on drive and messages, the attached policy, the user's
+- `./create-s3-set.sh aio --check` (or `demo`, or `gate`): for each bucket *public access block* four times `True`, *encryption* `AES256`, *ownership* `BucketOwnerEnforced`, the CORS origin on drive and messages, the attached policy, the user's
   key (id, status, date), and the names of the Secret's keys (never the values).
 - Tell `lsn-main` when a Secret exists. For `aio`, lsn-assist then runs L1; for `demo`, `make demo-deploy` (L2) reads the Secret.
 - **Another cluster** (the demo guide, L3): the same buckets, CORS, policy, user and Secret anywhere with an S3 endpoint; only the names, the region (`REGION`) and the origins (`DOMAIN`) change.

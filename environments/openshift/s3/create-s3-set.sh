@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Create a named SET of three S3 buckets (docs, drive, messages) with their IAM access and the Secret `lasuite-s3` of the namespace that uses them.
-# Sets: `aio` (the all-in-one Suite of the dev platform) and `demo` (the demo platform). Same bucket settings as the dev buckets of README.md.
+# Sets: `aio` (the all-in-one Suite of the dev platform), `demo` (the demo platform) and `gate` (the platform of the release gate on the lab SNO). Same bucket settings as the dev buckets of README.md.
 #
 # FOR THE PERSON WITH AWS ACCESS, run on your own workstation. Claude never runs it and never sees a key: an access key goes from `aws` into `oc`
 # through a pipe (never printed, never written to a file, never in a process list). Console version: s3-sets.md.
 #
 # Usage:
-#   AWS_PROFILE=<profile that may create buckets and IAM policies> ./create-s3-set.sh aio|demo [options]
+#   AWS_PROFILE=<profile that may create buckets and IAM policies> ./create-s3-set.sh aio|demo|gate [options]
 #     --check        read only: buckets, settings, policy, user, Secret; changes nothing
 #     --dry-run      print the commands that would run, run none
 #     --secret-only  do not touch AWS buckets or IAM: only (re)create the Secret in the namespace (use it once the namespace exists)
 #     --no-secret    buckets and IAM only
-#     --rotate       replace the access key of the user (new key stored first, old keys deleted after): for `demo`, and for `aio` when the shared IAM user already has two keys (AWS allows two) -
+#     --rotate       replace the access key of the user (new key stored first, old keys deleted after): for `demo` and `gate`, and for `aio` when the shared IAM user already has two keys (AWS allows two) -
 #                    then the OLDEST key of that shared user is deleted, check first what still uses it
 #     --new-key      aio only: create a new key even when COPY_FROM is set
 # What each set is:
@@ -22,9 +22,12 @@
 #         set, the Secret is COPIED from the one of that namespace instead (the same user, so the same key); --new-key forces a new key even then.
 #   demo  buckets PREFIX-{docs,drive,messages}; its own IAM user IAMUSER (created) with the managed policy POLICY; CORS for https://drive-demo.<DOMAIN>
 #         and https://messages-demo.<DOMAIN>; Secret `lasuite-s3` in `lasuite-demo-suite` with a NEW key of that user.
+#   gate  buckets PREFIX-{docs,drive,messages}; its own IAM user IAMUSER (created) with the managed policy POLICY; CORS for https://drive-gate.<DOMAIN>
+#         and https://messages-gate.<DOMAIN> (HOSTSUFFIX=<word> replaces `gate` in those host names); Secret `lasuite-s3` in `lasuite-dev-gate` with a NEW key of
+#         that user. It is on the lab SNO, like `aio`: KUBECONFIG is always ~/.kube/lsnsno.kubeconfig and DOMAIN defaults to the lab domain.
 # Environment: PREFIX, IAMUSER, POLICY and REGION have NO default: give them in the environment or in ~/.config/lsn/s3-lab.env (template: s3-lab.env.template, see lab-env.sh);
-#   for a set the qualified name is read first (AIO_PREFIX, DEMO_IAMUSER, ...). The names are never printed: the output shows <PREFIX>, <IAMUSER>, <POLICY>, <REGION>.
-#   DOMAIN [apps.lsnsno.startx.fr, on the lab cluster only]  KUBECONFIG [`aio`: always ~/.kube/lsnsno.kubeconfig, an exported one is ignored; `demo`: the cluster of the demo, set explicitly]
+#   for a set the qualified name is read first (AIO_PREFIX, DEMO_IAMUSER, GATE_POLICY, ...). The names are never printed: the output shows <PREFIX>, <IAMUSER>, <POLICY>, <REGION>.
+#   DOMAIN [apps.lsnsno.startx.fr, on the lab cluster only]  KUBECONFIG [`aio` and `gate`: always ~/.kube/lsnsno.kubeconfig, an exported one is ignored; `demo`: the cluster of the demo, set explicitly]
 #   NAMESPACE and COPY_FROM (namespace to copy the aio Secret from, [none: a new key]) can be overridden.
 #   S3 bucket names are global to AWS: for `demo` on any other cluster, DOMAIN (the router wildcard domain of the cluster) and KUBECONFIG must be set explicitly, and the script prints the plan and asks for
 #   confirmation (CONFIRM=yes to skip). `demo` uses the lab domain only when KUBECONFIG points at the lab cluster (https://api.lsnsno.startx.fr:6443).
@@ -36,14 +39,16 @@ CHECK=0 DRY=0 SECRETONLY=0 NOSECRET=0 ROTATE=0 NEWKEY=0
 for a in "$@"; do
   case $a in
     --check) CHECK=1 ;; --dry-run) DRY=1 ;; --secret-only) SECRETONLY=1 ;; --no-secret) NOSECRET=1 ;; --rotate) ROTATE=1 ;; --new-key) NEWKEY=1 ;;
-    -h|--help) sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $a (see --help)" >&2; exit 2 ;;
   esac
 done
 case $SET in
   aio)  CREATEUSER=0; NAMESPACE=${NAMESPACE:-lasuite-dev-allinone}; HOSTSUFFIX=aio ;;
   demo) CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-demo-suite};   HOSTSUFFIX=demo ;;
-  *) echo "usage: $0 aio|demo [--check|--dry-run|--secret-only|--no-secret|--rotate|--new-key]" >&2; exit 2 ;;
+  gate) CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-dev-gate};     HOSTSUFFIX=${HOSTSUFFIX:-gate}
+        [[ $HOSTSUFFIX =~ ^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$ ]] || { echo "HOSTSUFFIX is not a host name word (lower case letters, digits, hyphens)" >&2; exit 2; } ;;
+  *) echo "usage: $0 aio|demo|gate [--check|--dry-run|--secret-only|--no-secret|--rotate|--new-key]" >&2; exit 2 ;;
 esac
 COPY_FROM=${COPY_FROM:-}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -71,7 +76,7 @@ fi
 SECRET=lasuite-s3
 APPS=(docs drive messages)
 export AWS_REGION=$REGION AWS_DEFAULT_REGION=$REGION
-if [ "$SET" = aio ]; then export KUBECONFIG=$HOME/.kube/lsnsno.kubeconfig; fi   # aio is the lab: an exported KUBECONFIG (another cluster) is ignored
+if [ "$SET" = aio ] || [ "$SET" = gate ]; then export KUBECONFIG=$HOME/.kube/lsnsno.kubeconfig; fi   # aio and gate are the lab: an exported KUBECONFIG (another cluster) is ignored
 
 say() { printf '\033[1m== %s\033[0m\n' "$*"; }
 ok()  { printf '   ok: %s\n' "$*"; }
@@ -186,7 +191,7 @@ if [ "$NOSECRET" = 1 ]; then say "3. Secret skipped (--no-secret)"; exit 0; fi
 say "3. Secret $SECRET in $NAMESPACE (the key is piped, never printed)"
 if [ "$DRY" = 1 ]; then echo "   [dry-run] $( [ "$SET" = aio ] && [ "$NEWKEY" = 0 ] && [ -n "$COPY_FROM" ] && echo "copy the Secret of $COPY_FROM" || echo "aws iam create-access-key | oc create secret" ) into $NAMESPACE"; exit 0; fi
 if ! oc_found namespace "$NAMESPACE"; then echo "   the namespace $NAMESPACE does not exist yet: create it (or let the platform create it), then run again with --secret-only"; exit 0; fi
-if secret_exists && [ "$ROTATE" = 0 ]; then ok "Secret $NAMESPACE/$SECRET already exists: left alone (--rotate for the demo user)"; exit 0; fi
+if secret_exists && [ "$ROTATE" = 0 ]; then ok "Secret $NAMESPACE/$SECRET already exists: left alone (--rotate for the demo and gate users)"; exit 0; fi
 if [ "$SET" = aio ] && [ "$NEWKEY" = 0 ] && [ -n "$COPY_FROM" ]; then
   oc_found -n "$COPY_FROM" secret "$SECRET" || { echo "   the Secret $SECRET of $COPY_FROM, the source of the copy, does not exist: stop (or use --new-key)" >&2; exit 1; }
   oc -n "$COPY_FROM" get secret "$SECRET" -o json | python3 -c '

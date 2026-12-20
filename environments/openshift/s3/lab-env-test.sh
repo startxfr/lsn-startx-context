@@ -21,12 +21,13 @@ r() { printf '%s%s' "$1" "$RANDOM$RANDOM"; }   # a made-up name
 B_BACKUP="$(r zzb)-bk" U_BACKUP="$(r zzu)_bk" REG="zz-test-9"
 P_AIO="$(r zzp)-aio" U_AIO="$(r zzu)_aio" POL_AIO="$(r zzpol)_aio"
 P_DEMO="$(r zzp)-demo" U_DEMO="$(r zzu)_demo" POL_DEMO="$(r zzpol)_demo"
+P_GATE="$(r zzp)-gate" U_GATE="$(r zzu)_gate" POL_GATE="$(r zzpol)_gate"
 B1="$(r zzr)-one" B2="$(r zzr)-two"
 ACCT="$(printf '%012d' "$((RANDOM * RANDOM + 100000000))")" CALLER="arn:aws:iam::$ACCT:user/$(r zzw)"
 # made-up access key ids (20 characters, AKIA/ASIA prefix); the stub `aws iam list-access-keys` returns them
 akid() { printf '%s%s' "$1" "$(LC_ALL=C tr -dc 'A-Z0-9' </dev/urandom | head -c16)"; }
 KEY1="$(akid AKIA)" KEY2="$(akid ASIA)"
-all_values=("$KEY1" "$KEY2" "$ACCT" "$CALLER" "$B_BACKUP" "$U_BACKUP" "$REG" "$P_AIO" "$U_AIO" "$POL_AIO" "$P_DEMO" "$U_DEMO" "$POL_DEMO" "$B1" "$B2")
+all_values=("$KEY1" "$KEY2" "$ACCT" "$CALLER" "$B_BACKUP" "$U_BACKUP" "$REG" "$P_AIO" "$U_AIO" "$POL_AIO" "$P_DEMO" "$U_DEMO" "$POL_DEMO" "$P_GATE" "$U_GATE" "$POL_GATE" "$B1" "$B2")
 
 home="$tmp/home"; mkdir -p "$home/.config/lsn" "$tmp/bin"
 log="$tmp/calls.log"; : >"$log"
@@ -66,6 +67,9 @@ AIO_POLICY=$POL_AIO
 DEMO_PREFIX=$P_DEMO
 DEMO_IAMUSER=$U_DEMO
 DEMO_POLICY=$POL_DEMO
+GATE_PREFIX=$P_GATE
+GATE_IAMUSER=$U_GATE
+GATE_POLICY=$POL_GATE
 BUCKETS=$B1 $B2"
 run() {  # run <script> [args]: clean environment, HOME in the temp folder, the stubs first in PATH
   : >"$log"
@@ -107,6 +111,19 @@ run "$report"; want_rc 0 "bucket-report.sh with BUCKETS in the file"
 no_value_in_output "report"; has "<BUCKETS_1>" "the first bucket is shown as <BUCKETS_1>"
 run "$report" "$B1"; want_rc 0 "bucket-report.sh with a bucket as argument"; no_value_in_output "report with an argument"
 run "$report" 'Bad_Name'; refused "bucket-report.sh with an argument that is not a bucket name"; no_aws_call "bad argument"; hasnt "Bad_Name" "the bad argument is not echoed"
+
+# 3b. the set `gate`: its own qualified names (GATE_*), the lab Secret namespace, its CORS origins; the other sets' names are not used
+run "$set" gate --dry-run --no-secret; want_rc 0 "create-s3-set.sh gate --dry-run --no-secret"
+no_value_in_output "set gate dry run"; has "<PREFIX>" "gate: the prefix is shown as <PREFIX>"
+grep -qF -- "$P_GATE-messages" "$log" && pass "the gate prefix (GATE_PREFIX) reached the aws call" || bad "GATE_PREFIX was not used"
+grep -qE -- "$P_AIO|$P_DEMO" "$log" && bad "the aio or demo prefix leaked into the gate set" || pass "the aio and demo prefixes are not used for the gate set"
+has "https://drive-gate." "gate: CORS origin of drive"; has "https://messages-gate." "gate: CORS origin of messages"
+run "$set" gate --dry-run; want_rc 0 "create-s3-set.sh gate --dry-run (with the Secret step)"; has "lasuite-dev-gate" "gate: the Secret goes to lasuite-dev-gate"
+run_env HOSTSUFFIX=gate2 -- "$set" gate --dry-run --no-secret; want_rc 0 "gate with HOSTSUFFIX"; has "https://drive-gate2." "HOSTSUFFIX changes the CORS origins of gate"
+run_env 'HOSTSUFFIX=Bad Word' -- "$set" gate --dry-run --no-secret; refused "gate with an invalid HOSTSUFFIX"; no_aws_call "invalid HOSTSUFFIX"
+write_env "REGION=$REG
+AIO_PREFIX=$P_AIO"; run "$set" gate --dry-run --no-secret; refused "gate with no GATE_ names"; has "PREFIX" "gate: the message names the variable"; no_aws_call "gate with no names"
+write_env "$good_env"
 
 # 4. the environment wins over the file; a trace does not print a value
 B_ENV="$(r zze)-env"
