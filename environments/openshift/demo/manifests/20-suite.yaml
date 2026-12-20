@@ -40,8 +40,8 @@ spec:
     messages:                        # no inbound mail until operator v0.9: the operator turns pymta and its spam filter off
       enabled: true
       hostname: messages-demo.__DOMAIN__
+      technicalDomain: mail-demo.__DOMAIN__     # a Suite field since operator v0.11 (moved out of values.config at the v0.11 gate, E7)
       values:
-        config: {technicalDomain: mail-demo.__DOMAIN__}
         backend: {replicas: 1}
         frontend: {replicas: 1}
         workers:
