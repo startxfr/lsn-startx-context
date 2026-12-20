@@ -55,6 +55,18 @@ The cause was found by lsn-assist, read-only. etcd, the io1 volume and memory ar
 The next rotations are expected around early January 2027: avoid long proof or e2e runs across them, or retry on `connection refused`.
 The user decided on 2026-12-09 to leave the leader-election timings of lsn-operator at their defaults.
 
+## Known behaviour: the ReplicaSet quota of Argo CD (`openshift-gitops`)
+
+The namespace `openshift-gitops` has a ResourceQuota `count/replicasets.apps` of 40. The 7 Deployments of Argo CD each keep up to 10 old ReplicaSets (`revisionHistoryLimit` 10),
+so after enough updates they can use more than the 40 that the quota allows. When the quota is full, a new ReplicaSet cannot be created: the Deployments stop rolling out and the pods keep their old images.
+Nothing alarms: look for a Deployment that is not `NewReplicaSetAvailable` and for events that mention the quota.
+
+- It happened: from 2026-12-15 22:12 UTC to 2026-12-20 19:11 UTC the lab ran Argo CD images older than its GitOps operator declares. It was fixed on 2026-12-20, with the user's go, by deleting 33 old ReplicaSets. **It will fill again** with the next updates.
+- To check, read only: `oc -n openshift-gitops describe resourcequota` (the line `count/replicasets.apps`), then the Deployments (check 0.7 of [v0.11-gate.md](v0.11-gate.md)): every one observed and `NewReplicaSetAvailable`.
+- To clear it, with the user's go and the rule that only a ReplicaSet with **0 replicas** is ever deleted: list them first (`oc -n openshift-gitops get rs -o json | jq -r '.items[] | select(.spec.replicas == 0) | .metadata.name'`), and delete the oldest ones by name.
+- A lasting fix is a decision of the user and is not made here: a larger quota, or a smaller `revisionHistoryLimit` on the Argo CD Deployments (the GitOps operator manages them, so a change made by hand on a Deployment is likely to be reverted: check where the operator takes the setting before choosing).
+- Run the check before a gate, and after any `v0.x` upgrade of the lab that goes through Argo CD.
+
 ## Morning checklist for the person with AWS and cluster-admin access (steps 1 to 4 done on 2026-12-09, kept as the record of what was needed)
 
 1. **AWS, once** (the profile that created the buckets): give `<lab-app-iam-user>` the right to read the CORS of the buckets, which lsn-operator checks. Today `s3:GetBucketCORS` is denied on the three buckets:
