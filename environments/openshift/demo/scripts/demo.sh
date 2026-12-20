@@ -9,7 +9,7 @@
 # Settings, with their defaults (environment, no secret in any of them):
 #   KUBECONFIG         the cluster; the script prints its API server and asks before acting. Never your default kubeconfig by accident: set it.
 #   PLATFORM_NS=lasuite-demo   SUITE_NS=lasuite-demo-suite   DOMAIN=<the router wildcard domain of the cluster>   
-#   REGION, PREFIX   no default: the environment or ~/.config/lsn/s3-lab.env (template: ../../s3/s3-lab.env.template, see ../../s3/lab-env.sh); the output shows <PREFIX> and <REGION>, never the values
+#   REGION, DEMO_PREFIX   no default (the plain PREFIX is never read: a set takes only its qualified names): the environment or ~/.config/lsn/s3-lab.env (template: ../../s3/s3-lab.env.template, see ../../s3/lab-env.sh); the output shows <PREFIX> and <REGION>, never the values
 #   S3_ENDPOINT=https://s3.<REGION>.amazonaws.com (any S3-compatible endpoint)   SUITE_VERSION=2027.1.0-alpha.12  RHBK_CSV=rhbk-operator.v26.6.9-opr.2
 # Needs lsn-operator v0.7 or later (the Suite creates Docs, Drive and Messages; preflight reads the installed CSV); a demo of v0.6 is moved in place, see the README.
 # Secrets: the S3 Secret `lasuite-s3` is made by the person with AWS access (environments/openshift/s3/create-s3-set.sh demo); the lab user password is generated on first use into
@@ -23,7 +23,7 @@ for a in "$@"; do case $a in --dry-run) DRY=yes ;; -h|--help) sed -n '2,20p' "${
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); DEMO=$(dirname "$HERE"); OS=$(dirname "$DEMO")
 PLATFORM_NS=${PLATFORM_NS:-lasuite-demo}; SUITE_NS=${SUITE_NS:-lasuite-demo-suite}
 source "$OS/s3/lab-env.sh"
-lsn_lab_want PREFIX demo; lsn_lab_want REGION demo
+lsn_lab_want_set PREFIX demo; lsn_lab_want REGION demo
 lsn_lab_mask_start PREFIX REGION
 SUITE_VERSION=${SUITE_VERSION:-2027.1.0-alpha.12}; RHBK_CSV=${RHBK_CSV:-rhbk-operator.v26.6.9-opr.2}
 SECRETS_FILE=${SECRETS_FILE:-$HOME/.config/lsn/secrets/lsn-demo.env}

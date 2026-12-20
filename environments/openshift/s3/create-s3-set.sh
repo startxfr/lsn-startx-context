@@ -26,7 +26,8 @@
 #         and https://messages-gate.<DOMAIN> (HOSTSUFFIX=<word> replaces `gate` in those host names); Secret `lasuite-s3` in `lasuite-dev-gate` with a NEW key of
 #         that user. It is on the lab SNO, like `aio`: KUBECONFIG is always ~/.kube/lsnsno.kubeconfig and DOMAIN defaults to the lab domain.
 # Environment: PREFIX, IAMUSER, POLICY and REGION have NO default: give them in the environment or in ~/.config/lsn/s3-lab.env (template: s3-lab.env.template, see lab-env.sh);
-#   for a set the qualified name is read first (AIO_PREFIX, DEMO_IAMUSER, GATE_POLICY, ...). The names are never printed: the output shows <PREFIX>, <IAMUSER>, <POLICY>, <REGION>.
+#   for a set the QUALIFIED names are required (AIO_PREFIX, DEMO_IAMUSER, GATE_POLICY, ...): the plain PREFIX, IAMUSER and POLICY are never read for a set (the plain IAMUSER is the backup user).
+#   REGION is the one name that falls back (AIO_REGION, then REGION). The names are never printed: the output shows <PREFIX>, <IAMUSER>, <POLICY>, <REGION>.
 #   DOMAIN [apps.lsnsno.startx.fr, on the lab cluster only]  KUBECONFIG [`aio` and `gate`: always ~/.kube/lsnsno.kubeconfig, an exported one is ignored; `demo`: the cluster of the demo, set explicitly]
 #   NAMESPACE and COPY_FROM (namespace to copy the aio Secret from, [none: a new key]) can be overridden.
 #   S3 bucket names are global to AWS: for `demo` on any other cluster, DOMAIN (the router wildcard domain of the cluster) and KUBECONFIG must be set explicitly, and the script prints the plan and asks for
@@ -39,7 +40,7 @@ CHECK=0 DRY=0 SECRETONLY=0 NOSECRET=0 ROTATE=0 NEWKEY=0
 for a in "$@"; do
   case $a in
     --check) CHECK=1 ;; --dry-run) DRY=1 ;; --secret-only) SECRETONLY=1 ;; --no-secret) NOSECRET=1 ;; --rotate) ROTATE=1 ;; --new-key) NEWKEY=1 ;;
-    -h|--help) sed -n '2,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $a (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -53,7 +54,7 @@ esac
 COPY_FROM=${COPY_FROM:-}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$HERE/lab-env.sh"
-lsn_lab_want PREFIX "$SET"; lsn_lab_want IAMUSER "$SET"; lsn_lab_want POLICY "$SET"; lsn_lab_want REGION "$SET"
+lsn_lab_want_set PREFIX "$SET"; lsn_lab_want_set IAMUSER "$SET"; lsn_lab_want_set POLICY "$SET"; lsn_lab_want REGION "$SET"
 lsn_lab_identity
 lsn_lab_mask_start PREFIX IAMUSER POLICY REGION ACCOUNT CALLER_ARN
 LAB_SERVER=https://api.lsnsno.startx.fr:6443

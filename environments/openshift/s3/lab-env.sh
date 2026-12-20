@@ -14,7 +14,8 @@
 #     output never holds a lab name (an error text from aws is filtered too);
 #   - the same filter masks every AWS access key id (20 characters, AKIA, ASIA... prefix) as <ACCESS_KEY_ID ...abcd>, the last 4 characters
 #     only: the id is not a secret, but it identifies an IAM user and a pasted output must not carry it.
-# A name can be qualified by a set: for the set `aio`, AIO_PREFIX is read before PREFIX.
+# A name that acts on one set is qualified by it and ONLY by it: for the set `aio`, AIO_PREFIX, AIO_IAMUSER and AIO_POLICY are required, and the plain PREFIX, IAMUSER and
+# POLICY are never read for it (the plain IAMUSER is the backup user). REGION is shared: AIO_REGION is read first, then REGION.
 case $- in *x*) set +x ;; esac   # a trace would print the values
 
 LSN_LAB_ENV_FILE=${LSN_S3_LAB_ENV:-$HOME/.config/lsn/s3-lab.env}
@@ -65,12 +66,18 @@ lsn_lab_file_load() {
 
 # lsn_lab_want NAME [SET]: sets the shell variable NAME from, in this order, the environment (SET_NAME, then NAME) and the file (SET_NAME, then NAME).
 # The value is checked; a missing or invalid value stops the script, naming the variable.
-lsn_lab_want() {
-  local name=$1 set=${2:-} pat val="" src="" k
+# lsn_lab_want_set NAME SET: the strict form, for the names that act on one set (PREFIX, IAMUSER, POLICY of aio, demo or gate): ONLY the qualified name
+# (AIO_IAMUSER, ...) is read, never the plain one. The plain IAMUSER is the IAM user of the database backups: a set that fell back to it would attach its policy
+# to that user, put a new key of it in the Secret of the set, and with --rotate delete the key that the backups use. A missing qualified name stops the script, naming it.
+# REGION is shared by every script and may fall back to the plain name (lsn_lab_want).
+lsn_lab_want_set() { [ -n "${2:-}" ] || lsn_lab_die "internal: lsn_lab_want_set needs a set"; _lsn_lab_want "$1" "$2" 1; }
+lsn_lab_want() { _lsn_lab_want "$1" "${2:-}" 0; }
+_lsn_lab_want() {
+  local name=$1 set=${2:-} strict=$3 pat val="" src="" k
   pat=$(lsn_lab_pattern "$name") || lsn_lab_die "internal: no pattern for $name"
   local keys=()
   [ -z "$set" ] || keys+=("${set^^}_$name")
-  keys+=("$name")
+  [ "$strict" = 1 ] || keys+=("$name")
   for k in "${keys[@]}"; do
     if [ -n "${!k:-}" ]; then val=${!k}; src=$k; break; fi
   done
@@ -80,7 +87,10 @@ lsn_lab_want() {
       if [ -n "${LSN_LAB_FILE[$k]:-}" ]; then val=${LSN_LAB_FILE[$k]}; src=$k; break; fi
     done
   fi
-  [ -n "$src" ] || lsn_lab_die "$name is not set: give it in the environment or in $LSN_LAB_FILE_SHOWN (template: s3-lab.env.template; no default is kept in this repository)"
+  if [ -z "$src" ]; then
+    [ "$strict" = 1 ] && lsn_lab_die "${set^^}_$name is not set: give it in the environment or in $LSN_LAB_FILE_SHOWN (template: s3-lab.env.template). The plain $name is never used for the set '$set': it belongs to another script"
+    lsn_lab_die "$name is not set: give it in the environment or in $LSN_LAB_FILE_SHOWN (template: s3-lab.env.template; no default is kept in this repository)"
+  fi
   [[ $val =~ $pat ]] || lsn_lab_die "the value of $src is not valid for $name (pattern $pat); the value is not shown"
   printf -v "$name" '%s' "$val"
 }

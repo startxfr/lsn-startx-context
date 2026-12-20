@@ -31,7 +31,7 @@ Same settings as the two sets above, same script: `./create-s3-set.sh gate`.
 | Secret `lasuite-s3` | in `lasuite-dev-gate`, with a new key of `<lab-gate-iam-user>` |
 | Cluster | the lab SNO: `KUBECONFIG` is always `~/.kube/lsnsno.kubeconfig` (an exported one is ignored) and `DOMAIN` is the lab domain, as for `aio` |
 
-The three names are read like those of the other sets: from the environment, or from the local file `~/.config/lsn/s3-lab.env`, as `GATE_PREFIX`, `GATE_IAMUSER` and `GATE_POLICY` (template: [s3-lab.env.template](s3-lab.env.template)).
+The three names are **required** as `GATE_PREFIX`, `GATE_IAMUSER` and `GATE_POLICY`, in the environment or in the local file `~/.config/lsn/s3-lab.env` (template: [s3-lab.env.template](s3-lab.env.template)). This holds for every set (`AIO_`, `DEMO_`, `GATE_`): the script never falls back to the plain `PREFIX`, `IAMUSER` or `POLICY`, because the plain `IAMUSER` of the file is the IAM user of the database backups (a set that used it would attach its policy to that user, put a new key of it in its Secret, and with `--rotate` delete the key that the backups use). A missing one stops the script and names it.
 `REGION` is the one of the file. The names are never printed (`<PREFIX>`, `<IAMUSER>`, `<POLICY>`), and neither is a key. The older `lasuite-gate` plan of ADR-0021 (v0.4) stays abandoned: this set is new.
 
 What you run, once, on your workstation (names only, never a key):
@@ -68,7 +68,7 @@ export AWS_PROFILE=<your profile>
 - The key goes from `aws` into `oc` through a pipe: not printed, not in a file, not in a process list. The script sets `KUBECONFIG=~/.kube/lsnsno.kubeconfig` itself.
 - If the namespace of the Secret does not exist yet (`lasuite-dev-allinone` or `lasuite-demo-suite` come with the Suite or `make demo-deploy`), it tells you and stops after the buckets: run it again with `--secret-only` later.
 - It can be run again: buckets and the policy are updated, an existing Secret is left alone. `--rotate` (demo) replaces the key; for `aio` the Secret holds a new key of `<lab-app-iam-user>` unless `COPY_FROM=<namespace>` names a namespace that holds the Secret to copy (`--new-key` forces a new key even then); `--no-secret` skips the Secret.
-- Other names or domain: `PREFIX=... IAMUSER=... DOMAIN=... NAMESPACE=... ./create-s3-set.sh demo`.
+- Other names or domain: `DEMO_PREFIX=... DEMO_IAMUSER=... DEMO_POLICY=... DOMAIN=... NAMESPACE=... ./create-s3-set.sh demo`. The names of a set are always the qualified ones (`AIO_`, `DEMO_`, `GATE_`): the plain `IAMUSER` of the file is the user of the database backups, and a set never reads it.
 
 ## Option B: the consoles
 

@@ -125,6 +125,49 @@ write_env "REGION=$REG
 AIO_PREFIX=$P_AIO"; run "$set" gate --dry-run --no-secret; refused "gate with no GATE_ names"; has "PREFIX" "gate: the message names the variable"; no_aws_call "gate with no names"
 write_env "$good_env"
 
+# 3c. a set reads its QUALIFIED names only: the plain IAMUSER of the file is the user of the database backups, and a set must never act on it.
+# Every plain name is present (the backup user among them); a qualified name is missing, alone or all. Refused by the name of the qualified variable, before any aws call.
+plain="REGION=$REG
+BUCKET=$B_BACKUP
+IAMUSER=$U_BACKUP
+PREFIX=$(r zzplain)-pfx
+POLICY=$(r zzplain)_pol"
+for S in aio demo gate; do
+  U="${S^^}"; script=("$set" "$S" --dry-run --no-secret); [ "$S" != demo ] || script=("$set" demo --dry-run --no-secret)
+  own="${U}_PREFIX=$(r zzq)-$S
+${U}_IAMUSER=$(r zzq)_$S
+${U}_POLICY=$(r zzq)_pol_$S"
+  # no qualified name at all
+  write_env "$plain"; run "${script[@]}"; refused "set $S with the plain names only"; no_aws_call "set $S with the plain names only"
+  has "${U}_PREFIX" "set $S: the message names the qualified variable"; hasnt "$U_BACKUP" "set $S: the backup user is not in the output"
+  # each qualified name missing on its own
+  for N in PREFIX IAMUSER POLICY; do
+    write_env "$plain
+$(printf '%s\n' "$own" | grep -v "^${U}_$N=")"
+    run "${script[@]}"; refused "set $S without ${U}_$N"; no_aws_call "set $S without ${U}_$N"; has "${U}_$N" "set $S: the message names ${U}_$N"
+    grep -qF -- "$U_BACKUP" "$log" && bad "set $S without ${U}_$N: the backup user reached an aws call" || pass "set $S without ${U}_$N: the backup user did not reach an aws call"
+  done
+  # the plain names in the ENVIRONMENT are not read either
+  write_env "$own
+REGION=$REG"
+  grep -v "^${U}_IAMUSER=" "$envfile" >"$envfile.new"; mv "$envfile.new" "$envfile"; chmod 600 "$envfile"
+  run_env "IAMUSER=$U_BACKUP" -- "${script[@]}"; refused "set $S with a plain IAMUSER in the environment"; no_aws_call "set $S plain IAMUSER in the environment"; has "${U}_IAMUSER" "set $S: the message names ${U}_IAMUSER"
+  # all three qualified names: it goes through, with its own user and not the backup one
+  write_env "$plain
+$own"
+  run_env DOMAIN=apps.example.invalid -- "${script[@]}"; want_rc 0 "set $S with its qualified names (and the plain ones present)"
+  grep -qF -- "$U_BACKUP" "$log" && bad "set $S used the backup user" || pass "set $S did not use the backup user"
+done
+# demo.sh, which empties buckets: its prefix is DEMO_PREFIX only
+write_env "$plain"; run "$demo" status; refused "demo.sh with a plain PREFIX only"; has "DEMO_PREFIX" "demo.sh: the message names DEMO_PREFIX"; no_aws_call "demo.sh with a plain PREFIX only"
+run_env "PREFIX=$(r zzenv)-pfx" -- "$demo" status; refused "demo.sh with a plain PREFIX in the environment"; has "DEMO_PREFIX" "demo.sh: the message names DEMO_PREFIX (environment)"
+# the backup script and the report read their own plain names, and no name of a set
+write_env "$plain
+$(printf 'AIO_IAMUSER=%s\nGATE_IAMUSER=%s\nAIO_PREFIX=%s' "$U_AIO" "$U_GATE" "$P_AIO")"
+run "$backup" --dry-run; want_rc 0 "create-backup-bucket.sh with the plain names"
+grep -qF -- "$U_AIO" "$log" || grep -qF -- "$U_GATE" "$log" && bad "the backup script read the user of a set" || pass "the backup script reads the plain IAMUSER only"
+write_env "$good_env"
+
 # 4. the environment wins over the file; a trace does not print a value
 B_ENV="$(r zze)-env"
 run_env "BUCKET=$B_ENV" -- "$backup" --dry-run; want_rc 0 "a value in the environment"
