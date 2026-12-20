@@ -23,7 +23,10 @@ P_AIO="$(r zzp)-aio" U_AIO="$(r zzu)_aio" POL_AIO="$(r zzpol)_aio"
 P_DEMO="$(r zzp)-demo" U_DEMO="$(r zzu)_demo" POL_DEMO="$(r zzpol)_demo"
 B1="$(r zzr)-one" B2="$(r zzr)-two"
 ACCT="$(printf '%012d' "$((RANDOM * RANDOM + 100000000))")" CALLER="arn:aws:iam::$ACCT:user/$(r zzw)"
-all_values=("$ACCT" "$CALLER" "$B_BACKUP" "$U_BACKUP" "$REG" "$P_AIO" "$U_AIO" "$POL_AIO" "$P_DEMO" "$U_DEMO" "$POL_DEMO" "$B1" "$B2")
+# made-up access key ids (20 characters, AKIA/ASIA prefix); the stub `aws iam list-access-keys` returns them
+akid() { printf '%s%s' "$1" "$(LC_ALL=C tr -dc 'A-Z0-9' </dev/urandom | head -c16)"; }
+KEY1="$(akid AKIA)" KEY2="$(akid ASIA)"
+all_values=("$KEY1" "$KEY2" "$ACCT" "$CALLER" "$B_BACKUP" "$U_BACKUP" "$REG" "$P_AIO" "$U_AIO" "$POL_AIO" "$P_DEMO" "$U_DEMO" "$POL_DEMO" "$B1" "$B2")
 
 home="$tmp/home"; mkdir -p "$home/.config/lsn" "$tmp/bin"
 log="$tmp/calls.log"; : >"$log"
@@ -33,6 +36,8 @@ cat >"$tmp/bin/aws" <<EOF
 echo "aws \$*" >>"$log"
 case "\$*" in
   *get-caller-identity*) echo "$ACCT $CALLER" ;;
+  *list-access-keys*"[].AccessKeyId"*) echo "$KEY1" ;;
+  *list-access-keys*) printf '%s\tActive\t2026-12-20T10:00:00+00:00\n' "$KEY1" "$KEY2" ;;
   *get-bucket-versioning*) echo Enabled ;;
   *list-objects-v2*) printf '0\t0\n' ;;
   *list-object-versions*) echo 0 ;;
@@ -154,7 +159,25 @@ UNKNOWN_NAME=1"; run "$backup" --dry-run; refused "a key that is not known"
 write_env "$good_env
 BUCKET=\$(touch $tmp/pwned3)"; run "$backup" --dry-run; [ ! -e "$tmp/pwned3" ] && pass "a repeated key with a command is not run" || bad "a command was run"
 
-# 7. the repository holds no default name
+# 7. an AWS access key id is masked: <ACCESS_KEY_ID ...abcd>, the last 4 characters only (lines printed by --check and by --rotate, an error text of aws)
+write_env "$good_env"
+k1="${KEY1: -4}" k2="${KEY2: -4}"
+run "$backup" --check; want_rc 0 "create-backup-bucket.sh --check"
+hasnt "$KEY1" "backup --check: the first access key id is not in the output"; hasnt "$KEY2" "backup --check: the second access key id is not in the output"
+has "<ACCESS_KEY_ID ...$k1>" "backup --check: the first key shows its last 4 characters"; has "<ACCESS_KEY_ID ...$k2>" "backup --check: the second key shows its last 4 characters"
+has "Active" "backup --check: the status of the key is kept"
+run "$backup" --rotate; want_rc 0 "create-backup-bucket.sh --rotate"
+hasnt "$KEY1" "backup --rotate: the id of the deleted key is not in the output"; has "old access key <ACCESS_KEY_ID ...$k1> deleted" "backup --rotate: the deleted key shows its last 4 characters"
+grep -qF -- "--access-key-id $KEY1" "$log" && pass "backup --rotate: the real id reached the aws call" || bad "backup --rotate: aws did not receive the real id"
+run "$set" aio --check --no-secret; want_rc 0 "create-s3-set.sh aio --check --no-secret"
+hasnt "$KEY1" "set --check: the access key id is not in the output"; has "<ACCESS_KEY_ID ...$k1>" "set --check: the key shows its last 4 characters"
+# the filter itself, on stdout and on stderr; text that is not an access key id is left alone
+out="$(env -i HOME="$home" PATH="$tmp/bin:/usr/bin:/bin" TERM=dumb K="$KEY2" bash -c 'source "$1"; lsn_lab_mask_start; echo "id $K and AKIAshort and akia0123456789abcdef0123 and ${K}${K}"; echo "denied for $K" >&2' _ "$here/lab-env.sh" 2>&1)"
+hasnt "$KEY2" "filter: no access key id on stdout or stderr"; has "denied for <ACCESS_KEY_ID ...$k2>" "filter: stderr is filtered"
+has "AKIAshort and akia0123456789abcdef0123" "filter: text that is not an access key id is left alone"
+has "<ACCESS_KEY_ID ...$k2><ACCESS_KEY_ID ...$k2>" "filter: two ids on one line are both masked"
+
+# 8. the repository holds no default name
 if grep -rIlE 'startx-lsn''sno|lsn''sno-[a-z]' "$here" "$here/../demo/scripts" >/dev/null 2>&1; then bad "a lab name is still in these folders"; else pass "no lab name is left in the S3 and demo folders"; fi
 
 ((fails == 0)) && echo "all passed" || { echo "$fails failed"; exit 1; }

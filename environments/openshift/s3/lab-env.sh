@@ -11,7 +11,9 @@
 #   - every value is checked against a strict pattern before any aws or oc call (the message names the variable, never its value);
 #   - a missing value stops the script with a message that names the variable;
 #   - lsn_lab_mask_start then filters the output of the script: a value that would be printed is replaced by <NAME>, so that a pasted
-#     output never holds a lab name (an error text from aws is filtered too).
+#     output never holds a lab name (an error text from aws is filtered too);
+#   - the same filter masks every AWS access key id (20 characters, AKIA, ASIA... prefix) as <ACCESS_KEY_ID ...abcd>, the last 4 characters
+#     only: the id is not a secret, but it identifies an IAM user and a pasted output must not carry it.
 # A name can be qualified by a set: for the set `aio`, AIO_PREFIX is read before PREFIX.
 case $- in *x*) set +x ;; esac   # a trace would print the values
 
@@ -110,6 +112,7 @@ lsn_lab_mask_start() {
   exec 6>&2
   exec > >(awk '
     BEGIN { n = ENVIRON["LSN_MASK_N"] + 0
+            kre = "(AKIA|ASIA|ABIA|ACCA|AGPA|AIDA|AIPA|ANPA|ANVA|APKA|AROA)"; for (i = 0; i < 16; i++) kre = kre "[A-Z0-9]"
             for (i = 1; i <= n; i++) { nm[i] = ENVIRON["LSN_MASK_NAME_" i]; v[i] = ENVIRON["LSN_MASK_VAL_" i] } }
     { line = $0
       for (i = 1; i <= n; i++) {
@@ -118,7 +121,9 @@ lsn_lab_mask_start() {
         while ((p = index(line, v[i])) > 0) { out = out substr(line, 1, p - 1) "<" nm[i] ">"; line = substr(line, p + length(v[i])) }
         line = out line
       }
-      print line; fflush() }') 2>&1
+      out = ""
+      while (match(line, kre)) { id = substr(line, RSTART, RLENGTH); out = out substr(line, 1, RSTART - 1) "<ACCESS_KEY_ID ..." substr(id, 17) ">"; line = substr(line, RSTART + RLENGTH) }
+      print out line; fflush() }') 2>&1
   LSN_MASK_PID=$!
   for t in $(seq 1 "$j"); do unset "LSN_MASK_VAL_$t"; done   # awk has its copy; nothing else needs the values in the environment
   trap 'exec >&- 2>&-; wait "$LSN_MASK_PID" 2>/dev/null || true' EXIT
