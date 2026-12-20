@@ -13,7 +13,7 @@ metadata:
   namespace: lasuite-dev-allinone
 spec:
   platformRef: {name: dev}
-  version: "2027.1.0-alpha.12"      # alpha.11 republished from main and signed (2026-12-13, ADR-0026 of lsn-operator); same content as alpha.11
+  version: "2027.1.0-alpha.13"      # moved at the v0.11 gate (E1, 2026-12-20): the release of operator 0.11, with allowedValues for Docs, Drive and the scanner
   domain: apps.lsnsno.startx.fr
   deletionPolicy: Retain             # never deletes the realm or the data; the buckets are never deleted by anything of this repository
   identity:
