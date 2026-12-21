@@ -11,12 +11,17 @@ that and opens the missing tabs.
   open (the Claude Code extension does that by itself).
 - It reads the agent list from `agents.json` in this directory of the workspace (so a change of the list needs no reinstall),
   and compares it with the labels of the open Claude Code tabs (a tab shows the name of its session, set with `/rename`).
-- For each missing agent, it finds the latest session file of the workspace whose last `/rename` record carries that name
-  (`sessions.js`, which reads only that record, from the end of each file) and reopens that session in a new tab, with the
-  command `claude-vscode.editor.open` (session id as argument) or, if that fails, the documented URI
-  `<scheme>://anthropic.claude-code/open?session=<id>`.
-- An agent with no named session gets a new tab with a first message to send, and a notification asks to name the session
-  (`/rename <name>`) and choose its model (`/model`).
+- For each missing agent, it finds the latest session file of the workspace whose last top-level `/rename` record carries
+  that name and that file's own session id (`sessions.js`, which reads only that record, from the end of each file and
+  over its last 8 MB at most) and reopens that session in a new tab, with the command `claude-vscode.editor.open` (session
+  id as argument) or, if that fails, the documented URI `<scheme>://anthropic.claude-code/open?session=<id>`.
+- If no Claude Code tab is there after the delay, it waits once more before deciding. A session written in the last
+  `lsnAgentTabs.liveWindowMinutes` (10) is probably open elsewhere (a terminal, another window, Remote Control): the startup
+  check does not open it, it offers it with an "Open anyway" button, so that one agent never runs twice.
+- An agent with no named session gets an empty new tab, and a notification asks to name the session (`/rename <name>`), choose
+  its model (`/model`) and have it read the register. No text of `agents.json` goes into a prompt: only the validated name
+  (`lsn-…`) and a validated model name appear, in the notification.
+- The settings are machine-scoped (a workspace `.vscode/settings.json` cannot change them).
 - The command **LSN: Check the agent tabs** runs the same check by hand and asks before opening. The output channel
   **LSN agent tabs** lists the tab labels it saw and what it did.
 
@@ -34,7 +39,7 @@ that and opens the missing tabs.
 
 ```sh
 sh lsn-startx-context/scripts/vscode/lsn-agent-tabs/build-vsix.sh      # prints the path of the VSIX (outside the repository)
-codium --install-extension ~/.local/state/lsn-agent-tabs/lsn-agent-tabs-0.1.0.vsix
+codium --install-extension ~/.local/state/lsn-agent-tabs/lsn-agent-tabs-0.2.0.vsix
 codium --uninstall-extension startx.lsn-agent-tabs
 ```
 

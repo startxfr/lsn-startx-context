@@ -1,15 +1,17 @@
 'use strict';
 // LSN agent tabs: when this workspace opens, check that every lsn-* agent of agents.json has a Claude Code tab, and open
 // the missing ones (user rule of 2026-12-21). VSCodium restores the Claude Code tabs that were open by itself; this only
-// fills the gaps. A missing agent is resumed from its latest named session (sessions.js); an agent with no session
-// gets a new tab with a first message to send, and a notification asks to name it and choose its model.
+// fills the gaps. A missing agent is resumed from its latest named session (sessions.js), unless that session looks live
+// elsewhere (written in the last minutes): then it is only offered. An agent with no session gets an empty new tab, and a
+// notification with fixed text asks to name it and choose its model. No text of agents.json ever goes into a prompt.
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 const { projectDir, latestSessions } = require('./sessions');
 
 const VIEW = 'claudeVSCodePanel';
-const NAME = /^[a-z0-9-]{1,40}$/;
+const NAME = /^lsn-[a-z0-9-]{1,32}$/;
+const MODEL = /^claude-[a-z0-9-]{1,40}$/;
 
 function settings() { return vscode.workspace.getConfiguration('lsnAgentTabs'); }
 
@@ -49,11 +51,18 @@ async function openSession(sessionId, out) {
   await vscode.env.openExternal(uri);
 }
 
-async function openNew(agent) {
-  const prompt = `You are the session ${agent.name} of the LSN workspace (${agent.role || 'see the register'}). ` +
-    'Read the memory register lsn-session-roles, your role file and lsn-coordination-state, then tell lsn-main that you are back.';
-  await vscode.commands.executeCommand('claude-vscode.editor.open', undefined, prompt);
+// An empty new session tab: no initial prompt, so that nothing of the agent list can reach a message.
+async function openNew() {
+  await vscode.commands.executeCommand('claude-vscode.editor.open');
 }
+
+function freshHint(agent) {
+  const model = typeof agent.model === 'string' && MODEL.test(agent.model) ? ` ${agent.model}` : '';
+  return `LSN agent tabs: new tab for ${agent.name}. In it: /rename ${agent.name}, then /model${model}, then ask it to read ` +
+    'the memory register lsn-session-roles, its role file and lsn-coordination-state.';
+}
+
+function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
 async function check(out, reason, ask) {
   const folder = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0] && vscode.workspace.workspaceFolders[0].uri.fsPath;
@@ -67,7 +76,12 @@ async function check(out, reason, ask) {
   }
   if (!claude.isActive) await claude.activate();
 
-  const labels = claudeTabLabels();
+  let labels = claudeTabLabels();
+  if (labels.length === 0 && !ask) {
+    // Nothing restored yet: wait once more before deciding, VSCodium may still be restoring the tabs.
+    await sleep(delayMs());
+    labels = claudeTabLabels();
+  }
   out.appendLine(`[${new Date().toISOString()}] ${reason}: Claude Code tabs open: ${labels.map((l) => JSON.stringify(l)).join(', ') || 'none'}`);
   const names = new Set(labels.map(norm));
   const missing = agents.filter((a) => !names.has(a.name));
@@ -90,19 +104,26 @@ async function check(out, reason, ask) {
   }
 
   const dir = settings().get('projectDir') || projectDir(folder);
-  const sessions = latestSessions(dir, missing.map((a) => a.name), settings().get('maxAgeDays'));
+  const sessions = await latestSessions(dir, missing.map((a) => a.name), settings().get('maxAgeDays'));
+  const liveMs = Math.max(0, Number(settings().get('liveWindowMinutes')) || 0) * 60 * 1000;
   const resumed = [];
   const fresh = [];
+  const live = [];
   for (const agent of missing) {
     const s = sessions.get(agent.name);
     try {
-      if (s) {
+      if (s && Date.now() - s.mtime < liveMs) {
+        // Probably running elsewhere (a terminal, another window, Remote Control): two processes on one session would
+        // make two live instances of the same agent. Offer it, never open it by itself.
+        out.appendLine(`${agent.name}: session ${s.sessionId} written ${Math.round((Date.now() - s.mtime) / 60000)} min ago, probably live elsewhere: not opened`);
+        live.push({ agent, s });
+      } else if (s) {
         out.appendLine(`${agent.name}: resuming session ${s.sessionId}`);
         await openSession(s.sessionId, out);
         resumed.push(agent.name);
       } else {
         out.appendLine(`${agent.name}: no named session found, opening a new tab`);
-        await openNew(agent);
+        await openNew();
         fresh.push(agent);
       }
     } catch (e) {
@@ -110,20 +131,23 @@ async function check(out, reason, ask) {
     }
   }
   if (resumed.length) vscode.window.showInformationMessage(`LSN agent tabs: reopened ${resumed.join(', ')}.`);
-  for (const agent of fresh) {
+  for (const agent of fresh) vscode.window.showWarningMessage(freshHint(agent));
+  for (const { agent, s } of live) {
     vscode.window.showWarningMessage(
-      `LSN agent tabs: new tab for ${agent.name}. Send its first message, then name it (/rename ${agent.name}) and choose its model (/model ${agent.model || ''}).`);
+      `LSN agent tabs: ${agent.name} was active in the last minutes, probably open elsewhere; not opened.`, 'Open anyway')
+      .then((pick) => { if (pick === 'Open anyway') openSession(s.sessionId, out).catch((e) => out.appendLine(`${agent.name}: ${e.message}`)); });
   }
 }
+
+function delayMs() { return Math.max(2, Math.min(120, Number(settings().get('delaySeconds')) || 10)) * 1000; }
 
 function activate(context) {
   const out = vscode.window.createOutputChannel('LSN agent tabs');
   context.subscriptions.push(out);
   context.subscriptions.push(vscode.commands.registerCommand('lsnAgentTabs.check', () => check(out, 'manual check', true)));
   if (!settings().get('enabled')) return;
-  const delay = Math.max(2, Math.min(120, Number(settings().get('delaySeconds')) || 10));
   // Leave VSCodium the time to restore the tabs that were open before the check.
-  const timer = setTimeout(() => { check(out, 'startup check', false).catch((e) => out.appendLine(`check failed: ${e.message}`)); }, delay * 1000);
+  const timer = setTimeout(() => { check(out, 'startup check', false).catch((e) => out.appendLine(`check failed: ${e.message}`)); }, delayMs());
   context.subscriptions.push({ dispose: () => clearTimeout(timer) });
 }
 

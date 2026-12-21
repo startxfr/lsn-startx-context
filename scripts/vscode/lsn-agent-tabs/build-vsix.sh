@@ -6,22 +6,30 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 out="$HOME/.local/state/lsn-agent-tabs"
-mkdir -p -m 700 "$out"
+umask 077
+mkdir -p "$out"
+# the output directory: a directory of yours, not a link, that nobody else can write
+[ -d "$out" ] && [ ! -L "$out" ] && [ "$(stat -c %u "$out")" = "$(id -u)" ] || { echo "refused: $out is not a directory of yours" >&2; exit 1; }
+chmod 700 "$out"
 python3 -I - "$here" "$out" <<'PY'
 import json, os, sys, zipfile
+from xml.sax.saxutils import escape, quoteattr
 here, out = sys.argv[1], sys.argv[2]
+os.umask(0o077)
 pkg = json.load(open(os.path.join(here, "package.json")))
+e = lambda v: escape(str(v))
+a = lambda v: quoteattr(str(v))
 ver, name, pub = pkg["version"], pkg["name"], pkg["publisher"]
 manifest = f"""<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Language="en-US" Id="{name}" Version="{ver}" Publisher="{pub}" />
-    <DisplayName>{pkg["displayName"]}</DisplayName>
-    <Description xml:space="preserve">{pkg["description"]}</Description>
+    <Identity Language="en-US" Id={a(name)} Version={a(ver)} Publisher={a(pub)} />
+    <DisplayName>{e(pkg["displayName"])}</DisplayName>
+    <Description xml:space="preserve">{e(pkg["description"])}</Description>
     <Categories>Other</Categories>
     <Properties>
-      <Property Id="Microsoft.VisualStudio.Code.Engine" Value="{pkg["engines"]["vscode"]}" />
-      <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value="{",".join(pkg.get("extensionDependencies", []))}" />
+      <Property Id="Microsoft.VisualStudio.Code.Engine" Value={a(pkg["engines"]["vscode"])} />
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value={a(",".join(pkg.get("extensionDependencies", [])))} />
       <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace" />
     </Properties>
   </Metadata>

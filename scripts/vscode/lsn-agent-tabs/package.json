@@ -2,24 +2,68 @@
   "name": "lsn-agent-tabs",
   "displayName": "LSN agent tabs",
   "description": "Opens a Claude Code tab for every lsn-* agent of the La Suite numérique workspace that has none (STARTX, internal).",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "startx",
   "license": "MIT",
   "private": true,
-  "engines": { "vscode": "^1.94.0" },
+  "engines": {
+    "vscode": "^1.94.0"
+  },
   "main": "./extension.js",
-  "extensionDependencies": ["anthropic.claude-code"],
-  "activationEvents": ["workspaceContains:lsn-startx-context/repos.tsv"],
-  "capabilities": { "untrustedWorkspaces": { "supported": false } },
+  "extensionDependencies": [
+    "anthropic.claude-code"
+  ],
+  "activationEvents": [
+    "workspaceContains:lsn-startx-context/repos.tsv"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
   "contributes": {
-    "commands": [{ "command": "lsnAgentTabs.check", "title": "LSN: Check the agent tabs" }],
+    "commands": [
+      {
+        "command": "lsnAgentTabs.check",
+        "title": "LSN: Check the agent tabs"
+      }
+    ],
     "configuration": {
       "title": "LSN agent tabs",
       "properties": {
-        "lsnAgentTabs.enabled": { "type": "boolean", "default": true, "description": "Check the agent tabs when the workspace opens." },
-        "lsnAgentTabs.delaySeconds": { "type": "number", "default": 10, "minimum": 2, "maximum": 120, "description": "Seconds to wait after the start, so that VSCodium restores the open tabs first." },
-        "lsnAgentTabs.maxAgeDays": { "type": "number", "default": 45, "description": "Ignore session files older than this." },
-        "lsnAgentTabs.projectDir": { "type": "string", "default": "", "description": "Directory of the Claude Code session files of this workspace (default: derived from the workspace folder)." }
+        "lsnAgentTabs.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check the agent tabs when the workspace opens.",
+          "scope": "machine"
+        },
+        "lsnAgentTabs.delaySeconds": {
+          "type": "number",
+          "default": 10,
+          "minimum": 2,
+          "maximum": 120,
+          "description": "Seconds to wait after the start, so that VSCodium restores the open tabs first.",
+          "scope": "machine"
+        },
+        "lsnAgentTabs.maxAgeDays": {
+          "type": "number",
+          "default": 45,
+          "description": "Ignore session files older than this.",
+          "scope": "machine"
+        },
+        "lsnAgentTabs.projectDir": {
+          "type": "string",
+          "default": "",
+          "description": "Directory of the Claude Code session files of this workspace (default: derived from the workspace folder).",
+          "scope": "machine"
+        },
+        "lsnAgentTabs.liveWindowMinutes": {
+          "type": "number",
+          "default": 10,
+          "minimum": 0,
+          "scope": "machine",
+          "description": "A session written less than this many minutes ago is probably open elsewhere: the startup check offers it instead of opening it."
+        }
       }
     }
   }
