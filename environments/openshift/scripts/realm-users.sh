@@ -179,7 +179,7 @@ KC_CLI_CLIENT_SECRET=$csec "$KB" config credentials --config "$CFG" --server "$s
 unset csec
 echo "   ok: logged in to $server with the client of the operator"
 
-rj=$(kc get "realms/$realm" --fields realm,attributes); r=$(squash "$rj")
+rj=$(kc get "realms/$realm" --fields 'realm,attributes(*)'); r=$(squash "$rj")   # kcadm returns {} for an object field named without brackets
 case $r in *"\"realm\":\"$realm\""*) ;; *) echo "the realm $realm is not there (or the client of the operator cannot read it)" >&2; exit 1 ;; esac
 case $r in *"\"lasuite.startx.fr/managed\":\"$owner\""*) ;; *) echo "the realm $realm does not belong to the Suite $owner: refusing" >&2; exit 1 ;; esac
 echo "   ok: the realm $realm belongs to the Suite $owner"
