@@ -10,7 +10,7 @@ after a failure. The guide for a person starting from an empty cluster is `docs/
 | Suite | `demo`, namespace **`lasuite-demo-suite`**: Docs, Drive and Messages (the Suite creates the three apps and the file scanner, operator `v0.8`), the realm **`demo`**, and the OpenSearch user and role of the Suite |
 | hosts | `auth-demo`, `docs-demo`, `drive-demo`, `messages-demo` under the router wildcard domain of the cluster (read from `ingresses.config/cluster`, or `DOMAIN`) |
 | S3 | the three buckets `<lab-demo-docs-bucket>`, `-drive`, `-messages` (`DEMO_PREFIX`, `REGION`), created once by the person with AWS access ([../s3/s3-sets.md](../s3/s3-sets.md), set `demo`); their Secret `lasuite-s3` is in `lasuite-demo-suite` |
-| lab user | `demo` (`demo@example.com`) in the realm, with a password generated into `~/.config/lsn/secrets/lsn-demo.env` (mode 600, key `DEMO_USER_PASSWORD`) on first use, and a Messages mailbox |
+| users | `admin` (the role `realm-admin` of the realm `demo` only) and `demo` (`demo@example.com`), made by `make demo-users`, which a person runs; passwords generated into `~/.config/lsn/secrets/lsn-demo.env` (mode 600, keys `DEMO_ADMIN_PASSWORD`, `DEMO_USER_PASSWORD`) on first use; and a Messages mailbox (`make demo-mailbox`) |
 
 ## Before the first run
 
@@ -36,7 +36,7 @@ make demo-destroy                                  # asks for confirmation; CONF
 2. Checks that the Secret `lasuite-s3` is in `lasuite-demo-suite`, and stops with the command to run if not.
 3. Applies the RBAC of the OpenSearch ServiceAccount in `lasuite-demo` (**before** the platform asks for the cluster, ADR-0020), then the `SuitePlatform` `demo` (its managed Keycloak and its `opensearch` component, one node of 500m CPU and 2 Gi) and waits for `IdentityReady` (the database, then Keycloak, then the `lsn-operator` client).
 4. Applies the `Suite`, which creates `Docs`, `Drive` and `Messages` itself with their Secrets (connections, OIDC, generated keys); waits for the realm and its clients, for `SearchReady` and for the apps (`AppsReady`, then `Available`) (the operator runs `demo-opensearch`, gives the Suite its user and role, and writes the Secret `demo-messages-search`, read by the Messages overlay).
-5. Creates the user `demo` in the realm with `kcadm.sh` inside the Keycloak pod (the password goes through the standard input, never to a file of the repository) and the Messages mailbox of the user.
+5. Does **not** make the users of the realm: since lsn-operator `v0.11` the operator disables the initial admin of Keycloak once its own client works, so the `kcadm.sh` step of earlier versions failed (and the script ended with exit 0, found at the lab rebuild of 2026-12-22). It prints the next steps instead: `make demo-users` ([../scripts/realm-users.sh](../scripts/realm-users.sh) `demo`: the admin of the realm and the user `demo`, with the client of the operator, inside the Keycloak pod; a person runs it, never an agent), the first sign-in to Messages, then `make demo-mailbox`.
 
 ## Safety
 

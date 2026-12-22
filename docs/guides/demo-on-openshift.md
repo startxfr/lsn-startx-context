@@ -223,7 +223,7 @@ the OpenSearch Secret and the link from Messages to Drive are written by the ope
 
 All commands run in `environments/openshift/demo` (`cd` back there if you came from the S3 section), with
 `KUBECONFIG` set, and with the same `PREFIX` and `REGION` exported (and `S3_ENDPOINT` if you do not
-use AWS S3). The `make` targets are `demo-preflight`, `demo-deploy`, `demo-status`, `demo-mailbox` and
+use AWS S3). The `make` targets are `demo-preflight`, `demo-deploy`, `demo-users`, `demo-status`, `demo-mailbox` and
 `demo-destroy`; `make help` lists them.
 
 **1. Check the prerequisites.** Read only; it lists what is missing:
@@ -266,7 +266,19 @@ In order, it:
 Each wait lasts up to 15 minutes (`TIMEOUT`, in seconds). A first run pulls images and creates volumes, so
 expect several minutes.
 
-**4. Check.**
+**4. Make the users of the realm.** `make demo-deploy` does not make them: since lsn-operator `v0.11` the operator
+disables the initial admin of Keycloak as soon as its own client works. Run, yourself:
+
+```bash
+make demo-users
+```
+
+It makes, in the realm `demo` only, the user `admin` (the role `realm-admin` of that realm, nothing in the master realm;
+its console is `https://auth-demo.<domain>/admin/demo/console/`) and the user `demo`, and reads back their roles. It logs
+in with the client of the operator, inside the Keycloak pod: run it yourself, never through an agent or a pipeline that
+others can read. It is idempotent.
+
+**5. Check.**
 
 ```bash
 make demo-status
@@ -276,9 +288,9 @@ It shows the platform, the `Suite` and its app resources, the pods, and the HTTP
 should be `Running` or `Completed`, and each host should answer with an HTTP status (not `000` or
 `unreachable`).
 
-**The password of the lab user.** `make demo-deploy` generates it on the first run and keeps it in
-`~/.config/lsn/secrets/lsn-demo.env` (mode 600, key `DEMO_USER_PASSWORD`). It is never printed and never
-written inside the repository. To read it:
+**The passwords of the two users.** `make demo-users` generates them on its first run and keeps them in
+`~/.config/lsn/secrets/lsn-demo.env` (mode 600, keys `DEMO_ADMIN_PASSWORD` and `DEMO_USER_PASSWORD`). They are never
+printed and never written inside the repository. To read the one of `demo`:
 
 ```bash
 sed -n 's/^DEMO_USER_PASSWORD=//p' ~/.config/lsn/secrets/lsn-demo.env
@@ -307,8 +319,7 @@ Use one browser profile, and open the apps in separate tabs.
    make demo-mailbox                 # idempotent
    ```
 
-   or run `CONFIRM=yes make demo-deploy` again, which ends with the same step. Reload Messages: the mailbox
-   appears.
+   Reload Messages: the mailbox appears.
 4. **Sign out of one app.** In Drive, sign out.
 5. **The others ask again.** Within seconds, switch to the Docs and Messages tabs and act (reload, or
    open a document): both send you back to the sign-in page. Keycloak told each app, one by one, that the session

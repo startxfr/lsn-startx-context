@@ -32,7 +32,7 @@ oc apply -f 00-suite.yaml        # the Suite creates the Docs, Drive and Message
 oc -n lasuite-dev-allinone get suite allinone -o jsonpath='{.status.apps}'   # URL, chart version and readiness of each app
 ```
 
-The lab user `docs1` stays in the realm `allinone` (it is kept by `deletionPolicy: Retain`; if it is gone, create it with `kcadm.sh` in `dev-keycloak-0`, the operator creates no user), and the
+The lab user `docs1` stays in the realm `allinone` (it is kept by `deletionPolicy: Retain`; if it is gone, make it with [../../scripts/realm-users.sh](../../scripts/realm-users.sh) `allinone`, which a person runs: the operator creates no user, and since `v0.11` it disables the initial admin of Keycloak), and the
 Messages mailbox of `docs1` is created again after its first sign-in ([below](#the-lab-user-needs-a-mailbox), with the domain `mail-aio.lsnsno.startx.fr`).
 
 ## Record of the hand install (v0.6 gate, until v0.7)
