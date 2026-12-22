@@ -9,9 +9,9 @@ the realms `docs`, `drive` and `messages` with their clients. What stays by hand
 
 | What | Where |
 |---|---|
-| admin credentials | the Secret `dev-keycloak-initial-admin` (RHBK operator), never read by hand; `kcadm.sh` inside `dev-keycloak-0` takes them from the container environment |
+| admin credentials | since lsn-operator `v0.11` the initial admin of the Secret `dev-keycloak-initial-admin` is disabled once the client of the operator works (`dev-keycloak-operator-client`); no person and no agent uses either. The users of a realm come from [../../scripts/realm-users.sh](../../scripts/realm-users.sh), which a person runs |
 | OIDC of each app | the Secret `<app>-<app>-oidc` of the Suite namespace (`issuer`, `internalIssuer`, `clientId`, `clientSecret`); Messages also has `messages-messages-identity-sync` |
-| lab user `docs1` (`docs1@example.com`, Docs One) | created by hand with `kcadm.sh` in each realm (the operator creates no user); password in the key `lab-password` of the Secret `lab-users` of `lasuite-dev` |
+| lab user `docs1` (`docs1@example.com`, Docs One) and `admin` | made in the realm `allinone` by `realm-users.sh allinone` (the operator creates no user); passwords in `~/.config/lsn/secrets/lsn-allinone.env` (mode 600). The Secret `lab-users` of `lasuite-dev` (the realms of `v0.5`) is no longer used |
 | issuers | browser `https://auth-dev.apps.lsnsno.startx.fr/realms/<app>`, servers `http://dev-keycloak-service.lasuite-dev.svc:8080/realms/<app>` |
 
 Read the lab password yourself (no session reads it): `oc -n lasuite-dev get secret lab-users -o jsonpath='{.data.lab-password}' | base64 -d; echo` with `KUBECONFIG=~/.kube/lsnsno.kubeconfig`.

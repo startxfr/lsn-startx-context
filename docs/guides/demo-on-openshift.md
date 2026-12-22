@@ -273,10 +273,12 @@ disables the initial admin of Keycloak as soon as its own client works. Run, you
 make demo-users
 ```
 
-It makes, in the realm `demo` only, the user `admin` (the role `realm-admin` of that realm, nothing in the master realm;
-its console is `https://auth-demo.<domain>/admin/demo/console/`) and the user `demo`, and reads back their roles. It logs
-in with the client of the operator, inside the Keycloak pod: run it yourself, never through an agent or a pipeline that
-others can read. It is idempotent.
+It makes, in the realm `demo` only, the user `admin` and the user `demo`, and reads back their roles. `admin` manages the
+users and groups of that realm and sees its settings (the roles manage-users, view-users, query-users, query-groups and view-realm of `realm-management`; its console is
+`https://auth-demo.<domain>/admin/demo/console/`); the clients, the identity providers and the settings stay with the
+operator, and nothing is made in the master realm. It logs in with the client of the operator, inside the Keycloak pod:
+run it yourself, at a terminal (it refuses to run without one, and asks you to type the name of the realm). It is
+idempotent, and refuses a user `admin` or `demo` that it did not make.
 
 **5. Check.**
 

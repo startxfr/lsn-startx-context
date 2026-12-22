@@ -2,7 +2,7 @@
 # Run it from this folder with KUBECONFIG pointing at the cluster of the demo (the script refuses to guess, and refuses your default kubeconfig).
 #   make demo-preflight                    read-only check of the prerequisites
 #   make demo-deploy [CONFIRM=yes]         deploy (idempotent; asks for confirmation unless CONFIRM=yes)
-#   make demo-users [CONFIRM=yes]          after the deploy: the admin of the realm demo and the user demo (../scripts/realm-users.sh demo; a PERSON runs it, it uses the
+#   make demo-users                        after the deploy, at a terminal: the admin of the realm demo and the user demo (../scripts/realm-users.sh demo; a PERSON runs it, it uses the
 #                                          client of the operator in Keycloak; passwords generated into ~/.config/lsn/secrets/lsn-demo.env)
 #   make demo-mailbox                      after the FIRST sign-in of the demo user to Messages: create its Messages mailbox (without it Messages shows "No access")
 #   make demo-status                       what runs, and the HTTP answer of the four hosts

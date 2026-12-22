@@ -50,9 +50,13 @@ fill() { # fill the placeholders of a manifest; the output is the manifest
 }
 apply() { # apply a filled manifest; in a dry run only validate it
   if [ "$DRY" = yes ]; then
-    if fill "$1" | oc apply --dry-run=server -f - >/dev/null 2>&1; then ok "[dry-run] $(basename "$1") validated on the server"
-    elif fill "$1" | oc apply --dry-run=client -f - >/dev/null 2>&1; then ok "[dry-run] $(basename "$1") parses (a namespace it needs does not exist yet, so no server check)"
-    else die "$1 does not parse"; fi
+    local err
+    if err=$(fill "$1" | oc apply --dry-run=server -f - 2>&1 >/dev/null); then ok "[dry-run] $(basename "$1") validated on the server"
+    elif [[ $err =~ namespaces\ \"[^\"]+\"\ not\ found ]] && [ "$(printf '%s\n' "$err" | grep -cv 'not found')" = 0 ]; then
+      # only a namespace that does not exist yet stops the server check: then the client parse is all a dry run can do
+      if fill "$1" | oc apply --dry-run=client -f - >/dev/null 2>&1; then ok "[dry-run] $(basename "$1") parses (a namespace it needs does not exist yet, so no server check)"
+      else die "$1 does not parse"; fi
+    else warn "[dry-run] the server refused $(basename "$1"): $err"; DRY_FAILED="the server refused $(basename "$1")"; fi
   else fill "$1" | oc apply -f - ; fi
 }
 act() { # run a command, or print it in a dry run
@@ -98,7 +102,10 @@ preflight() {
 OPERATOR_MIN=0.8.0
 operator_version_check() {
   local names v
-  names=$(oc get csv -A -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null | grep '^lsn-operator\.v' || true)
+  local all rc=0
+  all=$(oc get csv -A -o jsonpath='{range .items[?(@.status.phase=="Succeeded")]}{.metadata.name}{"\n"}{end}') || { warn "MISSING: cannot list the CSVs of the cluster"; return 1; }
+  names=$(printf '%s\n' "$all" | grep '^lsn-operator\.v') || rc=$?
+  case $rc in 0|1) ;; *) warn "MISSING: cannot read the list of CSVs"; return 1 ;; esac
   if [ -z "$names" ]; then
     if [ "${SKIP_OPERATOR_VERSION:-}" = yes ]; then warn "no lsn-operator CSV found; SKIP_OPERATOR_VERSION=yes: you checked by hand that the operator is v$OPERATOR_MIN or later"; return 0; fi
     warn "MISSING: no lsn-operator CSV found (installed without OLM?): check by hand that the operator is v$OPERATOR_MIN or later, then run again with SKIP_OPERATOR_VERSION=yes"; return 1
@@ -214,15 +221,21 @@ EOP
   if [ "${EMPTY_BUCKETS:-}" = yes ]; then echo "   EMPTY_BUCKETS=yes: the OBJECTS of the three demo buckets will be removed too."; fi
   # a guard: the namespaces must be the demo ones, and the platform namespace must belong to the platform 'demo'
   case "$PLATFORM_NS$SUITE_NS" in *dev*|*prod*|openshift*|kube*|default*) die "refusing: the namespace names look like another environment";; esac
-  if oc get ns "$PLATFORM_NS" >/dev/null 2>&1; then
-    owner=$(oc get ns "$PLATFORM_NS" -o jsonpath='{.metadata.labels.lasuite\.startx\.fr/platform}') || die "cannot read the labels of the namespace $PLATFORM_NS: refusing to destroy"
-    [ -z "$owner" ] || [ "$owner" = demo ] || die "the namespace $PLATFORM_NS belongs to the platform '$owner', not 'demo'"
-  fi
+  # an error of the API (Forbidden, an outage) is never taken for "absent": --ignore-not-found prints nothing only for a namespace that is not there
+  ns_label() { # namespace label -> "absent", or the value of the label ("" when unlabelled); stops on an error
+    local out; out=$(oc get ns "$1" --ignore-not-found -o jsonpath="{.metadata.name}|{.metadata.labels.lasuite\.startx\.fr/$2}") || die "cannot read the namespace $1: refusing to destroy"
+    if [ -z "$out" ]; then echo absent; else printf '%s' "${out#*|}"; fi; }
+  for pair in "$PLATFORM_NS:platform" "$SUITE_NS:tenant-of"; do
+    n=${pair%%:*}; l=${pair#*:}; v=$(ns_label "$n" "$l")
+    case $v in
+      absent|demo) ;;
+      "") [ "${ALLOW_UNLABELLED:-}" = yes ] || die "the namespace $n has no label lasuite.startx.fr/$l: run again with ALLOW_UNLABELLED=yes if it is the demo one" ;;
+      *) die "the namespace $n has lasuite.startx.fr/$l=$v, not demo: refusing" ;;
+    esac
+  done
   confirm
   say "1. The Suite and the platform"
-  if oc -n "$SUITE_NS" get suite demo >/dev/null 2>&1 || [ "$DRY" = yes ]; then
-    act oc -n "$SUITE_NS" delete suite demo --ignore-not-found --wait=true --timeout=300s      # the Suite owns its app resources: they go with it
-  fi
+  act oc -n "$SUITE_NS" delete suite demo --ignore-not-found --wait=true --timeout=300s      # always (a read error is not "absent"); the Suite owns its app resources: they go with it
   act oc delete suiteplatform demo --ignore-not-found --wait=true --timeout=600s
   say "2. The RHBK operator and the namespaces"
   act oc -n "$PLATFORM_NS" delete subscription rhbk-operator --ignore-not-found

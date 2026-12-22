@@ -10,7 +10,7 @@ after a failure. The guide for a person starting from an empty cluster is `docs/
 | Suite | `demo`, namespace **`lasuite-demo-suite`**: Docs, Drive and Messages (the Suite creates the three apps and the file scanner, operator `v0.8`), the realm **`demo`**, and the OpenSearch user and role of the Suite |
 | hosts | `auth-demo`, `docs-demo`, `drive-demo`, `messages-demo` under the router wildcard domain of the cluster (read from `ingresses.config/cluster`, or `DOMAIN`) |
 | S3 | the three buckets `<lab-demo-docs-bucket>`, `-drive`, `-messages` (`DEMO_PREFIX`, `REGION`), created once by the person with AWS access ([../s3/s3-sets.md](../s3/s3-sets.md), set `demo`); their Secret `lasuite-s3` is in `lasuite-demo-suite` |
-| users | `admin` (the role `realm-admin` of the realm `demo` only) and `demo` (`demo@example.com`), made by `make demo-users`, which a person runs; passwords generated into `~/.config/lsn/secrets/lsn-demo.env` (mode 600, keys `DEMO_ADMIN_PASSWORD`, `DEMO_USER_PASSWORD`) on first use; and a Messages mailbox (`make demo-mailbox`) |
+| users | `admin` (the users and groups of the realm `demo` only: manage-users, view-users, query-users, query-groups and view-realm of `realm-management`) and `demo` (`demo@example.com`), made by `make demo-users`, which a person runs; passwords generated into `~/.config/lsn/secrets/lsn-demo.env` (mode 600, keys `DEMO_ADMIN_PASSWORD`, `DEMO_USER_PASSWORD`) on first use; and a Messages mailbox (`make demo-mailbox`) |
 
 ## Before the first run
 
