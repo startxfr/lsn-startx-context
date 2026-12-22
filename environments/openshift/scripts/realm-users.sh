@@ -31,6 +31,8 @@
 # reads back the exact effective list (so no realm-admin, no impersonation); reads back that the test user has no role of realm-management;
 # only then sets each password (not temporary), enables the user and logs out its sessions. It never touches the master realm, another realm,
 # a client or a Secret, and keeps nothing in the pod (its working directory, with the kcadm config, is deleted on exit).
+# Residual (lsn-security, 2026-12-22): the tag stops accidents, not a holder of manage-users in that realm (the Messages identity sync
+# can make a tagged `admin` itself). Under the chosen role list this gains it nothing it does not already have.
 # The admin signs in to https://<the host of the Keycloak>/admin/<realm>/console/.
 set -Eeuo pipefail
 set +x
@@ -138,6 +140,7 @@ CSEC=$(occ -n "$NS" get secret "$KC-operator-client" -o jsonpath='{.data.clientS
 # Runs in the pod. Arguments: no secret. Standard input: the client secret, then the admin password, then the test user password.
 INNER=$(cat <<'EOS'
 set -Eeuo pipefail
+shopt -s inherit_errexit   # a failing command inside $(...) fails the substitution; every Keycloak read below is a plain assignment
 set +x
 export LC_ALL=C
 for c in grep sed sort keytool mktemp seq head base64 tr; do command -v "$c" >/dev/null || { echo "missing in the pod: $c" >&2; exit 1; }; done
@@ -176,51 +179,53 @@ KC_CLI_CLIENT_SECRET=$csec "$KB" config credentials --config "$CFG" --server "$s
 unset csec
 echo "   ok: logged in to $server with the client of the operator"
 
-r=$(squash "$(kc get "realms/$realm" --fields realm,attributes)")
+rj=$(kc get "realms/$realm" --fields realm,attributes); r=$(squash "$rj")
 case $r in *"\"realm\":\"$realm\""*) ;; *) echo "the realm $realm is not there (or the client of the operator cannot read it)" >&2; exit 1 ;; esac
 case $r in *"\"lasuite.startx.fr/managed\":\"$owner\""*) ;; *) echo "the realm $realm does not belong to the Suite $owner: refusing" >&2; exit 1 ;; esac
 echo "   ok: the realm $realm belongs to the Suite $owner"
 
 TAG=lsn.startx.fr/made-by
-uid() { # the id of a user by its exact name, or nothing
-  local id; id=$(kc get users -r "$realm" -q "username=$1" -q exact=true --fields id --format csv --noquotes)
-  [[ -z $id || $id =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "unexpected answer for the user $1" >&2; exit 1; }
-  printf '%s' "$id"; }
-prepare() { # username email first last -> prints the id; creates the user DISABLED and tagged, or checks an existing one
-  local id u c bad
-  id=$(uid "$1")
-  if [ -z "$id" ]; then
+FOUND=""
+find_user() { # sets FOUND to the id of a user by its exact name, or to nothing (not called inside $(...): errexit holds)
+  local out; out=$(kc get users -r "$realm" -q "username=$1" -q exact=true --fields id --format csv --noquotes)
+  [[ -z $out || $out =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "unexpected answer for the user $1" >&2; exit 1; }
+  FOUND=$out; }
+prepare() { # username email first last -> sets FOUND to the id; creates the user DISABLED and tagged, or checks an existing one
+  local uj u fj cj c bad l
+  find_user "$1"
+  if [ -z "$FOUND" ]; then
     printf '{"username":"%s","email":"%s","firstName":"%s","lastName":"%s","enabled":false,"emailVerified":true,"attributes":{"%s":["realm-users.sh"]}}' \
       "$1" "$2" "$3" "$4" "$TAG" | kc create users -r "$realm" -f - >/dev/null
-    id=$(uid "$1"); [ -n "$id" ] || { echo "the user $1 is not found after its creation" >&2; exit 1; }
-    echo "   ok: the user $1 created, disabled until its roles are read back" >&2
+    find_user "$1"; [ -n "$FOUND" ] || { echo "the user $1 is not found after its creation" >&2; exit 1; }
+    echo "   ok: the user $1 created, disabled until its roles are read back"
   else
-    u=$(squash "$(kc get "users/$id" -r "$realm")")
+    uj=$(kc get "users/$FOUND" -r "$realm"); u=$(squash "$uj")
     case $u in *"\"$TAG\":[\"realm-users.sh\"]"*) ;; *) echo "the user $1 exists and was not made by this script: refusing (remove or rename it yourself)" >&2; exit 1 ;; esac
     case $u in *'"federationLink":'*) echo "the user $1 has a federation link: refusing" >&2; exit 1 ;; esac
-    [ "$(squash "$(kc get "users/$id/federated-identity" -r "$realm")")" = "[]" ] || { echo "the user $1 has a federated identity: refusing" >&2; exit 1; }
-    c=$(matches '"type":"[^"]*"' "$(squash "$(kc get "users/$id/credentials" -r "$realm")")")
+    fj=$(kc get "users/$FOUND/federated-identity" -r "$realm"); [ "$(squash "$fj")" = "[]" ] || { echo "the user $1 has a federated identity: refusing" >&2; exit 1; }
+    cj=$(kc get "users/$FOUND/credentials" -r "$realm"); c=$(matches '"type":"[^"]*"' "$(squash "$cj")")
     bad=""; while IFS= read -r l; do [ -z "$l" ] || [ "$l" = '"type":"password"' ] || bad="$bad $l"; done <<<"$c"
     [ -z "$bad" ] || { echo "the user $1 has a credential other than a password:$bad: refusing" >&2; exit 1; }
-    echo "   ok: the user $1 is there, made by this script (only its roles, password and sessions are set)" >&2
-  fi
-  printf '%s' "$id"; }
+    echo "   ok: the user $1 is there, made by this script (only its roles, password and sessions are set)"
+  fi; }
 finalize() { # id username password: password, enabled, sessions out
   printf '{"type":"password","value":"%s","temporary":false}' "$3" | kc update "users/$1/reset-password" -r "$realm" -f - -n
   kc update "users/$1" -r "$realm" -s enabled=true >/dev/null
   printf '{}' | kc create "users/$1/logout" -r "$realm" -f - >/dev/null
   echo "   ok: $2: password set (not temporary), enabled, old sessions logged out"; }
 
-aid=$(prepare "$admin" "$aemail" "$afirst" "$alast"); left="the user $admin (disabled, or as it was; no password set by this run)"
-tid=$(prepare "$tuser" "$temail" "$tfirst" "$tlast"); left="the users $admin and $tuser (disabled, or as they were; no password set by this run)"
+prepare "$admin" "$aemail" "$afirst" "$alast"; aid=$FOUND; left="the user $admin (disabled, or as it was; no password set by this run)"
+prepare "$tuser" "$temail" "$tfirst" "$tlast"; tid=$FOUND; left="the users $admin and $tuser (disabled, or as they were; no password set by this run)"
 args=(); for ro in $roles_want; do args+=(--rolename "$ro"); done
 kc add-roles -r "$realm" --uusername "$admin" --cclientid realm-management "${args[@]}"
 left="$left; $admin may hold the roles $roles_want"
-got=$(names "$(kc get-roles -r "$realm" --uusername "$admin" --cclientid realm-management --effective)" | tr '\n' ' ')
+rj=$(kc get-roles -r "$realm" --uusername "$admin" --cclientid realm-management --effective)
+got=$(names "$rj" | tr '\n' ' ')
 got=${got% }
 [ "$got" = "$roles_want" ] || { echo "read back: the effective roles of $admin are '$got', not '$roles_want'" >&2; exit 1; }
 echo "   ok: read back: $admin has exactly $roles_want of realm-management (no realm-admin, no impersonation)"
-got=$(names "$(kc get-roles -r "$realm" --uusername "$tuser" --cclientid realm-management --effective)")
+rj=$(kc get-roles -r "$realm" --uusername "$tuser" --cclientid realm-management --effective)
+got=$(names "$rj")
 [ -z "$got" ] || { echo "read back: $tuser has roles of realm-management: $got" >&2; exit 1; }
 echo "   ok: read back: $tuser has no role of realm-management"
 finalize "$aid" "$admin" "$apw"; left="$admin is ready; $tuser is disabled, or as it was"

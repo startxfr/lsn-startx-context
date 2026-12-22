@@ -52,7 +52,7 @@ apply() { # apply a filled manifest; in a dry run only validate it
   if [ "$DRY" = yes ]; then
     local err
     if err=$(fill "$1" | oc apply --dry-run=server -f - 2>&1 >/dev/null); then ok "[dry-run] $(basename "$1") validated on the server"
-    elif [[ $err =~ namespaces\ \"[^\"]+\"\ not\ found ]] && [ "$(printf '%s\n' "$err" | grep -cv 'not found')" = 0 ]; then
+    elif [[ $err =~ namespaces\ \"[^\"]+\"\ not\ found ]] && [ "$(printf '%s\n' "$err" | grep -v '^$' | grep -cvE 'namespaces "[^"]+" not found')" = 0 ]; then
       # only a namespace that does not exist yet stops the server check: then the client parse is all a dry run can do
       if fill "$1" | oc apply --dry-run=client -f - >/dev/null 2>&1; then ok "[dry-run] $(basename "$1") parses (a namespace it needs does not exist yet, so no server check)"
       else die "$1 does not parse"; fi

@@ -12,9 +12,9 @@ the realms `docs`, `drive` and `messages` with their clients. What stays by hand
 | admin credentials | since lsn-operator `v0.11` the initial admin of the Secret `dev-keycloak-initial-admin` is disabled once the client of the operator works (`dev-keycloak-operator-client`); no person and no agent uses either. The users of a realm come from [../../scripts/realm-users.sh](../../scripts/realm-users.sh), which a person runs |
 | OIDC of each app | the Secret `<app>-<app>-oidc` of the Suite namespace (`issuer`, `internalIssuer`, `clientId`, `clientSecret`); Messages also has `messages-messages-identity-sync` |
 | lab user `docs1` (`docs1@example.com`, Docs One) and `admin` | made in the realm `allinone` by `realm-users.sh allinone` (the operator creates no user); passwords in `~/.config/lsn/secrets/lsn-allinone.env` (mode 600). The Secret `lab-users` of `lasuite-dev` (the realms of `v0.5`) is no longer used |
-| issuers | browser `https://auth-dev.apps.lsnsno.startx.fr/realms/<app>`, servers `http://dev-keycloak-service.lasuite-dev.svc:8080/realms/<app>` |
+| issuers | browser `https://auth-dev.apps.lsnsno.startx.fr/realms/<app>`, servers `https://dev-keycloak-serving.lasuite-dev.svc:8443/realms/<realm>` (HTTPS only since lsn-operator `v0.11`; the realm of the all-in-one Suite is `allinone`) |
 
-Read the lab password yourself (no session reads it): `oc -n lasuite-dev get secret lab-users -o jsonpath='{.data.lab-password}' | base64 -d; echo` with `KUBECONFIG=~/.kube/lsnsno.kubeconfig`.
+Read the lab passwords yourself (no session reads them): `sed -n 's/^ALLINONE_USER_PASSWORD=//p' ~/.config/lsn/secrets/lsn-allinone.env` for `docs1`, `ALLINONE_ADMIN_PASSWORD` for `admin`.
 Docs reads `docs-docs-oidc` through `spec.connections.oidc`; Drive and Messages are charts installed by hand whose overlays point at `drive-drive-oidc` and `messages-messages-oidc`
 (`existingSecret`) and at the in-cluster issuer above. When the operator rotates a client secret, the pods of Drive and Messages are rolled by hand until v0.7 (Docs rolls by itself).
 
