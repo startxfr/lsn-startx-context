@@ -318,7 +318,8 @@ Use one browser profile, and open the apps in separate tabs.
    deployed before 2026-12-22, or the user signed in before its e-mail changed), sign in again; `make demo-mailbox`
    repairs it by hand. With autojoin, the e-mail in Keycloak decides who gets a mailbox of that domain: whoever can
    set the e-mail of a user in the realm can take any mailbox of the domain at a sign-in. That is fine for a demo;
-   a production platform decides it per domain.
+   a production platform decides it per domain, and never autojoins its technical domain (Messages sends system mail
+   as `noreply@` of it): it gives the users a mail domain of their own.
 4. **Sign out of one app.** In Drive, sign out.
 5. **The others ask again.** Within seconds, switch to the Docs and Messages tabs and act (reload, or
    open a document): both send you back to the sign-in page. Keycloak told each app, one by one, that the session

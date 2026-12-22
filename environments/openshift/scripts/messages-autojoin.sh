@@ -13,6 +13,8 @@
 # Security note: with autojoin, the e-mail in Keycloak decides who gets a mailbox of that domain. Whoever can set the e-mail of a user in the
 # realm (the realm admin of realm-users.sh, and the Messages identity sync service account while the operator still makes it) can take any
 # mailbox of the domain at a sign-in. Fine for the lab and the demo; a production platform decides per domain.
+# Production does not autojoin its technical domain (Messages sends system mail as noreply@ of it and takes its bounces): it gives the users a mail
+# domain of their own. The lab and the demo use the technical domain, with the fixed users demo and docs1 only.
 set -Eeuo pipefail
 set +x
 trap 'echo "FAILED (exit $?) at line $LINENO" >&2' ERR
@@ -78,5 +80,5 @@ case $mode/$res in
   write/created)     ok "the MailDomain $domain created, with autojoin (read back)" ;;
   write/autojoin-on) ok "autojoin turned on for the MailDomain $domain (read back)" ;;
   write/unchanged)   ok "the MailDomain $domain already has autojoin (read back)" ;;
-  *) die "unexpected answer from Messages ('$res'): $(printf '%s' "$out" | tail -3)" ;;
+  *) die "unexpected answer from Messages ('$res'): $(printf '%s' "$out" | tail -3) (keep this output out of every record: a database error can name internal hosts)" ;;
 esac

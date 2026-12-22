@@ -20,6 +20,8 @@
 #   --dry-run    read only: the checks and the plan; no password is read or generated, nothing is changed
 # The e-mail of the test user is in the mail domain of the Suite (spec.apps.messages.technicalDomain, read on the cluster): with the autojoin
 # of messages-autojoin.sh, Messages gives it its mailbox at its first sign-in. An existing user made by this script gets that e-mail too.
+# Production does not autojoin its technical domain (Messages sends system mail as noreply@ of it and takes its bounces): it gives the users a mail
+# domain of their own. The lab and the demo use the technical domain, with the fixed users demo and docs1 only.
 # The roles of admin (user decision of 2026-12-22, least privilege): manage-users, view-users, query-users, query-groups and view-realm of the
 # client realm-management of that realm. It manages the users and groups and sees the settings; the clients, the identity providers and the
 # settings of the realm stay with the operator. These are the roles of the Messages identity sync (serviceaccount-messages), so a holder of
@@ -218,7 +220,7 @@ prepare() { # username email first last -> sets FOUND to the id; creates the use
       *"\"email\":\"$2\""*) ;;
       *) kc update "users/$FOUND" -r "$realm" -s "email=$2" -s emailVerified=true >/dev/null
          uj=$(kc get "users/$FOUND" -r "$realm"); u=$(squash "$uj")
-         case $u in *"\"email\":\"$2\""*) echo "   ok: the e-mail of $1 is now $2 (read back)" ;; *) echo "the e-mail of $1 did not change to $2" >&2; exit 1 ;; esac ;;
+         case $u in *"\"email\":\"$2\""*) echo "   ok: the e-mail of $1 is now $2 (read back)"; emails_set="$emails_set; the e-mail of $1 set to $2" ;; *) echo "the e-mail of $1 did not change to $2" >&2; exit 1 ;; esac ;;
     esac
   fi; }
 finalize() { # id username password: password, enabled, sessions out
@@ -227,8 +229,9 @@ finalize() { # id username password: password, enabled, sessions out
   printf '{}' | kc create "users/$1/logout" -r "$realm" -f - >/dev/null
   echo "   ok: $2: password set (not temporary), enabled, old sessions logged out"; }
 
-prepare "$admin" "$aemail" "$afirst" "$alast"; aid=$FOUND; left="the user $admin (disabled, or as it was; no password set by this run)"
-prepare "$tuser" "$temail" "$tfirst" "$tlast"; tid=$FOUND; left="the users $admin and $tuser (disabled, or as they were; no password set by this run)"
+emails_set=""
+prepare "$admin" "$aemail" "$afirst" "$alast"; aid=$FOUND; left="the user $admin (disabled, or as it was; no password set by this run)$emails_set"
+prepare "$tuser" "$temail" "$tfirst" "$tlast"; tid=$FOUND; left="the users $admin and $tuser (disabled, or as they were; no password set by this run)$emails_set"
 args=(); for ro in $roles_want; do args+=(--rolename "$ro"); done
 kc add-roles -r "$realm" --uusername "$admin" --cclientid realm-management "${args[@]}"
 left="$left; $admin may hold the roles $roles_want"
