@@ -114,6 +114,11 @@ The per-app dev `Suite`s `docs`, `drive` and `messages` (`lasuite-dev-docs`, `-d
 
 ### The lab user needs a mailbox
 
+**Since 2026-12-22 it comes by itself:** [../../scripts/messages-autojoin.sh](../../scripts/messages-autojoin.sh) `allinone` makes the mail domain of this Suite
+(`mail-aio.lsnsno.startx.fr`, its `technicalDomain`) with autojoin, and [../../scripts/realm-users.sh](../../scripts/realm-users.sh) `allinone` gives `docs1` the address
+`docs1@mail-aio.lsnsno.startx.fr`, so Messages makes the mailbox at its sign-in. With autojoin the e-mail in Keycloak decides who gets a mailbox of the domain
+(the realm admin can set e-mails): fine for the lab. The manual way below stays for the record and for a repair.
+
 The lab user needs a mailbox (found at the v0.5 gate, 2026-12-09; to do again after a recreate: the mailboxes live in the database of the `Suite`). A sign-in alone gives "No access ... this account has not been configured to use the service": Messages creates the
 user at the first sign-in (with the full name `Docs One`) but gives it no mailbox, and nothing in the identity chain does. Realms recreated by the operator do not change this. For the lab user
 `docs1@example.com`, in a Django shell of the backend pod (`python manage.py shell`):

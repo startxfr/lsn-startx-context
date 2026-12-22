@@ -312,16 +312,13 @@ Use one browser profile, and open the apps in separate tabs.
 2. **Open the other apps: no prompt.** In new tabs, open `https://drive-demo.<domain>` and
    `https://messages-demo.<domain>`. Each opens signed in, with no password and no click on a sign-in button:
    the apps ask Keycloak silently, and Keycloak already knows your session (this is the silent login).
-3. **Give the user a mailbox in Messages.** When you opened Messages in step 2, it showed *No access*: this is
-   expected. Messages creates its user at the first sign-in, and the mailbox needs that user, so the script
-   could not make the mailbox earlier (the **NEXT** block at the end of `make demo-deploy` says the same). Now that
-   the user exists, create the mailbox `demo@demo.example.com` and give the user access:
-
-   ```bash
-   make demo-mailbox                 # idempotent
-   ```
-
-   Reload Messages: the mailbox appears.
+3. **The mailbox in Messages comes by itself.** `make demo-deploy` makes the mail domain of the Suite
+   (`mail-demo.<domain>`) with *autojoin*, and `make demo-users` gives the user `demo` the address
+   `demo@mail-demo.<domain>`, so Messages makes its mailbox at the sign-in of step 2. If it is missing (a Suite
+   deployed before 2026-12-22, or the user signed in before its e-mail changed), sign in again; `make demo-mailbox`
+   repairs it by hand. With autojoin, the e-mail in Keycloak decides who gets a mailbox of that domain: whoever can
+   set the e-mail of a user in the realm can take any mailbox of the domain at a sign-in. That is fine for a demo;
+   a production platform decides it per domain.
 4. **Sign out of one app.** In Drive, sign out.
 5. **The others ask again.** Within seconds, switch to the Docs and Messages tabs and act (reload, or
    open a document): both send you back to the sign-in page. Keycloak told each app, one by one, that the session

@@ -12,12 +12,14 @@
 #
 # Usage: realm-users.sh demo|allinone [--dry-run]          (for the demo: make demo-users)
 #   demo      KUBECONFIG must be set to the cluster of the demo; namespace lasuite-demo (PLATFORM_NS) of the SuitePlatform demo, Keycloak
-#             demo-keycloak, realm demo of the Suite lasuite-demo-suite/demo (SUITE_NS); users admin and demo (demo@example.com);
+#             demo-keycloak, realm demo of the Suite lasuite-demo-suite/demo (SUITE_NS); users admin and demo (demo@<mail domain>);
 #             passwords in ~/.config/lsn/secrets/lsn-demo.env: DEMO_ADMIN_PASSWORD, DEMO_USER_PASSWORD
 #   allinone  the lab: KUBECONFIG is always ~/.kube/lsnsno.kubeconfig; namespace lasuite-dev of the SuitePlatform dev, Keycloak dev-keycloak,
-#             realm allinone of the Suite lasuite-dev-allinone/allinone; users admin and docs1 (docs1@example.com);
+#             realm allinone of the Suite lasuite-dev-allinone/allinone; users admin and docs1 (docs1@<mail domain>);
 #             passwords in ~/.config/lsn/secrets/lsn-allinone.env: ALLINONE_ADMIN_PASSWORD, ALLINONE_USER_PASSWORD
 #   --dry-run    read only: the checks and the plan; no password is read or generated, nothing is changed
+# The e-mail of the test user is in the mail domain of the Suite (spec.apps.messages.technicalDomain, read on the cluster): with the autojoin
+# of messages-autojoin.sh, Messages gives it its mailbox at its first sign-in. An existing user made by this script gets that e-mail too.
 # The roles of admin (user decision of 2026-12-22, least privilege): manage-users, view-users, query-users, query-groups and view-realm of the
 # client realm-management of that realm. It manages the users and groups and sees the settings; the clients, the identity providers and the
 # settings of the realm stay with the operator. These are the roles of the Messages identity sync (serviceaccount-messages), so a holder of
@@ -48,11 +50,11 @@ ADMIN=admin; ADMIN_EMAIL=admin@example.com; ADMIN_FIRST=Realm; ADMIN_LAST=Admin
 ADMIN_ROLES="manage-users query-groups query-users view-realm view-users"   # sorted (C locale): the read-back compares the exact effective list
 case $SET in
   demo)     NS=${PLATFORM_NS:-lasuite-demo}; PLATFORM=demo; KC=demo-keycloak; REALM=demo; OWNER=${SUITE_NS:-lasuite-demo-suite}/demo
-            TUSER=demo; TEMAIL=demo@example.com; TFIRST=Demo; TLAST=User
+            TUSER=demo; TFIRST=Demo; TLAST=User
             FILE=$HOME/.config/lsn/secrets/lsn-demo.env; AKEY=DEMO_ADMIN_PASSWORD; UKEY=DEMO_USER_PASSWORD ;;
   allinone) export KUBECONFIG=$HOME/.kube/lsnsno.kubeconfig   # the lab: an exported KUBECONFIG (another cluster) is ignored
             NS=lasuite-dev; PLATFORM=dev; KC=dev-keycloak; REALM=allinone; OWNER=lasuite-dev-allinone/allinone
-            TUSER=docs1; TEMAIL=docs1@example.com; TFIRST=Docs; TLAST=One
+            TUSER=docs1; TFIRST=Docs; TLAST=One
             FILE=$HOME/.config/lsn/secrets/lsn-allinone.env; AKEY=ALLINONE_ADMIN_PASSWORD; UKEY=ALLINONE_USER_PASSWORD ;;
   *) echo "usage: $0 demo|allinone [--dry-run]" >&2; exit 2 ;;
 esac
@@ -80,6 +82,11 @@ occ() { oc --context "$CTX" "$@"; }
 server=$(occ whoami --show-server) || die "the cluster of KUBECONFIG does not answer: run oc login --kubeconfig <that file>, then run again"
 who=$(occ whoami) || die "not logged in to $server: run oc login --kubeconfig <that file>, then run again"
 if [ "$SET" = allinone ] && [ "$server" != "$LAB_SERVER" ]; then die "the set allinone is the lab, but ~/.kube/lsnsno.kubeconfig points at $server"; fi
+
+# the e-mail of the test user: its local part at the mail domain of Messages in the Suite
+mdom=$(occ -n "${OWNER%/*}" get suite "${OWNER#*/}" -o jsonpath='{.spec.apps.messages.technicalDomain}') || die "cannot read the Suite $OWNER"
+[[ $mdom =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || die "the Suite $OWNER has no usable technicalDomain for Messages ('$mdom')"
+TEMAIL=$TUSER@$mdom
 
 say "Plan: the users of the realm $REALM"
 echo "   Cluster : $server as $who (context pinned)    Keycloak: $POD in $NS ($SERVER)    realm of the Suite $OWNER"
@@ -206,7 +213,13 @@ prepare() { # username email first last -> sets FOUND to the id; creates the use
     cj=$(kc get "users/$FOUND/credentials" -r "$realm"); c=$(matches '"type":"[^"]*"' "$(squash "$cj")")
     bad=""; while IFS= read -r l; do [ -z "$l" ] || [ "$l" = '"type":"password"' ] || bad="$bad $l"; done <<<"$c"
     [ -z "$bad" ] || { echo "the user $1 has a credential other than a password:$bad: refusing" >&2; exit 1; }
-    echo "   ok: the user $1 is there, made by this script (only its roles, password and sessions are set)"
+    echo "   ok: the user $1 is there, made by this script (only its e-mail, roles, password and sessions are set)"
+    case $u in
+      *"\"email\":\"$2\""*) ;;
+      *) kc update "users/$FOUND" -r "$realm" -s "email=$2" -s emailVerified=true >/dev/null
+         uj=$(kc get "users/$FOUND" -r "$realm"); u=$(squash "$uj")
+         case $u in *"\"email\":\"$2\""*) echo "   ok: the e-mail of $1 is now $2 (read back)" ;; *) echo "the e-mail of $1 did not change to $2" >&2; exit 1 ;; esac ;;
+    esac
   fi; }
 finalize() { # id username password: password, enabled, sessions out
   printf '{"type":"password","value":"%s","temporary":false}' "$3" | kc update "users/$1/reset-password" -r "$realm" -f - -n
@@ -242,6 +255,7 @@ unset CSEC APW UPW
 
 say "Done"
 kchost=$(occ -n "$NS" get keycloak "$KC" -o jsonpath='{.spec.hostname.hostname}' 2>/dev/null) || kchost=""
+kchost=${kchost#https://}; kchost=${kchost#http://}; kchost=${kchost%/}   # the Keycloak resource may hold a URL or a host name
 [ -n "$kchost" ] || kchost="<the host of $KC>"
 echo "   Console of the realm: https://$kchost/admin/$REALM/console/   user $ADMIN   password: $AKEY in $FILE"
 echo "   Test user          : $TUSER ($TEMAIL)   password: $UKEY in $FILE"
