@@ -70,6 +70,16 @@ they protect the two other upstream organisations.
 - [ ] T12 The settings list, classified (lsn-security, 2026-12-19): a script that reads `envVar:` in `app/server` at the pinned commit of the fork, and a table that classifies each variable as pinned (the pin table of
   lsn-operator ADR-0031), refused (the effect assertion refuses it) or free; a CI check fails when a variable is not in the table. The operator test `TestGristSettingsAreClassified` (lsn-operator WP-0014) is
   this check or reads its table; it lives where the list can be read.
+- [ ] T13 The lab gate of Grist, which is T12 of lsn-operator [WP-0014](https://github.com/startxfr/lsn-operator/blob/main/docs/wp/WP-0014-grist-app-in-the-suite.md) (state of 2026-12-22; the operator side is on `devel` of lsn-operator since `0911d612`, with `--enable-grist` off).
+  To run on the lab after its rebuild, with the image that carries the patches of the fork (T9 and the settings pins), and not before the user says so; this line only records what the gate must show:
+  1. The HTTP checks of T9: the `x-boot-key` header on an API route answers 401; `POST /boot/verify-boot-key` and `POST /boot/login` are refused; `/BOOT` and `/Boot` are refused; no `BOOT KEY` line in the log.
+  2. One real login through the Keycloak client `grist` of the Suite. The client requires PKCE with S256 (`pkce.code.challenge.method`): Keycloak refuses a login that sends none, and the fork says that Grist sends it by default, which is read and not run. If the login fails
+     with a PKCE error, `GRIST_OIDC_IDP_ENABLED_PROTECTIONS` of the fork is the place to look.
+  3. After the flag is turned off, the pods of Grist are gone, also with a foreign finalizer on the `Grist` resource (the real foreground cascade is not verified: the envtest of the operator has no garbage collector). What stays (the Valkey, the connection Secrets, the database, the
+     documents in the bucket) is listed in the user guide of lsn-operator.
+  4. A bucket with versioning, a database over TLS in the mode that the effective PostgreSQL component asks, and a Valkey that keeps `noeviction` (T10/T12 of the operator: whether anonymous requests write a session).
+  Other conditions of the flag for tenants, recorded in the operator WP-0014 T17 and not decided here: D1 (S3 credentials per app, v0.12), the helper for the names and hosts that copies the trunc-40 of the chart, the realm made for a Grist-only Suite while the flag is off, and F20/F24
+  (the operator revokes the client `grist` and the leftover Secret when a Suite stops managing the identity, or the user accepts the manual steps of the user guide for the lab).
 - [ ] T8 Licence note (decision of the user, 2026-12-19: `edition: full` stays in the operator API and is refused by the controller until the user tells lsn-main that
   the licence is confirmed with Grist Labs; the licence itself is not ruled on): what STARTX may mirror, what a customer pulls itself; answered by lsn-main and the user.
 
