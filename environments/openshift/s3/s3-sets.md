@@ -8,7 +8,7 @@ Nothing here is run by Claude, and Claude never handles a key ([README](README.m
 | Buckets | `<lab-aio-docs-bucket>`, `-drive`, `-messages` | `<lab-demo-docs-bucket>`, `-drive`, `-messages` |
 | Settings | as the dev buckets: private, ACLs disabled, SSE-S3, HTTPS and TLS 1.2 only, abandoned multipart uploads aborted after 1 day | the same |
 | CORS (`PUT`, `ETag` exposed) | drive and messages only, for `https://drive-aio.apps.lsnsno.startx.fr` and `https://messages-aio.apps.lsnsno.startx.fr` | the same for `drive-demo` and `messages-demo` |
-| IAM user | the existing `<lab-app-iam-user>` | a new `<lab-demo-iam-user>` |
+| IAM user | the existing `<lab-app-iam-user>` (its own new user from the rebuild of 2026-12-22, see below) | a new `<lab-demo-iam-user>` |
 | IAM policy | one **managed** policy `<lab-aio-policy>` for the three buckets, attached to the user | one managed policy `<lab-demo-policy>`, attached to its user |
 | Secret `lasuite-s3` | in `lasuite-dev-allinone`, with a new key of `<lab-app-iam-user>` (or copied from a namespace named in `COPY_FROM`: same user, same key) | in `lasuite-demo-suite` (the namespace of the Suite), with a new key of `<lab-demo-iam-user>` |
 | Lifetime | kept with the lab | created once; `make demo-destroy` empties the buckets and never deletes them |
@@ -16,6 +16,13 @@ Nothing here is run by Claude, and Claude never handles a key ([README](README.m
 Why a managed policy, not three more inline ones: IAM inline policies of a user share a 2048-character limit (white space not counted). The three dev policies take about 1300 characters, a grouped policy
 for three more buckets about 620, so the total (about 1900, before the policy names) would sit right at the limit and leave nothing for a fourth set. A managed policy has its own 6144-character limit, does
 not count toward the 2048, and one user can carry ten of them. `demo` has its own user, because its key has another life (destroyed and recreated with the demo).
+
+## The lab rebuild of 2026-12-22: new `aio` and `demo` sets
+
+For the rebuild of the lab from `v0.11.2` ([v0.11.2-rebuild.md](../lasuite-dev/v0.11.2-rebuild.md)) the sets `aio` and `demo` get new names, never
+published (user decision of 2026-12-18): new `AIO_` and `DEMO_` lines in `~/.config/lsn/s3-lab.env`. `aio` now gets its own IAM user, as
+`demo` and `gate` do: the script creates the user when it does not exist, and reuses it when it does. The old buckets, users and policies are
+retired by the user outside the rebuild: the scripts never delete a bucket.
 
 ## The set `gate` (release gate of `v0.11.0-rc.2`)
 

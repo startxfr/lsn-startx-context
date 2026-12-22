@@ -1,0 +1,27 @@
+# The dev platform of the SNO (ADR-0021): its own managed Keycloak (RHBK, on its own CloudNativePG database), shared PostgreSQL and Valkey
+# defaults for the Suites, and the shared OpenSearch `dev-opensearch` in the platform namespace. The `Suite` `allinone` uses it.
+#
+# Written for the rebuild of 2026-12-22 (v0.11.2-rebuild.md): until then the `SuitePlatform` `dev` was created by hand and its spec was never
+# committed, so the incident of 2026-12-22 lost it. This file follows the demo platform (../../demo/manifests/10-platform.yaml); the
+# OpenSearch storage is the size of the volume that the old cluster had (20Gi). No backup: the lab never ran one.
+#
+# Prerequisites, in this order:
+# - the RHBK operator in `lasuite-dev` (Subscription `rhbk-operator`, installed by hand, kept across the rebuild);
+# - the ServiceAccount `opensearch` and its SCC binding in `lasuite-dev` (../../opensearch/rbac-per-namespace.yaml, kept);
+# - `lasuite-dev` enrolled as a platform namespace (`hack/onboard-namespace.sh --platform-namespace lasuite-dev` of lsn-operator).
+# Cluster-scoped. Apply with an explicit KUBECONFIG (never ~/.kube/config): oc apply --dry-run=server -f 10-platform.yaml first.
+apiVersion: lasuite.startx.fr/v1alpha1
+kind: SuitePlatform
+metadata:
+  name: dev
+spec:
+  namespace: lasuite-dev
+  identity:
+    keycloak:
+      managed: true
+      hostname: auth-dev.apps.lsnsno.startx.fr
+      instances: 1
+  components:
+    - {kind: postgresql, managed: true, provider: cnpg, instances: 1, storage: {size: 5Gi}}
+    - {kind: valkey, managed: true, provider: builtin, storage: {size: 1Gi}}
+    - {kind: opensearch, managed: true, instances: 1, storage: {size: 20Gi}, resources: {requests: {cpu: 500m, memory: 2Gi}, limits: {memory: 2Gi}}}

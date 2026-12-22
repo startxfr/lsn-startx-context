@@ -15,7 +15,7 @@
 #                    then the OLDEST key of that shared user is deleted, check first what still uses it
 #     --new-key      aio only: create a new key even when COPY_FROM is set
 # What each set is:
-#   aio   buckets PREFIX-{docs,drive,messages}; the IAM user IAMUSER (the existing one of the dev buckets, it must exist) with ONE managed
+#   aio   buckets PREFIX-{docs,drive,messages}; the IAM user IAMUSER (reused when it exists, created otherwise: since the lab rebuild of 2026-12-22 the set has its own user) with ONE managed
 #         policy POLICY (the three inline policies of the dev buckets leave no room for three more under the 2048-character limit);
 #         CORS (PUT) for https://drive-aio.<DOMAIN> and https://messages-aio.<DOMAIN>; Secret `lasuite-s3` in `lasuite-dev-allinone`, with a NEW access key of
 #         that user (the default since 2026-12-10, when the namespace that held the old Secret was retired: a user has two keys at most, see --rotate). With COPY_FROM=<namespace>
@@ -45,7 +45,7 @@ for a in "$@"; do
   esac
 done
 case $SET in
-  aio)  CREATEUSER=0; NAMESPACE=${NAMESPACE:-lasuite-dev-allinone}; HOSTSUFFIX=aio ;;
+  aio)  CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-dev-allinone}; HOSTSUFFIX=aio ;;
   demo) CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-demo-suite};   HOSTSUFFIX=demo ;;
   gate) CREATEUSER=1; NAMESPACE=${NAMESPACE:-lasuite-dev-gate};     HOSTSUFFIX=${HOSTSUFFIX:-gate}
         [[ $HOSTSUFFIX =~ ^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$ ]] || { echo "HOSTSUFFIX is not a host name word (lower case letters, digits, hyphens)" >&2; exit 2; } ;;
@@ -167,8 +167,8 @@ if [ "$SECRETONLY" = 0 ]; then
   say "2. IAM: one managed policy for the three buckets, attached to $IAMUSER"
   if user_exists; then ok "user $IAMUSER exists"
   elif [ "$CREATEUSER" = 1 ]; then runq aws iam create-user --user-name "$IAMUSER"; done_ok "created IAM user $IAMUSER"
-  elif [ "$DRY" = 1 ]; then echo "   [dry-run] the IAM user $IAMUSER must exist (it holds the dev buckets)"
-  else echo "   the IAM user $IAMUSER must exist (it holds the dev buckets): stop" >&2; exit 1; fi
+  elif [ "$DRY" = 1 ]; then echo "   [dry-run] the IAM user $IAMUSER must exist"
+  else echo "   the IAM user $IAMUSER must exist: stop" >&2; exit 1; fi
   ARN="arn:aws:iam::$ACCOUNT:policy/$POLICY"
   if aws iam get-policy --policy-arn "$ARN" >/dev/null 2>&1; then
     ok "policy $POLICY exists: new default version"
