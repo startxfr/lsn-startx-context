@@ -43,6 +43,8 @@ State on 2026-12-11 (UTC, about 01:03): both `Suite`s of the SNO run suite relea
 
 State on 2026-12-22 (UTC, late): after the incident of the morning (the teardown of an e2e test run deleted every `Suite` and `SuitePlatform` of the lab), the lab was rebuilt from lsn-operator **`v0.11.2`**, see [v0.11.2-rebuild.md](v0.11.2-rebuild.md). The operator runs through OLM (InstallPlan `install-p2brn`, channel `candidate-v0`); the platforms `dev` and `demo` are `httpsOnly`; the `Suite`s `allinone` and `demo` run suite release `2027.1.0-alpha.15` on new buckets and IAM users. The realm users come from [scripts/realm-users.sh](../scripts/realm-users.sh), run by a person (an admin with user-management roles only, and the test user), and the Messages mailboxes from [scripts/messages-autojoin.sh](../scripts/messages-autojoin.sh). The probe after the rebuild passed (2192 requests, all 200). The lab keeps `kubeadmin` as its cluster access (a demo lab, user decision). Open: the old access keys and the old buckets (the user), and the B9 items E9, B4 and E3.
 
+State on 2026-12-23 (UTC, about 00:48): the lab runs lsn-operator **`v0.11.3`** (OLM upgrade from `v0.11.2`, InstallPlan `install-d794d`, CSV `Succeeded` at 00:41:40Z), see [2026-12-23-operator-v0.11.3.md](2026-12-23-operator-v0.11.3.md). F19 is closed on the lab: the leader-election ClusterRole that OLM promotes reaches only the operator's own Lease. No app rolled, and the probe across the upgrade passed (2184 requests, all 200).
+
 ## Known behaviour: API outages during certificate rotation
 
 On a single-node cluster, every new revision of the `kube-apiserver` static pod stops the API for 40 s to a few minutes, so the controllers lose their leader lease and restart
