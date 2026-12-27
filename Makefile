@@ -113,11 +113,12 @@ review: ## lsn-security-review: mechanical checks of a security review of REPO [
 preflight: ## Pre-flight before a push or a lab session: signing key, push dry-run of devel, oc whoami (WITH_AWS=1 / WITH_QUAY=1: the person only)
 	"$(SCRIPTS)/lsn-preflight.sh" $(if $(REPO),--repo "$(REPO)") $(if $(WITH_AWS),--with-aws) $(if $(WITH_QUAY),--with-quay)
 
-guards-test: ## Test the push guard, lsn-preflight.sh, the hooks, the list of upstream organisations and the early-exit pipes on throwaway repositories
+guards-test: ## Test the push guard, lsn-preflight.sh, the hooks, the list of upstream organisations, the release branches and the early-exit pipes on throwaway repositories
 	"$(SCRIPTS)/lsn-guards-test.sh"
 	"$(SCRIPTS)/lsn-preflight-test.sh"
 	"$(SCRIPTS)/lsn-hooks-test.sh"
 	"$(SCRIPTS)/lsn-upstream-orgs-test.sh"
+	"$(SCRIPTS)/lsn-release-branch-test.sh"
 	"$(SCRIPTS)/lsn-progress-test.sh"
 	"$(ROOT)/environments/openshift/s3/lab-env-test.sh"
 

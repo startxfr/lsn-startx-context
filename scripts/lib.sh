@@ -159,7 +159,12 @@ lsn_valid_branch_name() { [[ "$1" =~ ^($LSN_BRANCH_TYPES)/[a-z0-9]+(-[a-z0-9]+)*
 # it is promoted to main, and main is the source of pull requests to upstream.
 LSN_DEVEL_BRANCH="devel"
 # Branches of a fork that are not feature branches.
-lsn_is_reserved_branch() { [[ "$1" == "$2" || "$1" == "$LSN_DEVEL_BRANCH" ]]; } # <branch> <main>
+# Release branches of a STARTX repository without upstream (lsn-operator ADR-0032): release/<X>.<Y>, numbers without leading zeros,
+# the same pattern as the release workflow. They hold cherry-picks for the patches of a minor, are never merged, rebased or forced.
+LSN_RELEASE_BRANCH_RE='^release/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+lsn_valid_release_branch() { [[ "$1" =~ $LSN_RELEASE_BRANCH_RE ]]; }  # <branch>
+# Not a feature branch: main, devel, and every branch under release/ (a valid name or not).
+lsn_is_reserved_branch() { [[ "$1" == "$2" || "$1" == "$LSN_DEVEL_BRANCH" || "$1" == release/* ]]; } # <branch> <main>
 
 lsn_has_ref() { git -C "$1" rev-parse --verify --quiet "$2" >/dev/null; } # <dir> <ref>
 lsn_is_ancestor() { git -C "$1" merge-base --is-ancestor "$2" "$3"; }      # <dir> <a> <b>

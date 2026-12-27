@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Commit (optional) and push the current feature branch of a fork to the startxfr fork.
 #
-# Usage: lsn-push.sh <fork> [-a] [-m "<gitmoji>(scope) title"] [-b "body"] [--local] [-- <path>...]
+# Usage: lsn-push.sh <fork> [-a] [-m "<gitmoji>(scope) title"] [-b "body"] [--local] [--approved <sha>] [-- <path>...]
 #   -a       stage all tracked and untracked changes before committing
 #   -- <path>...  commit only these paths (relative to the repository), staging them first;
 #            what other sessions staged in a shared checkout stays staged and is not committed
 #   -m       commit message title (upstream convention); without -m nothing is committed
 #   -b       commit message body
 #   --local  commit only: a feature branch may stay local until lsn-merge.sh (R4)
+#   --approved <sha>  on a release branch release/<X>.<Y> only (lsn-operator ADR-0032): the full hash (40 hex digits) that was
+#            reviewed and approved; that commit, and no other, is pushed, as a fast-forward, never forced. The branch is created on
+#            origin only at a commit that is on origin/<main> and contains the last tag v<X>.<Y>.*
 #
 # Refuses to commit on or push main and devel, and anything to the upstream remote.
 # Before a commit it scans the staged diff, and before a push (after a fetch of origin) every commit to push, for a
@@ -22,9 +25,9 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
 
-[[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,21p' "$0"; exit 0; }
+[[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,24p' "$0"; exit 0; }
 name="$(lsn_normalize_name "$1")"; shift
-stage_all=0; title=""; body=""; local_only=0; paths=()
+stage_all=0; title=""; body=""; local_only=0; approved=""; paths=()
 while (($#)); do
   case "$1" in
     --) shift; paths=("$@"); break ;;
@@ -32,6 +35,7 @@ while (($#)); do
     -m) shift; title="${1:-}" ;;
     -b) shift; body="${1:-}" ;;
     --local) local_only=1 ;;
+    --approved) shift; approved="${1:-}" ;;
     *) lsn_die "unknown option: $1" ;;
   esac
   shift
@@ -57,13 +61,24 @@ scan_or_die() {
 cur="$(lsn_current_branch "$dir")"
 [[ "$cur" != "(detached)" ]] || lsn_die "$name is in detached HEAD"
 own=0; lsn_is_own "$name" && own=1
-on_devel=0
-if [[ "$cur" == "$LSN_DEVEL_BRANCH" && "$(lsn_registry_get "$name" direct_devel)" == yes ]]; then
+on_devel=0; release=0
+if lsn_valid_release_branch "$cur"; then
+  # A release branch (ADR-0032) behaves like devel: never forced, a fast-forward of what origin has, and only a hash that was approved.
+  ((own)) || lsn_die "refusing: $cur is a release branch, and release branches exist only in STARTX repositories without upstream"
+  release=1
+elif [[ "$cur" == release/* ]]; then
+  lsn_die "refusing: '$cur' is not a release branch name (release/<X>.<Y>, numbers without leading zeros)"
+elif [[ "$cur" == "$LSN_DEVEL_BRANCH" && "$(lsn_registry_get "$name" direct_devel)" == yes ]]; then
   on_devel=1   # devel is the single working branch (ADR-0019)
 elif lsn_is_reserved_branch "$cur" "$branch"; then
   lsn_die "refusing to commit or push on $cur: work on a feature branch (scripts/lsn-branch.sh)"
 else
   lsn_valid_branch_name "$cur" || lsn_warn "branch '$cur' does not follow <type>/<slug>"
+fi
+
+if [[ -n "$approved" ]]; then
+  ((release)) || lsn_die "--approved is for a release branch (release/<X>.<Y>) only"
+  ((! local_only)) || lsn_die "--approved is for a push: it cannot go with --local"
 fi
 
 if [[ -n "$title" ]]; then
@@ -96,7 +111,9 @@ fi
 
 if ((local_only)); then
   [[ -n "$title" ]] || lsn_die "--local only commits: give a title with -m"
-  if ((on_devel)); then
+  if ((release)); then
+    lsn_info "kept local; push $cur when reviewed and approved: scripts/lsn-push.sh $name --approved <full hash>"
+  elif ((on_devel)); then
     lsn_info "kept local; push $cur when reviewed: scripts/lsn-push.sh $name"
   else
     lsn_info "kept local (R4); merge it when done: scripts/lsn-merge.sh $name $cur"
@@ -108,6 +125,78 @@ fi
 git -C "$dir" fetch --quiet origin
 # The commit is resolved ONCE: what is scanned is what is pushed, even if another session commits on the branch in between.
 sha="$(git -C "$dir" rev-parse --verify "refs/heads/$cur^{commit}")" || lsn_die "cannot resolve $cur"
+if ((release)); then
+  # A release branch (ADR-0032). Every refusal below leaves origin untouched; nothing here forces a push.
+  [[ "$approved" =~ ^[0-9a-f]{40}$ ]] \
+    || lsn_die "refusing to push $cur: give the approved commit in full, --approved <40 hex digits> (the hash that was reviewed)"
+  [[ "$cur" =~ $LSN_RELEASE_BRANCH_RE ]] || lsn_die "cannot read X.Y from $cur"
+  major="${BASH_REMATCH[1]}"; minor="${BASH_REMATCH[2]}"
+  # What is pushed is the approved commit, which must be on the branch (the branch may be ahead of it: the fork point is pushed first).
+  sha="$(git -C "$dir" rev-parse --verify "$approved^{commit}" 2>/dev/null)" || lsn_die "the approved commit is unknown in $name"
+  [[ "$sha" == "$approved" ]] || lsn_die "the approved hash is not a commit"
+  lsn_is_ancestor "$dir" "$sha" "refs/heads/$cur" || lsn_die "the approved commit is not on $cur: refusing to push it under that name"
+  git -C "$dir" fetch --quiet --tags origin || lsn_die "cannot fetch the tags of origin: refusing to push $cur"
+  # The server is asked, not the local tracking refs or tags: a stale or spoofed local state must not skip a rule.
+  # REVC-FIX L1: ls-remote matches a pattern by its tail (refs/heads/x/refs/heads/release/0.11 matches): keep the exact name only
+  rc=0; remote="$(git -C "$dir" ls-remote --exit-code --heads origin "refs/heads/$cur")" || rc=$?
+  case $rc in
+    0) remote_sha="$(awk -v r="refs/heads/$cur" '$2 == r { print $1 }' <<<"$remote")" ;;
+    2) remote_sha="" ;;
+    *) lsn_die "cannot read the branches of origin (git ls-remote status $rc): refusing to push $cur" ;;
+  esac
+  if [[ -n "$remote_sha" ]]; then
+    [[ "$remote_sha" =~ ^[0-9a-f]{40}$ ]] || lsn_die "cannot read the commit of origin/$cur"
+    git -C "$dir" cat-file -e "$remote_sha^{commit}" 2>/dev/null || lsn_die "origin/$cur is at a commit that this clone does not have: fetch it first"
+    [[ "$(git -C "$dir" rev-parse --verify -q "refs/remotes/origin/$cur" || true)" == "$remote_sha" ]] \
+      || lsn_die "the tracking ref origin/$cur is not what origin has: run git fetch --prune origin, then try again"
+    lsn_is_ancestor "$dir" "$remote_sha" "$sha" \
+      || lsn_die "origin/$cur is not an ancestor of the approved commit: a release branch is never forced and never rewritten"
+    [[ "$remote_sha" != "$sha" ]] || lsn_die "origin/$cur is already at the approved commit: nothing to push"
+  else
+    # The creation of the branch: only at a commit of main that contains the last tag of the line, so it forks from a released point.
+    # main and the tags are read from origin.
+    rc=0; main_line="$(git -C "$dir" ls-remote --exit-code --heads origin "refs/heads/$branch")" || rc=$?
+    [[ $rc -eq 0 ]] || lsn_die "cannot read origin/$branch (git ls-remote status $rc): cannot check the fork point of $cur"
+    main_sha="$(awk -v r="refs/heads/$branch" '$2 == r { print $1 }' <<<"$main_line")"
+    [[ "$main_sha" =~ ^[0-9a-f]{40}$ ]] || lsn_die "cannot read the commit of origin/$branch"
+    git -C "$dir" cat-file -e "$main_sha^{commit}" 2>/dev/null || lsn_die "origin/$branch is at a commit that this clone does not have: fetch it first"
+    lsn_is_ancestor "$dir" "$sha" "$main_sha" \
+      || lsn_die "refusing to create origin/$cur at a commit that is not on origin/$branch: create it at the fork point first, then fast-forward it to the approved head"
+    tags_out="$(git -C "$dir" ls-remote --tags origin "refs/tags/v${major}.${minor}.*")" || lsn_die "cannot read the tags of origin"
+    declare -A tag_commit=()
+    last=""; last_patch=-1
+    while read -r h r; do
+      [[ -n "$r" ]] || continue
+      name="${r#refs/tags/}"; peeled=0
+      if [[ "$name" == *'^{}' ]]; then name="${name%'^{}'}"; peeled=1; fi
+      [[ "$name" =~ ^v${major}\.${minor}\.(0|[1-9][0-9]{0,8})$ ]] || continue
+      patch="${BASH_REMATCH[1]}"
+      if ((peeled)) || [[ -z "${tag_commit[$name]:-}" ]]; then tag_commit[$name]="$h"; fi
+      if ((patch > last_patch)); then last_patch="$patch"; last="$name"; fi
+    done <<< "$tags_out"
+    [[ -n "$last" ]] || lsn_die "refusing to create origin/$cur: origin has no tag v${major}.${minor}.<patch> to start from"
+    git -C "$dir" cat-file -e "${tag_commit[$last]}^{commit}" 2>/dev/null || lsn_die "the tag $last of origin is not in this clone: fetch it first"
+    lsn_is_ancestor "$dir" "${tag_commit[$last]}" "$sha" \
+      || lsn_die "refusing to create origin/$cur: the commit does not contain the last tag of the line ($last, as origin has it)"
+  fi
+  # What the release workflow accepts, checked before the push since the branch is never rewritten: no tag of a later line in the
+  # commit, and in what main does not have no merge commit and no commit of devel (cherry-picks only).
+  lsn_has_ref "$dir" "refs/remotes/origin/$LSN_DEVEL_BRANCH" || lsn_die "origin/$LSN_DEVEL_BRANCH is unknown: refusing to push $cur"
+  while read -r t; do
+    [[ "$t" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\. ]] || continue
+    if ((BASH_REMATCH[1] > major || (BASH_REMATCH[1] == major && BASH_REMATCH[2] > minor))); then
+      lsn_die "refusing to push $cur: the commit contains $t, a tag of a later line"
+    fi
+  done < <(git -C "$dir" tag --list 'v*' --merged "$sha")
+  new=(git -C "$dir" rev-list --count "$sha" --not "refs/remotes/origin/$branch")
+  [[ "$("${new[@]}" --merges)" == 0 ]] || lsn_die "refusing to push $cur: it holds a merge commit that origin/$branch does not have"
+  [[ "$("${new[@]}")" == "$("${new[@]}" "refs/remotes/origin/$LSN_DEVEL_BRANCH")" ]] \
+    || lsn_die "refusing to push $cur: it holds commits of origin/$LSN_DEVEL_BRANCH (a release branch holds cherry-picks)"
+  scan_or_die "the commits to push" --range "$sha" --not --remotes=origin --remotes=upstream
+  git -C "$dir" push --quiet origin "$sha:refs/heads/$cur"
+  lsn_ok "pushed ${sha:0:7} to $fork as $cur (fast-forward, not forced)"
+  exit 0
+fi
 if ((on_devel)); then
   # devel is shared: never force it.
   if lsn_has_ref "$dir" "refs/remotes/origin/$cur"; then

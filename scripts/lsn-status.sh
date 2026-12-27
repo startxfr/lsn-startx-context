@@ -100,7 +100,16 @@ for name in "${targets[@]}"; do
 
   base="$dev"; lsn_has_ref "$dir" "refs/heads/$dev" || base="$branch"
   mapfile -t features < <(git -C "$dir" for-each-ref --format='%(refname:short)' refs/heads \
-    | grep -vx -e "$branch" -e "$dev" || true)
+    | grep -vx -e "$branch" -e "$dev" | grep -v '^release/' || true)
+  mapfile -t releases < <(git -C "$dir" for-each-ref --format='%(refname:short)' 'refs/heads/release/*')
+  for rb_name in "${releases[@]}"; do
+    if lsn_has_ref "$dir" "refs/remotes/origin/$rb_name"; then
+      rb_push="pushed"; [[ "$(git -C "$dir" rev-list --count "origin/$rb_name..$rb_name")" != 0 ]] && rb_push="has unpushed commits"
+    else
+      rb_push="local only"
+    fi
+    echo "  release branch: $rb_name ($rb_push; never merged or forced, pushed by lsn-push.sh with --approved)"
+  done
   if ((${#features[@]} == 0)); then
     echo "  feature branches: none"
   else
