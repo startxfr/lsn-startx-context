@@ -57,7 +57,7 @@ Patches (`0.y.x`, `1.y.z`) carry fixes, a new suite release, chart and image bum
 
 ## Before moving the SNO to `v0.11` (draft)
 
-**Done.** The lab ran `v0.11.0` from the B9 gate that the user cleared on 2026-12-21 ([gate page](../../environments/openshift/lasuite-dev/v0.11-gate.md)). On 2026-12-22 a local e2e run deleted the platforms and `Suite`s of the lab; it was rebuilt from `v0.11.2` ([record](../../environments/openshift/lasuite-dev/v0.11.2-rebuild.md), commit `42705d5`), then upgraded by OLM to `v0.11.3` on 2026-12-23 ([record](../../environments/openshift/lasuite-dev/2026-12-23-operator-v0.11.3.md), commit `fa3a585`). The draft below is kept as history.
+**Done.** B9, the final part of the gate (the user's go of 2026-12-21), ran on 2026-12-22 and stopped that morning ([gate page](../../environments/openshift/lasuite-dev/v0.11-gate.md)): a local e2e run deleted the platforms and `Suite`s of the lab. The lab was rebuilt from `v0.11.2` ([record](../../environments/openshift/lasuite-dev/v0.11.2-rebuild.md), commit `42705d5`), then upgraded by OLM to `v0.11.3` on 2026-12-23 ([record](../../environments/openshift/lasuite-dev/2026-12-23-operator-v0.11.3.md), commit `fa3a585`). The draft below is kept as history.
 
 **Draft of 2026-12-18**, written by lsn-assist from the lsn-operator user guide at `473db86` (`docs/user-guide/upgrading.md`, `onboarding.md`), before `v0.11` is released and before D1 lands. It is a list to check, not a procedure that was run: nothing here was tried on the lab. Every cluster step is a user or lsn-main action, read first, announced to lsn-main (lab change discipline). Line numbers are those of `upgrading.md` at `473db86`, so each statement can be checked against its source.
 
