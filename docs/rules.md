@@ -53,6 +53,10 @@ steps ([ADR-0016](adr/ADR-0016-devel-branch-in-startx-repositories.md)):
 
 - `main` only moves through `lsn-promote`, and stays their GitHub default branch.
 - Changes are committed directly on `devel`, as in the forks, and `lsn-push` pushes it.
+- A `release/<X>.<Y>` branch exists only for the patches of a minor that `main` can no longer carry
+  (lsn-operator ADR-0032). It holds reviewed commits of `devel` and its own release-prep commit, and it is never merged,
+  rebased or forced. **`release/*` of a STARTX repository is pushed only by `lsn-main`, through
+  `scripts/lsn-push.sh <repo> --approved <sha>`, with the user's go. No session pushes `release/*` by hand.**
 
 ## R4. Work on devel
 
