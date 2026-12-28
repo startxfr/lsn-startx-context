@@ -75,7 +75,7 @@ check_push() {
   # git runs the pre-push hook for a dry run too: the pair of that one ref and commit is given to this one command (ADR-0030).
   local pout pair
   pair="$(lsn_pair "$dir" "refs/heads/$LSN_DEVEL_BRANCH" "$LSN_DEVEL_BRANCH" 2>/dev/null || true)"
-  if pout="$(GIT_TERMINAL_PROMPT=0 LSN_PUSH_APPROVED="$pair" timeout 60 git -C "$dir" push --dry-run origin "$LSN_DEVEL_BRANCH:$LSN_DEVEL_BRANCH" 2>&1)"; then
+  if pout="$(GIT_TERMINAL_PROMPT=0 LSN_PUSH_APPROVED="$pair" timeout 60 git -C "$dir" push --dry-run --no-follow-tags origin "$LSN_DEVEL_BRANCH:$LSN_DEVEL_BRANCH" 2>&1)"; then
     ok "$n: git push --dry-run $LSN_DEVEL_BRANCH accepted (to push: $ahead, to fetch: $behind)"
   elif grep -qF "[lsn] push refused" <<<"$pout"; then
     # the pre-push hook ran: the guard of the protected refs (devel not a fast-forward of origin) or the address and key id scan, not the credentials

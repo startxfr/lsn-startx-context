@@ -65,7 +65,7 @@ fi
 
 if ((push)); then
   pair="$(lsn_pair "$dir" "refs/heads/$branch" "$branch")"
-  LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet origin "$branch:$branch"
+  LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet --no-follow-tags origin "$branch:$branch"
   lsn_ok "pushed $branch to $fork"
 fi
 

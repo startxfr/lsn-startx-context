@@ -35,6 +35,10 @@ cat >"$tmp/gitconfig" <<EOF
 	insteadOf = https://github.com/
 EOF
 export GIT_CONFIG_GLOBAL="$tmp/gitconfig" GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+export GIT_ALLOW_PROTOCOL=file GIT_SSH_COMMAND=false XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
+unset SSH_AUTH_SOCK SSH_ASKPASS GIT_ASKPASS
+# the rewrite of github.com must resolve to the local stand-in before anything is cloned or pushed (else a failed setup could reach GitHub)
+[[ "$("$real_git" ls-remote --get-url https://github.com/startxfr/lsn-docs.git)" == "$gh/"* ]] || { echo "the insteadOf rewrite of github.com does not resolve locally" >&2; exit 2; }
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE LSN_PUSH_APPROVED
 
 # the private context: a copy of the scripts, with a registry of one fork and one STARTX repository
@@ -65,18 +69,19 @@ run() { # <script> <args>...
 push_lines() { grep -c '^PUSH' "$log" || true; }
 push_var() { sed -n 's/^PUSH\t\([^\t]*\)\t.*/\1/p' "$log"; }   # the value of the variable for each push, one per line
 
-mkbare() { "$real_git" init -q --bare -b main "$gh/$1.git"; }
+setup_die() { echo "setup failed: $*" >&2; exit 2; }
+mkbare() { "$real_git" init -q --bare -b main "$gh/$1.git" || setup_die "mkbare $1"; }
 seed() { # <bare repo name> <work dir> <file prefix>: two commits on main
-  "$real_git" init -q -b main "$2"
-  echo "$3-0" >"$2/$3-0.md"; "$real_git" -C "$2" add -A; "$real_git" -C "$2" commit -q -m "chore: $3-0"
-  echo "$3-1" >"$2/$3-1.md"; "$real_git" -C "$2" add -A; "$real_git" -C "$2" commit -q -m "chore: $3-1"
-  "$real_git" -C "$2" push -q "$gh/$1.git" main
+  "$real_git" init -q -b main "$2" || setup_die "seed init"
+  echo "$3-0" >"$2/$3-0.md" && "$real_git" -C "$2" add -A && "$real_git" -C "$2" commit -q -m "chore: $3-0" || setup_die "seed commit 0"
+  echo "$3-1" >"$2/$3-1.md" && "$real_git" -C "$2" add -A && "$real_git" -C "$2" commit -q -m "chore: $3-1" || setup_die "seed commit 1"
+  "$real_git" -C "$2" push -q "$gh/$1.git" main || setup_die "seed push"
 }
 mkbare startxfr/lsn-startx-context; seed startxfr/lsn-startx-context "$tmp/seed-own" own
 mkbare suitenumerique/docs; seed suitenumerique/docs "$tmp/seed-up" up
-mkbare startxfr/lsn-docs; "$real_git" -C "$tmp/seed-up" push -q "$gh/startxfr/lsn-docs.git" main
-"$real_git" clone -q https://github.com/startxfr/lsn-startx-context.git "$ws/lsn-startx-context"
-"$real_git" clone -q https://github.com/startxfr/lsn-docs.git "$ws/lsn-docs"
+mkbare startxfr/lsn-docs; "$real_git" -C "$tmp/seed-up" push -q "$gh/startxfr/lsn-docs.git" main || setup_die "push lsn-docs"
+"$real_git" clone -q https://github.com/startxfr/lsn-startx-context.git "$ws/lsn-startx-context" || setup_die "clone own"
+"$real_git" clone -q https://github.com/startxfr/lsn-docs.git "$ws/lsn-docs" || setup_die "clone fork"
 own="$ws/lsn-startx-context"; fork="$ws/lsn-docs"
 og() { "$real_git" -C "$own" "$@"; }
 fg() { "$real_git" -C "$fork" "$@"; }
@@ -181,7 +186,7 @@ eq "$(push_lines)" "0" "nothing was pushed for the tag that exists"
 og checkout -q -b feat/lonely; commit "$own" lonely; lsha="$(og rev-parse HEAD)"; og checkout -q main
 run lsn-push.sh startx-context --tag v0.12.1 --approved "$lsha"; want_rc 1 "a commit that is not on origin/main or a release branch is refused"; has "not on origin/main" "the refusal says why"
 eq "$(push_lines)" "0" "nothing was pushed for a commit that origin does not have"
-for bad_tag in v01.2.3 1.2.3 v1.2 v1.2.3.4 "v1.2.3;x"; do
+for bad_tag in v01.2.3 1.2.3 v1.2 v1.2.3.4 "v1.2.3;x" v1.2.3-x v1.2.3-rc.01 v1.2.3-RC.1 v1.2.3-rc.1-final v1.2.3-rc; do
   run lsn-push.sh startx-context --tag "$bad_tag" --approved "$msha"; want_rc 1 "the tag name '$bad_tag' is refused"
 done
 run lsn-push.sh startx-context --tag v0.12.2 --approved "${msha:0:7}"; want_rc 1 "an abbreviated hash is refused"; has "40 hex digits" "the refusal asks for the full hash"
@@ -192,11 +197,58 @@ og config --unset user.signingkey
 run lsn-push.sh startx-context --tag v0.12.3 --approved "$msha"; want_rc 1 "no signing key: refused"; has "no usable signing key" "the refusal says why"
 og config user.signingkey "$tmp/other-key"
 run lsn-push.sh startx-context --tag v0.12.4 --approved "$msha"; want_rc 1 "a signer that the allowed signers file does not list: refused"
-has "does not verify" "the refusal says that the signature does not verify"
+has "pre-push guard" "the refusal says that the tag does not pass the rules of the guard"
 eq "$(og tag -l v0.12.4 | wc -l)" "0" "the tag made by that run is removed again"
 eq "$(push_lines)" "0" "nothing was pushed with an unlisted signer"
 eq "$("$real_git" -C "$obare" tag | wc -l)" "$((tags_before + 1))" "origin holds only the one tag that was pushed"
 og config user.signingkey "$tmp/key"
+run lsn-push.sh startx-context --tag v0.12.5-rc.1 --approved "$msha"; want_rc 0 "a release candidate name (vX.Y.Z-rc.N) is accepted"
+og tag -d v0.12.5-rc.1 >/dev/null; "$real_git" -C "$obare" tag -d v0.12.5-rc.1 >/dev/null
+
+# M3: a local tag that is the object of ANOTHER name (git tag v0.12.6 v0.12.0) is not published under the new name
+og tag v0.12.6 v0.12.0
+run lsn-push.sh startx-context --tag v0.12.6 --approved "$msha"; want_rc 1 "a local tag that is the object of another tag is refused (the name in the object is not v0.12.6)"; has "another name" "the refusal says why"
+eq "$(push_lines)" "0" "nothing was pushed for the alias"
+eq "$("$real_git" -C "$obare" tag -l v0.12.6 | wc -l)" "0" "origin has no v0.12.6"
+og tag -d v0.12.6 >/dev/null
+
+# M1: gpg.format is not ssh: no tag is made, and a reused OpenPGP tag is refused (throwaway GnuPG key in a private home)
+export GNUPGHOME="$tmp/gnupg"; mkdir -m 700 "$GNUPGHOME"
+gpg --batch --quiet --pinentry-mode loopback --passphrase '' --quick-generate-key "test pgp <pgp@example.com>" ed25519 sign never >/dev/null 2>&1 || { echo "gpg could not make a throwaway key" >&2; exit 2; }
+og config gpg.format openpgp
+run lsn-push.sh startx-context --tag v0.12.7 --approved "$msha"; want_rc 1 "gpg.format that is not ssh: no tag is made"; has "gpg.format is not ssh" "the refusal says why"
+eq "$(og tag -l v0.12.7 | wc -l)" "0" "no local tag was made"
+og config gpg.format ssh
+og -c gpg.format=openpgp -c user.signingkey=pgp@example.com tag -s -m x v0.12.7 "$msha"
+run lsn-push.sh startx-context --tag v0.12.7 --approved "$msha"; want_rc 1 "a reused OpenPGP-signed local tag is refused"
+eq "$(push_lines)" "0" "nothing was pushed for the OpenPGP tag"
+eq "$(og tag -l v0.12.7 | wc -l)" "1" "the tag of an earlier run is not removed by this run (not made here)"
+og tag -d v0.12.7 >/dev/null
+gpgconf --homedir "$GNUPGHOME" --kill all >/dev/null 2>&1 || true
+
+# M4: an unsigned local tag replaced by a signed one of the same name (git replace) is judged as it is sent: refused
+og tag -s -m x v0.12.8-tmp "$msha"; sobj="$(og rev-parse v0.12.8-tmp)"; og tag -d v0.12.8-tmp >/dev/null
+printf 'object %s\ntype commit\ntag v0.12.8\ntagger t <t@example.com> 1 +0000\n\nunsigned\n' "$msha" >"$tmp/unsigned-tag"
+uobj="$("$real_git" -C "$own" hash-object -t tag -w "$tmp/unsigned-tag")"; og update-ref refs/tags/v0.12.8 "$uobj"
+og replace "$uobj" "$sobj" 2>/dev/null || true
+run lsn-push.sh startx-context --tag v0.12.8 --approved "$msha"; want_rc 1 "an unsigned tag that a replace ref shows as signed is refused"
+eq "$(push_lines)" "0" "nothing was pushed for the replaced tag"
+og replace -d "$uobj" >/dev/null 2>&1 || true; og tag -d v0.12.8 >/dev/null
+
+# push.followTags=true must not make a script's push fail or carry an unapproved tag
+og config push.followTags true
+og checkout -q devel; commit "$own" ft1
+og tag -a -m ft ft-tag devel
+run lsn-push.sh startx-context; want_rc 0 "push.followTags=true and an annotated local tag on the pushed commit: lsn-push.sh pushes devel and no tag"
+eq "$("$real_git" -C "$obare" tag -l ft-tag | wc -l)" "0" "the tag of the pushed commit did not go with it"
+og tag -d ft-tag >/dev/null
+og config --unset push.followTags; og checkout -q main
+
+# S7: the origin URL in a refusal never shows its userinfo
+fg remote set-url origin 'https://someone:notasecret@github.com/other/repo.git'
+run lsn-push.sh lsn-docs --local; want_rc 1 "an origin that is not the fork is refused"
+hasnt "notasecret" "the refusal does not print the userinfo of the URL"; has "***@" "the userinfo is masked"
+fg remote set-url origin https://github.com/startxfr/lsn-docs.git
 
 # ---- the install check sees what moves the hooks away ----------------------------------------------------------------------------------
 run lsn-hooks.sh --check startx-context; want_rc 0 "--check is still happy"

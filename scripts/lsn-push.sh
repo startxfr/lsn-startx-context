@@ -62,6 +62,7 @@ if [[ -n "$tag" ]]; then
   [[ "$tag" =~ $LSN_TAG_RE ]] || lsn_die "refusing: '$tag' is not a release tag name (vX.Y.Z or vX.Y.Z-rc.N, numbers without leading zeros)"
   major="${BASH_REMATCH[1]}"; minor="${BASH_REMATCH[2]}"
   [[ "$approved" =~ ^[0-9a-f]{40}$ ]] || lsn_die "refusing to tag: give the approved commit in full, --approved <40 hex digits>"
+  [[ "$(git -C "$dir" config --get gpg.format || true)" == ssh ]] || lsn_die "refusing to tag: gpg.format is not ssh in the git configuration of $name (release tags are SSH-signed, ADR-0030)"
   sign="$(lsn_sign_args "$dir")"
   [[ -n "$sign" ]] || lsn_die "refusing to tag: no usable signing key in the git configuration of $name"
   git -C "$dir" fetch --quiet --tags origin || lsn_die "cannot fetch origin: refusing to tag"
@@ -86,23 +87,33 @@ if [[ -n "$tag" ]]; then
     if lsn_is_ancestor "$dir" "$sha" "$bsha"; then on_origin=1; break; fi
   done
   ((on_origin)) || lsn_die "refusing to tag: the approved commit is not on origin/$branch or on origin/release/$major.$minor"
+  # The tag is judged as it is sent: no replace refs, no graft file, no -c or --config-env of the caller. The signature must be an SSH one.
+  export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
+  unset GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
   made=0
   if git -C "$dir" rev-parse --verify -q "refs/tags/$tag" >/dev/null; then
-    # a local tag of that name (an earlier run that stopped before the push): usable only if it is the signed tag of this commit
+    # a local tag of that name (an earlier run that stopped before the push): usable only if it is the annotated tag of this commit, made for
+    # this very name (an old signed tag under a new name is a replay), and it goes through the same check as a new one below
     [[ "$(git -C "$dir" rev-parse --verify "refs/tags/$tag^{commit}")" == "$sha" && "$(git -C "$dir" cat-file -t "refs/tags/$tag")" == tag ]] \
       || lsn_die "a local tag $tag exists and is not the annotated tag of the approved commit; remove it yourself first"
+    [[ "$(git -C "$dir" cat-file tag "refs/tags/$tag" | awk '/^tag /{print substr($0, 5); exit} /^$/{exit}')" == "$tag" ]] \
+      || lsn_die "a local tag $tag exists and its object is the tag of another name; remove it yourself first"
   else
     git -C "$dir" tag -s -m "$tag" "$tag" "$sha" || lsn_die "could not create the signed tag $tag"
     made=1
   fi
-  if ! git -C "$dir" verify-tag "refs/tags/$tag" >/dev/null 2>&1; then
-    # a tag that this run has just made and that does not verify is removed again: nothing stays behind
-    ((made)) && git -C "$dir" tag -d "$tag" >/dev/null 2>&1
-    lsn_die "the signature of $tag does not verify against the allowed signers file of the git configuration (gpg.format ssh, gpg.ssh.allowedSignersFile): nothing is pushed"
-  fi
   tagobj="$(git -C "$dir" rev-parse --verify "refs/tags/$tag")"
   pair="refs/tags/$tag=$tagobj"
-  LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet origin "refs/tags/$tag:refs/tags/$tag"
+  # The rules of the guard stage itself (ADR-0030, rule 6) run here once, on the tag object, so that a tag that the hook would refuse is never
+  # pushed and, when this run made it, is removed again: nothing stays behind.
+  guard="$LSN_CONTEXT_DIR/scripts/hooks/pre-push-refs.sh"
+  [[ -x "$guard" ]] || lsn_die "the guard stage $guard is missing: nothing is pushed"
+  if ! (cd "$dir" && printf '%s %s %s %s\n' "refs/tags/$tag" "$tagobj" "refs/tags/$tag" 0000000000000000000000000000000000000000 |
+        LSN_PUSH_APPROVED="$pair" "$guard" origin "$(git remote get-url origin)"); then
+    ((made)) && git -C "$dir" tag -d "$tag" >/dev/null 2>&1
+    lsn_die "the tag $tag does not pass the rules of the pre-push guard (SSH signature against the allowed signers file, own name, commit): nothing is pushed"
+  fi
+  LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet --no-follow-tags origin "$tagobj:refs/tags/$tag"
   lsn_ok "pushed the signed tag $tag (${sha:0:7}) to $fork"
   exit 0
 fi
@@ -255,7 +266,7 @@ if ((release)); then
   scan_or_die "the commits to push" --range "$sha" --not --remotes=origin --remotes=upstream
   # The pair is the approved hash: never re-read from HEAD or from the branch (D6 of ADR-0030).
   pair="refs/heads/$cur=$approved"
-  LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet origin "$sha:refs/heads/$cur"
+  LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet --no-follow-tags origin "$sha:refs/heads/$cur"
   lsn_ok "pushed ${sha:0:7} to $fork as $cur (fast-forward, not forced)"
   exit 0
 fi
@@ -267,7 +278,7 @@ if ((on_devel)); then
   fi
   scan_or_die "the commits to push" --range "$sha" --not --remotes=origin --remotes=upstream
   pair="refs/heads/$cur=$sha"
-  LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet origin "$sha:refs/heads/$cur"
+  LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet --no-follow-tags origin "$sha:refs/heads/$cur"
   git -C "$dir" branch --set-upstream-to="origin/$cur" "$cur" >/dev/null 2>&1 || true
   lsn_ok "pushed $cur to $fork"
   echo

@@ -15,7 +15,7 @@ LSN_FORK_PREFIX="lsn-"
 # Organisations considered upstream: never written to.
 LSN_UPSTREAM_ORGS=(suitenumerique suiteterritoriale gristlabs)
 # A release tag (vX.Y.Z, or vX.Y.Z-rc.N): numbers without leading zeros, at most nine digits each (ADR-0030, lsn-push.sh --tag).
-LSN_TAG_RE='^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})(-[0-9A-Za-z][0-9A-Za-z.-]*)?$'
+LSN_TAG_RE='^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})(-rc\.(0|[1-9][0-9]{0,8}))?$'
 # Value used as push URL for the upstream remote, so `git push upstream` always fails.
 LSN_PUSH_DISABLED="DISABLED-no-push-to-upstream"
 
@@ -145,7 +145,7 @@ lsn_ensure_remotes() {
   if git -C "$dir" remote get-url origin >/dev/null 2>&1; then
     local current; current="$(git -C "$dir" remote get-url origin)"
     if [[ "$current" != *"github.com"[:/]"$fork"* ]]; then
-      lsn_die "$name: origin points to '$current', expected $fork. Fix it by hand before continuing."
+      lsn_die "$name: origin points to '$(sed -E 's#(://)[^/@]*@#\1***@#' <<<"$current")', expected $fork. Fix it by hand before continuing."
     fi
   else
     git -C "$dir" remote add origin "$origin_url"

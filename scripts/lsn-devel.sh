@@ -48,7 +48,7 @@ for name in "${targets[@]}"; do
 
   if ((push)); then
     pair="$(lsn_pair "$dir" "refs/heads/$dev" "$dev")"
-    if LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet -u origin "$dev:$dev"; then
+    if LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet --no-follow-tags -u origin "$dev:$dev"; then
       lsn_ok "  pushed $dev to $fork"
     else
       lsn_warn "  push of $dev failed"; failed=1; continue
