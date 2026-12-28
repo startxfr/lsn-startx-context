@@ -89,10 +89,12 @@ lsn_ok "merged $feature into $dev ($(git -C "$dir" rev-parse --short "$dev"))"
 if ((push)); then
   if lsn_has_ref "$dir" "refs/remotes/origin/$dev" && lsn_is_own "$name"; then
     # STARTX repository (ADR-0016): main only moves through lsn-promote.sh.
-    git -C "$dir" push --quiet origin "$dev:$dev"
+    pair="$(lsn_pair "$dir" "refs/heads/$dev" "$dev")"
+    LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet origin "$dev:$dev"
     lsn_ok "pushed $dev to $fork"; pushed=1
   elif lsn_has_ref "$dir" "refs/remotes/origin/$dev"; then
-    git -C "$dir" push --quiet origin "$branch:$branch" "$dev:$dev"
+    pair="$(lsn_pair "$dir" "refs/heads/$branch" "$branch") $(lsn_pair "$dir" "refs/heads/$dev" "$dev")"
+    LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet origin "$branch:$branch" "$dev:$dev"
     lsn_ok "pushed $branch and $dev to $fork"; pushed=1
   else
     lsn_info "$dev is local only; publish it with: scripts/lsn-devel.sh --push $name"

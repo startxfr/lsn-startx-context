@@ -101,14 +101,16 @@ for name in "${targets[@]}"; do
 
   # --- push ---------------------------------------------------------------
   if ((push)) && ((!own)); then
-    git -C "$dir" push --quiet origin "$branch:$branch" \
+    pair="$(lsn_pair "$dir" "refs/heads/$branch" "$branch")"
+    LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet origin "$branch:$branch" \
       && lsn_ok "  pushed $branch to $fork" \
       || { lsn_warn "  push of $branch to the fork failed"; failed=1; }
   fi
   if ((push)); then
     if ((has_dev)); then
       if lsn_has_ref "$dir" "refs/remotes/origin/$dev"; then
-        git -C "$dir" push --quiet origin "$dev:$dev" \
+        pair="$(lsn_pair "$dir" "refs/heads/$dev" "$dev")"
+        LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet origin "$dev:$dev" \
           && lsn_ok "  pushed $dev to $fork" \
           || { lsn_warn "  push of $dev to the fork failed"; failed=1; }
       else

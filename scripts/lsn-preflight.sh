@@ -72,12 +72,14 @@ check_push() {
   cnt="$(git -C "$dir" rev-list --left-right --count "origin/$LSN_DEVEL_BRANCH...$LSN_DEVEL_BRANCH" 2>/dev/null || true)"
   [[ -n "$cnt" ]] && read -r behind ahead <<<"$cnt"
   # --dry-run: nothing is sent. The output (it holds the remote URL) is kept in a variable, never printed.
-  local pout
-  if pout="$(GIT_TERMINAL_PROMPT=0 timeout 60 git -C "$dir" push --dry-run origin "$LSN_DEVEL_BRANCH:$LSN_DEVEL_BRANCH" 2>&1)"; then
+  # git runs the pre-push hook for a dry run too: the pair of that one ref and commit is given to this one command (ADR-0030).
+  local pout pair
+  pair="$(lsn_pair "$dir" "refs/heads/$LSN_DEVEL_BRANCH" "$LSN_DEVEL_BRANCH" 2>/dev/null || true)"
+  if pout="$(GIT_TERMINAL_PROMPT=0 LSN_PUSH_APPROVED="$pair" timeout 60 git -C "$dir" push --dry-run origin "$LSN_DEVEL_BRANCH:$LSN_DEVEL_BRANCH" 2>&1)"; then
     ok "$n: git push --dry-run $LSN_DEVEL_BRANCH accepted (to push: $ahead, to fetch: $behind)"
   elif grep -qF "[lsn] push refused" <<<"$pout"; then
-    # the pre-push hook ran: it is the address and key id scan, not the credentials (its file:line lines are printed by it)
-    fail "$n: git push --dry-run $LSN_DEVEL_BRANCH refused by the pre-push address and key id scan (run: scripts/lsn-scan-diff.sh --range $LSN_DEVEL_BRANCH --not --remotes=origin --remotes=upstream)"
+    # the pre-push hook ran: the guard of the protected refs (devel not a fast-forward of origin) or the address and key id scan, not the credentials
+    fail "$n: git push --dry-run $LSN_DEVEL_BRANCH refused by the pre-push hook (a guard of the protected refs, or the address and key id scan: run scripts/lsn-scan-diff.sh --range $LSN_DEVEL_BRANCH --not --remotes=origin --remotes=upstream, and read the lines above)"
   else
     fail "$n: git push --dry-run $LSN_DEVEL_BRANCH refused (credentials, branch rights, or devel behind origin)"
   fi

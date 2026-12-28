@@ -14,6 +14,8 @@ LSN_FORK_OWNER="${LSN_FORK_OWNER:-startxfr}"
 LSN_FORK_PREFIX="lsn-"
 # Organisations considered upstream: never written to.
 LSN_UPSTREAM_ORGS=(suitenumerique suiteterritoriale gristlabs)
+# A release tag (vX.Y.Z, or vX.Y.Z-rc.N): numbers without leading zeros, at most nine digits each (ADR-0030, lsn-push.sh --tag).
+LSN_TAG_RE='^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})(-[0-9A-Za-z][0-9A-Za-z.-]*)?$'
 # Value used as push URL for the upstream remote, so `git push upstream` always fails.
 LSN_PUSH_DISABLED="DISABLED-no-push-to-upstream"
 
@@ -33,6 +35,16 @@ lsn_require() {
   for cmd in "$@"; do
     command -v "$cmd" >/dev/null 2>&1 || lsn_die "missing required command: $cmd"
   done
+}
+
+# lsn_pair <dir> <full remote ref> <local rev>: the pair "<ref>=<sha>" for LSN_PUSH_APPROVED (ADR-0030) of a push of <local rev> to that remote ref.
+# Use it as pair="$(lsn_pair ...)" first (a failure stops the script), then LSN_PUSH_APPROVED="$pair" git push ... on that one command: the
+# variable is never exported, and it names only the ref and the commit that the push was asked to send.
+lsn_pair() {
+  local sha
+  sha="$(git -C "$1" rev-parse --verify "$3^{commit}")" || return 1
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
+  printf '%s=%s' "$2" "$sha"
 }
 
 lsn_is_upstream_org() {

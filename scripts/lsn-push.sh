@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Commit (optional) and push the current feature branch of a fork to the startxfr fork.
 #
-# Usage: lsn-push.sh <fork> [-a] [-m "<gitmoji>(scope) title"] [-b "body"] [--local] [--approved <sha>] [-- <path>...]
+# Usage: lsn-push.sh <fork> [-a] [-m "<gitmoji>(scope) title"] [-b "body"] [--local] [--approved <sha>] [--tag <name>] [-- <path>...]
 #   -a       stage all tracked and untracked changes before committing
 #   -- <path>...  commit only these paths (relative to the repository), staging them first;
 #            what other sessions staged in a shared checkout stays staged and is not committed
@@ -11,6 +11,13 @@
 #   --approved <sha>  on a release branch release/<X>.<Y> only (lsn-operator ADR-0032): the full hash (40 hex digits) that was
 #            reviewed and approved; that commit, and no other, is pushed, as a fast-forward, never forced. The branch is created on
 #            origin only at a commit that is on origin/<main> and contains the last tag v<X>.<Y>.*
+#   --tag <name> --approved <commit>   (STARTX repositories only, ADR-0030) create the signed annotated tag <name> (vX.Y.Z) at the approved
+#            commit, which must be on origin/<main> or on origin/release/<X>.<Y>, check its signature against the allowed signers file of the
+#            git configuration, and push it. A tag that origin already has is never touched. It takes no other option. The user's go for a
+#            release tag is the caller's job: this mode only pushes what it was asked to.
+#
+# A push of a protected ref (devel, main, release/*, a tag) sets LSN_PUSH_APPROVED to the pair "<ref>=<sha>" of what it pushes, on that one git
+# command and never exported: the pre-push guard of ADR-0030 refuses a protected ref that has no such pair.
 #
 # Refuses to commit on or push main and devel, and anything to the upstream remote.
 # Before a commit it scans the staged diff, and before a push (after a fetch of origin) every commit to push, for a
@@ -27,7 +34,7 @@ lsn_require git
 
 [[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,24p' "$0"; exit 0; }
 name="$(lsn_normalize_name "$1")"; shift
-stage_all=0; title=""; body=""; local_only=0; approved=""; paths=()
+stage_all=0; title=""; body=""; local_only=0; approved=""; tag=""; paths=()
 while (($#)); do
   case "$1" in
     --) shift; paths=("$@"); break ;;
@@ -36,6 +43,7 @@ while (($#)); do
     -b) shift; body="${1:-}" ;;
     --local) local_only=1 ;;
     --approved) shift; approved="${1:-}" ;;
+    --tag) shift; tag="${1:-}" ;;
     *) lsn_die "unknown option: $1" ;;
   esac
   shift
@@ -46,6 +54,58 @@ dir="$(lsn_fork_dir "$name")"
 branch="$(lsn_registry_get "$name" branch)"
 fork="$(lsn_registry_get "$name" fork)"
 lsn_ensure_remotes "$name"
+
+# ---- --tag: a release tag, made and pushed here (ADR-0030) -------------------------------------------------------------------------------
+if [[ -n "$tag" ]]; then
+  lsn_is_own "$name" || lsn_die "refusing: release tags are made only in STARTX repositories without upstream"
+  ((! stage_all)) && ((! local_only)) && [[ -z "$title$body" && ${#paths[@]} -eq 0 ]] || lsn_die "--tag takes --approved <commit> and nothing else"
+  [[ "$tag" =~ $LSN_TAG_RE ]] || lsn_die "refusing: '$tag' is not a release tag name (vX.Y.Z or vX.Y.Z-rc.N, numbers without leading zeros)"
+  major="${BASH_REMATCH[1]}"; minor="${BASH_REMATCH[2]}"
+  [[ "$approved" =~ ^[0-9a-f]{40}$ ]] || lsn_die "refusing to tag: give the approved commit in full, --approved <40 hex digits>"
+  sign="$(lsn_sign_args "$dir")"
+  [[ -n "$sign" ]] || lsn_die "refusing to tag: no usable signing key in the git configuration of $name"
+  git -C "$dir" fetch --quiet --tags origin || lsn_die "cannot fetch origin: refusing to tag"
+  sha="$(git -C "$dir" rev-parse --verify "$approved^{commit}" 2>/dev/null)" || lsn_die "the approved commit is unknown in $name"
+  [[ "$sha" == "$approved" ]] || lsn_die "the approved hash is not a commit"
+  # What the server has is asked, with the exact name: a tag that exists is never touched (ls-remote matches a pattern by its tail).
+  rc=0; remote="$(git -C "$dir" ls-remote --exit-code --tags origin "refs/tags/$tag")" || rc=$?
+  case $rc in
+    0) awk -v r="refs/tags/$tag" '$2 == r || $2 == r "^{}" { f = 1 } END { exit !f }' <<<"$remote" \
+         && lsn_die "refusing: origin already has the tag $tag; a published tag is never moved" ;;
+    2) ;;
+    *) lsn_die "cannot read the tags of origin (git ls-remote status $rc): refusing to tag" ;;
+  esac
+  # The commit must be on origin/<main> or on origin/release/<X>.<Y>, as origin has them (not a stale tracking ref).
+  on_origin=0
+  for b in "$branch" "release/$major.$minor"; do
+    rc=0; line="$(git -C "$dir" ls-remote --exit-code --heads origin "refs/heads/$b")" || rc=$?
+    ((rc == 0)) || continue
+    bsha="$(awk -v r="refs/heads/$b" '$2 == r { print $1 }' <<<"$line")"
+    [[ "$bsha" =~ ^[0-9a-f]{40}$ ]] || continue
+    git -C "$dir" cat-file -e "$bsha^{commit}" 2>/dev/null || continue
+    if lsn_is_ancestor "$dir" "$sha" "$bsha"; then on_origin=1; break; fi
+  done
+  ((on_origin)) || lsn_die "refusing to tag: the approved commit is not on origin/$branch or on origin/release/$major.$minor"
+  made=0
+  if git -C "$dir" rev-parse --verify -q "refs/tags/$tag" >/dev/null; then
+    # a local tag of that name (an earlier run that stopped before the push): usable only if it is the signed tag of this commit
+    [[ "$(git -C "$dir" rev-parse --verify "refs/tags/$tag^{commit}")" == "$sha" && "$(git -C "$dir" cat-file -t "refs/tags/$tag")" == tag ]] \
+      || lsn_die "a local tag $tag exists and is not the annotated tag of the approved commit; remove it yourself first"
+  else
+    git -C "$dir" tag -s -m "$tag" "$tag" "$sha" || lsn_die "could not create the signed tag $tag"
+    made=1
+  fi
+  if ! git -C "$dir" verify-tag "refs/tags/$tag" >/dev/null 2>&1; then
+    # a tag that this run has just made and that does not verify is removed again: nothing stays behind
+    ((made)) && git -C "$dir" tag -d "$tag" >/dev/null 2>&1
+    lsn_die "the signature of $tag does not verify against the allowed signers file of the git configuration (gpg.format ssh, gpg.ssh.allowedSignersFile): nothing is pushed"
+  fi
+  tagobj="$(git -C "$dir" rev-parse --verify "refs/tags/$tag")"
+  pair="refs/tags/$tag=$tagobj"
+  LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet origin "refs/tags/$tag:refs/tags/$tag"
+  lsn_ok "pushed the signed tag $tag (${sha:0:7}) to $fork"
+  exit 0
+fi
 
 # scan_or_die <what> <scanner arguments>: lsn-scan-diff.sh in the repository; exit 1 = a finding, 2 = the scan could not run.
 scan_bin="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lsn-scan-diff.sh"
@@ -193,7 +253,9 @@ if ((release)); then
   [[ "$("${new[@]}")" == "$("${new[@]}" "refs/remotes/origin/$LSN_DEVEL_BRANCH")" ]] \
     || lsn_die "refusing to push $cur: it holds commits of origin/$LSN_DEVEL_BRANCH (a release branch holds cherry-picks)"
   scan_or_die "the commits to push" --range "$sha" --not --remotes=origin --remotes=upstream
-  git -C "$dir" push --quiet origin "$sha:refs/heads/$cur"
+  # The pair is the approved hash: never re-read from HEAD or from the branch (D6 of ADR-0030).
+  pair="refs/heads/$cur=$approved"
+  LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet origin "$sha:refs/heads/$cur"
   lsn_ok "pushed ${sha:0:7} to $fork as $cur (fast-forward, not forced)"
   exit 0
 fi
@@ -204,7 +266,8 @@ if ((on_devel)); then
       || lsn_die "origin/$cur has commits not in local $cur; run scripts/lsn-sync.sh $name first"
   fi
   scan_or_die "the commits to push" --range "$sha" --not --remotes=origin --remotes=upstream
-  git -C "$dir" push --quiet origin "$sha:refs/heads/$cur"
+  pair="refs/heads/$cur=$sha"
+  LSN_PUSH_APPROVED="$pair" git -C "$dir" push --quiet origin "$sha:refs/heads/$cur"
   git -C "$dir" branch --set-upstream-to="origin/$cur" "$cur" >/dev/null 2>&1 || true
   lsn_ok "pushed $cur to $fork"
   echo
