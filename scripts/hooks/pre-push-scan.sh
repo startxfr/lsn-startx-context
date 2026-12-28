@@ -1,4 +1,4 @@
-#!/usr/bin/env -S bash -p
+#!/bin/bash -p
 # Git pre-push check: refuse a push whose commits add a public IPv4 address or an AWS access key id (ADR-0018).
 # Installed as .git/hooks/pre-push in every workspace repository by scripts/lsn-hooks.sh, so a push by hand is
 # covered like lsn-push.sh. It reads every commit that no remote has yet (`<sha> --not --remotes=origin --remotes=upstream`:
@@ -8,6 +8,7 @@
 # Fail closed: a missing scanner or python3, or a scan that cannot run, refuses the push. Deleting a ref is not scanned.
 # Never bypass it with --no-verify (rule R10). Output names file:line, never the value.
 set -uo pipefail
+unset BASH_ENV ENV                            # the scanner that this stage starts (env bash, no -p) must not source them
 # the folder of this stage comes from its own path, with no dirname and no cd (a dirname earlier on PATH or a CDPATH cannot move it)
 case "${BASH_SOURCE[0]}" in */*) here="${BASH_SOURCE[0]%/*}" ;; *) here="." ;; esac
 case "$here" in /*) ;; *) here="$PWD/$here" ;; esac

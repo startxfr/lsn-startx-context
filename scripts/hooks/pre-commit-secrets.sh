@@ -1,4 +1,4 @@
-#!/usr/bin/env -S bash -p
+#!/bin/bash -p
 # Git pre-commit check: refuse a commit whose staged changes contain a secret (ADR-0018).
 # Installed as .git/hooks/pre-commit in every workspace repository by scripts/lsn-hooks.sh.
 # Can also be run by hand from inside a repository, to check what is staged.
@@ -10,6 +10,7 @@
 # fingerprint to .gitleaksignore at the repository root. lsn-main reviews both.
 # Never bypass the check with --no-verify (rule R10).
 set -uo pipefail
+unset BASH_ENV ENV                            # the scanner and gitleaks that this stage starts must not source them
 
 # Installed copy: .git/hooks/lsn/{pre-commit-secrets.sh,gitleaks.toml}, independent of the
 # branch checked out in lsn-startx-context. Run from lsn-startx-context: ../../.gitleaks.toml.

@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash -p
 # Refuse a change that adds a public IPv4 address or an AWS access key id. A guardrail of lsn-push.sh, usable by hand.
 #
 # Usage: lsn-scan-diff.sh [--staged [-- <path>...] | --range <git log revision arguments> | --stdin]      (default: --staged)

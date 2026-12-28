@@ -1,4 +1,4 @@
-#!/usr/bin/env -S bash -p
+#!/bin/bash -p
 # Pre-push guard for the protected refs of a workspace repository (ADR-0030). A stage of the pre-push chain, run before the address and key id
 # scan (ADR-0018): installed as .git/hooks/lsn/pre-push-refs.sh by scripts/lsn-hooks.sh. It judges the REFS that the push updates, as git hands
 # them over (the remote name and URL as $1 and $2, and on stdin one line per ref: <local ref> <local sha> <remote ref> <remote sha>), never the
@@ -26,7 +26,10 @@
 #     the -c / --config-env settings of the push (GIT_CONFIG_PARAMETERS, GIT_CONFIG_COUNT) are not read.
 # The variable is not a secret: a session can set it. This stage catches a mistake and is not a boundary; the boundary is the server (ADR-0030).
 # The messages name the ref and the rule, never the value of the variable. Never bypass it with --no-verify (rule R10).
+# PATH: the shebang is /bin/bash -p and the signature check uses /usr/bin/ssh-keygen, stat and readlink by absolute path, but git, awk, cat and
+# basename are found on the PATH of the caller: a caller that controls PATH controls those (a written limit, ADR-0030).
 set -euo pipefail
+unset BASH_ENV ENV                            # the stages that this one starts (git, hooks of git) never source them
 # A closed standard input is refused before anything else: a command substitution would hand the closed descriptor 0 to its own pipe, and the
 # read below would wait for itself for ever.
 { : 9<&0; } 2>/dev/null || { printf '\n[lsn] push refused: standard input is closed\n' >&2; exit 1; }
@@ -37,12 +40,14 @@ fi
 # The approval is copied out of the environment at once, so that no git or ssh-keygen that this stage runs ever sees it.
 approved_raw="${LSN_PUSH_APPROVED:-}"
 unset LSN_PUSH_APPROVED                      # no git or ssh-keygen that this stage runs sees the variable
-# `bash -p` (the shebang) ignores BASH_ENV and SHELLOPTS. Nothing of the configuration of the push is read: -c, --config-env and GIT_CONFIG_*
-# (GIT_CONFIG makes `git config --get` read another file), and the commit-graph is not used (a forged one can say that any commit is an
-# ancestor of another): the commands of this stage run with core.commitGraph=false.
+# `bash -p` (the shebang) ignores BASH_ENV, SHELLOPTS and the functions of the environment. Of the configuration of the push, -c, --config-env,
+# GIT_CONFIG, GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT are not read (GIT_CONFIG makes `git config --get` read another file). GIT_CONFIG_GLOBAL,
+# GIT_CONFIG_SYSTEM, HOME and XDG_CONFIG_HOME still choose the global and system files: a written limit (ADR-0030), not refused here. The
+# commit-graph is not used (a forged one can say that any commit is an ancestor of another): the commands of this stage run with
+# core.commitGraph=false. advice.graftFileDeprecated=false keeps git 2.47 from printing its hint about GIT_GRAFT_FILE=/dev/null on every command.
 export LC_ALL=C GIT_NO_REPLACE_OBJECTS=1
 unset GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_GRAFT_FILE
-export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.commitGraph GIT_CONFIG_VALUE_0=false
+export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=core.commitGraph GIT_CONFIG_VALUE_0=false GIT_CONFIG_KEY_1=advice.graftFileDeprecated GIT_CONFIG_VALUE_1=false
 
 # The upstream organisations: the same list as LSN_UPSTREAM_ORGS in scripts/lib.sh (scripts/lsn-upstream-orgs-test.sh checks that they agree).
 upstream_orgs=(suitenumerique suiteterritoriale gristlabs numerique-gouv)
@@ -131,19 +136,22 @@ protected() { # <remote ref>
   return 1
 }
 
-# The ssh-keygen that verifies the signature: resolved once to an absolute path (PATH picks it here and nowhere later), and refused when absent.
+# The ssh-keygen that verifies the signature: resolved once to an absolute path, and refused when absent. The checks below use /usr/bin/stat and
+# /usr/bin/readlink by absolute path (GNU: a host whose tools are not GNU, or is not merged-usr, refuses every tag), never the ones of the PATH.
 ssh_keygen=""
-# Only a root-owned ssh-keygen in a root-owned folder that nobody else can write is used: a planted one on PATH cannot beat rule 6.
+stat_bin=/usr/bin/stat; readlink_bin=/usr/bin/readlink
+# Only a root-owned ssh-keygen in a root-owned folder that nobody else can write is used: a planted one first on an otherwise genuine PATH is
+# not used. A caller that controls the whole PATH controls git too (a written limit).
 not_group_or_world_writable() { # <path>
   local m
-  m="$(stat -c %a -- "$1" 2>/dev/null)" || return 1
+  m="$("$stat_bin" -c %a -- "$1" 2>/dev/null)" || return 1
   (((8#$m & 8#022) == 0))
 }
 for cand in /usr/bin/ssh-keygen /bin/ssh-keygen /usr/local/bin/ssh-keygen "$(command -v ssh-keygen 2>/dev/null || true)"; do
-  [[ "$cand" == /* && -x "$cand" ]] || continue
-  real="$(readlink -f -- "$cand" 2>/dev/null)" || continue
+  [[ "$cand" == /* && -x "$cand" && -x "$stat_bin" && -x "$readlink_bin" ]] || continue
+  real="$("$readlink_bin" -f -- "$cand" 2>/dev/null)" || continue
   dir="${real%/*}"
-  [[ "$(stat -c %u -- "$real" 2>/dev/null)" == 0 && "$(stat -c %u -- "$dir" 2>/dev/null)" == 0 ]] || continue
+  [[ "$("$stat_bin" -c %u -- "$real" 2>/dev/null)" == 0 && "$("$stat_bin" -c %u -- "$dir" 2>/dev/null)" == 0 ]] || continue
   not_group_or_world_writable "$real" && not_group_or_world_writable "$dir" || continue
   ssh_keygen="$real"; break
 done
