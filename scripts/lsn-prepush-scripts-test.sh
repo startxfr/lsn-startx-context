@@ -253,6 +253,9 @@ rm -f "$own/.git/objects/info/commit-graph"; og branch -q -D feat/off
 mv "$ctx/forks.tsv" "$ctx/forks.tsv.bak"
 run lsn-hooks.sh --check; want_rc 1 "--check with no forks.tsv fails (it used to say 0 and list nothing)"
 run lsn-hooks.sh; want_rc 1 "the installation with no forks.tsv fails"
+run lsn-sync.sh --no-push; want_rc 1 "B7 of round 3: lsn-sync.sh with no forks.tsv fails (it used to do nothing and say 0)"
+run lsn-devel.sh; want_rc 1 "B7: lsn-devel.sh with no forks.tsv fails"
+run lsn-status.sh --no-fetch; want_rc 1 "B7: lsn-status.sh with no forks.tsv fails"
 mv "$ctx/forks.tsv.bak" "$ctx/forks.tsv"
 
 # B5 of round 3: a missing or empty repos.tsv drops the STARTX repositories without a word: it is an error; an unreadable forks.tsv too
