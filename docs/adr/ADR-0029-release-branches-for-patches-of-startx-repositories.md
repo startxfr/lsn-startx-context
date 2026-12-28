@@ -44,9 +44,13 @@ Chosen option: `release/X.Y` (3), because it keeps `main` and `devel` as they ar
   reading the branch and the tags from origin. `lsn-merge.sh` and `lsn-sync.sh --rebase` refuse a branch under `release/`, and `lsn-status.sh`
   lists it apart.
 
-### What the server enforces (set by the user on 2026-12-28)
+### What the server enforces (set by the user on 2026-12-28 on startxfr/lsn-operator)
 
-These are the rules of the GitHub repository, not of the workspace. They are the boundary; the rule above is the control of the sessions.
+These are rules of a GitHub repository, not of the workspace, and they are set on `startxfr/lsn-operator` only. They are the boundary; the rule
+above is the control of the sessions.
+
+**Condition:** a release branch in another STARTX repository (`lsn-socle`, `lsn-startx-context`) needs the same rules on that repository first.
+Until they are there, no release branch is pushed to it.
 
 - `release/*` is covered by the ruleset `protect-main-devel`: no deletion, no force push, signed commits.
 - The creation of a release branch is restricted by the ruleset `release-branches-create`, with a bypass for an administrator only.
