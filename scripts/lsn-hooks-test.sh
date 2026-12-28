@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests of the address and key id scan in the git hooks (pre-commit, pre-push), of their installation by lsn-hooks.sh and of the
-# guard hook rules that protect them, on throwaway repositories. Offline. Every value is fake and built at run time.
+# Tests of the address and key id scan in the git hooks (pre-commit, pre-push), of their installation by lsn-hooks.sh (the pre-push chain
+# of ADR-0030 included) and of the guard hook rules that protect them, on throwaway repositories. The guard of the protected refs has its own
+# tests (lsn-prepush-guard-test.sh); here its stage is replaced by an empty one while the scan is tested by hand, then installed again. Offline. Every value is fake and built at run time.
 # Usage: scripts/lsn-hooks-test.sh
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,7 +34,7 @@ printf '#!/usr/bin/env bash\ncat >/dev/null\necho ran >"%s/local-ran"\n' "$tmp" 
 
 inst() { out="$(LSN_WORKSPACE="$ws" "$here/lsn-hooks.sh" "$@" startx-context 2>&1)"; rc=$?; }
 inst --check; want_rc 1 "before the installation the check reports it"
-inst; want_rc 0 "the hooks are installed"; has "pre-commit secret scan and pre-push address scan installed" "both hooks are installed"
+inst; want_rc 0 "the hooks are installed"; has "pre-commit secret scan and pre-push guard and address scan installed" "both hooks are installed"
 [[ -x "$hooks/pre-push.local" ]] && pass "an existing pre-push hook is kept as pre-push.local" || bad "the existing pre-push hook was lost"
 inst --check; want_rc 0 "after the installation the check passes"
 cp "$hooks/lsn/lsn-scan-diff.sh" "$tmp/scan.bak"; echo "# stale" >>"$hooks/lsn/lsn-scan-diff.sh"
@@ -41,6 +42,11 @@ inst --check; want_rc 1 "a stale scanner copy is reported"
 inst >/dev/null; inst --check; want_rc 0 "a second installation repairs it"
 echo "# stale" >>"$hooks/lsn/pre-push-scan.sh"; inst --check; want_rc 1 "a stale pre-push scanner copy is reported"
 inst >/dev/null; inst --check; want_rc 0 "a second installation repairs the pre-push copy"
+echo "# stale" >>"$hooks/lsn/pre-push-refs.sh"; inst --check; want_rc 1 "a stale copy of the guard stage is reported"
+inst >/dev/null; inst --check; want_rc 0 "a second installation repairs the guard stage"
+chmod a-x "$hooks/lsn/pre-push-refs.sh"; inst --check; want_rc 1 "a guard stage that is not executable is reported"
+inst >/dev/null; inst --check; want_rc 0 "a second installation makes it executable again"
+cmp -s "$here/hooks/pre-push-dispatch.sh" "$hooks/pre-push" && pass "the pre-push hook is the file of the dispatcher" || bad "the pre-push hook is not the file of the dispatcher"
 rm -f "$hooks/pre-push"; inst --check; want_rc 1 "a missing pre-push stub is reported"
 inst >/dev/null; inst --check; want_rc 0 "and repaired"
 
@@ -82,6 +88,8 @@ refused "a commit when python3 is missing (fail closed)"; has "could not run" "t
 commit "docs(x): clean 2"; want_rc 0 "the same commit goes through with python3"
 
 # --- pre-push, by hand --------------------------------------------------------------------------------
+# the scan is what is tested below: the guard stage is replaced by one that accepts, and installed again at the end
+printf '#!/usr/bin/env bash\ncat >/dev/null\nexit 0\n' >"$hooks/lsn/pre-push-refs.sh"; chmod +x "$hooks/lsn/pre-push-refs.sh"
 push() { out="$(git -C "$repo" push -q "$@" 2>&1)"; rc=$?; }
 printf 'dns %s\n' "$pub" >"$repo/late.md"; g add late.md; g commit -q -n -m "docs(x): late (hook skipped on purpose)"
 before="$(origin_head)"
@@ -173,6 +181,9 @@ if command -v jq >/dev/null; then
 else
   echo "skip the guard hook tests: jq is missing"
 fi
+
+# the guard stage is installed again, and the chain is whole
+inst >/dev/null; inst --check; want_rc 0 "the real guard stage is installed again and the check passes"
 
 echo
 if ((fails)); then echo "$fails check(s) FAILED"; exit 1; fi

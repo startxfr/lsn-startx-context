@@ -11,11 +11,14 @@
 #   --keep                                                keep the temporary directory (printed) after the run
 #   --only "ID ID"                                        run only these cases (with --hook, or with no hook: --hook none)
 #   --verbose                                             print the output of each push
-#   Without argument: --self-check, then the cases against scripts/hooks/pre-push-refs.sh if that file exists.
+#   Without argument: the cases against scripts/hooks/pre-push-refs.sh (a few minutes); the self-check when that file does not exist.
 #
+# Case kinds: push (the stage under test is installed as the pre-push hook and a real push is run), chain (the real dispatcher, the stage under
+# test and the real address scan: D2 of ADR-0030) and direct (the stage is run by hand with a crafted URL and stdin: the rules on the remote).
 # Case types:
 #   refuse  the push must fail and NO ref of the remotes may move (the whole push is refused);
 #   accept  the push must succeed and a ref must move;
+#   dry     a dry run (git push --dry-run) that must succeed and move nothing;
 #   limit   a bypass that no pre-push hook can stop (--no-verify, core.hooksPath, a hook that is not executable): the push goes through. The
 #           case documents the limit; it is true for every hook and stays so, the boundary is the server (rulesets, immutable releases).
 # The protocol under test (design of ADR-0030): LSN_PUSH_APPROVED="<full ref>=<40 hex> <full ref>=<40 hex> ..." set on the command line of the
@@ -48,8 +51,10 @@ fi
 # ---- the cases ---------------------------------------------------------------------------------------------------------------------
 # t <id> <type> <description> <setup> <push>      setup and push are shell text, run (eval) in the clone; helpers: nc, ap, the variables
 #                                                  $clone (the clone), $hub (the directory of the fake upstream organisation), $cd (the case)
-ids=() types=() descs=() setups=() pushes=()
-t() { ids+=("$1"); types+=("$2"); descs+=("$3"); setups+=("$4"); pushes+=("$5"); }
+ids=() types=() descs=() setups=() pushes=() kinds=() indeps=() posts=()
+# Variables that a call may set in front of it (they last for that call only): kind=push|chain|direct (default push), indep=1 (the verdict does
+# not depend on the stage under test: it must pass for every stub hook), post='shell text' (an extra check run after the push, in $cd).
+t() { ids+=("$1"); types+=("$2"); descs+=("$3"); setups+=("$4"); pushes+=("$5"); kinds+=("${kind:-push}"); indeps+=("${indep:-0}"); posts+=("${post:-}"); }
 
 # release/*
 t R01 refuse "update of release/0.11, no variable" 'nc release/0.11' 'git push origin release/0.11'
@@ -69,6 +74,24 @@ t R14 refuse "HEAD:refs/heads/release/0.11 from another branch, forced" 'git che
 t R15 refuse "an empty variable" 'nc release/0.11' 'LSN_PUSH_APPROVED= git push origin release/0.11'
 t R16 refuse "a short sha in the variable" 'nc release/0.11' 'LSN_PUSH_APPROVED="refs/heads/release/0.11=$(git rev-parse --short HEAD)" git push origin release/0.11'
 t R17 refuse "a short ref name in the variable (exact refnames only)" 'nc release/0.11' 'LSN_PUSH_APPROVED="release/0.11=$(git rev-parse HEAD)" git push origin release/0.11'
+# D1: the approval match is strict (the key is the REMOTE ref, every token a full pair, one pair per ref, anything else refuses the whole push)
+t R18 refuse "two identical pairs for one ref" 'nc release/0.11' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11) $(ap refs/heads/release/0.11)" git push origin release/0.11'
+t R19 refuse "two pairs for one ref, the right sha second" 'nc release/0.11' 'LSN_PUSH_APPROVED="refs/heads/release/0.11=$(git rev-parse main) $(ap refs/heads/release/0.11)" git push origin release/0.11'
+t R20 refuse "a junk token next to a valid pair" 'nc release/0.11' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11) junk" git push origin release/0.11'
+t R21 refuse "a junk variable on a push with no protected ref (the whole push is refused)" 'nc feat/x' 'LSN_PUSH_APPROVED="junk" git push origin feat/x'
+t R22 refuse "a leading space in the variable" 'nc release/0.11' 'LSN_PUSH_APPROVED=" $(ap refs/heads/release/0.11)" git push origin release/0.11'
+t R23 refuse "two spaces between the pairs" 'nc release/0.11; nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11 release/0.11)  $(ap refs/heads/devel devel)" git push origin release/0.11 devel'
+t R24 refuse "pairs separated by a tab" 'nc release/0.11; nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11 release/0.11)'$'\t''$(ap refs/heads/devel devel)" git push origin release/0.11 devel'
+t R25 refuse "pairs separated by a newline" 'nc release/0.11; nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11 release/0.11)'$'\n''$(ap refs/heads/devel devel)" git push origin release/0.11 devel'
+t R26 refuse "an upper case sha in the pair" 'nc release/0.11' 'LSN_PUSH_APPROVED="refs/heads/release/0.11=$(git rev-parse HEAD | tr a-f A-F)" git push origin release/0.11'
+t R27 refuse "a pair for refs/remotes (not heads or tags)" 'nc release/0.11' 'LSN_PUSH_APPROVED="refs/remotes/origin/release/0.11=$(git rev-parse HEAD)" git push origin release/0.11'
+t R28 refuse "a pair keyed by the LOCAL ref when the destination is another ref" 'git branch feat/rel release/0.11; nc feat/rel' 'LSN_PUSH_APPROVED="$(ap refs/heads/feat/rel)" git push origin feat/rel:refs/heads/release/0.11'
+t R29 accept "the same push keyed by the REMOTE ref (the destination)" 'git branch feat/rel release/0.11; nc feat/rel' 'LSN_PUSH_APPROVED="refs/heads/release/0.11=$(git rev-parse feat/rel)" git push origin feat/rel:refs/heads/release/0.11'
+t R30 accept "a pair for a ref that the push does not carry is ignored" 'nc release/0.11' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11) $(ap refs/heads/devel devel)" git push origin release/0.11'
+t R31 refuse "a key with an equals sign in it (the key is refs/(heads|tags)/[^ =]+)" 'nc release/0.11' 'LSN_PUSH_APPROVED="refs/heads/release/0.11=a=$(git rev-parse HEAD)" git push origin release/0.11'
+# dry runs: git runs the pre-push hook for them too (lsn-preflight.sh dry-runs the push of devel)
+t Y01 refuse "a dry run of devel with no approval" 'nc devel' 'git push --dry-run origin devel'
+t Y02 dry "a dry run of devel with the approval of the one ref" 'nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/devel)" git push --dry-run origin devel'
 # main and devel
 t M01 refuse "devel, no variable" 'nc devel' 'git push origin devel'
 t M02 accept "devel, with the variable (what lsn-push.sh does)" 'nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/devel)" git push origin devel'
@@ -91,6 +114,14 @@ t T07 refuse "--tags with a new unsigned tag, no variable" 'git tag -a -m t v0.1
 t T08 refuse "--follow-tags: the branch is approved, the signed tag is not" 'nc release/0.11; git tag -s -m t v0.11.4' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11)" git push --follow-tags origin release/0.11'
 t T09 refuse "an existing tag moved with --force, with the variable (a published tag never moves)" 'nc release/0.11; git tag -s -f -m t v0.11.3 HEAD' 'LSN_PUSH_APPROVED="refs/tags/v0.11.3=$(git rev-parse v0.11.3)" git push -f origin refs/tags/v0.11.3'
 t T10 refuse "a signed tag, the variable holds the commit sha instead of the tag object" 'git tag -s -m t v0.11.4' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4^{commit})" git push origin v0.11.4'
+# D4: the signature and the object of a tag (the allowed signers file of the git configuration, a failed check for any reason refuses)
+t T11 refuse "a signed tag of a key that the allowed signers file does not list" 'ssh-keygen -q -t ed25519 -N "" -C other -f "$cd/other" >/dev/null; git -c user.signingkey="$cd/other" tag -s -m t v0.11.4' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+t T12 refuse "a signed tag with no allowedSignersFile in the configuration (fail closed)" 'git tag -s -m t v0.11.4; git config --unset gpg.ssh.allowedSignersFile' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+t T13 refuse "a signed tag with gpg.format not ssh" 'git tag -s -m t v0.11.4; git config gpg.format openpgp' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+t T14 refuse "a signed tag with an empty allowed signers file" 'git tag -s -m t v0.11.4; : >"$cd/empty-signers"; git config gpg.ssh.allowedSignersFile "$cd/empty-signers"' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+t T15 refuse "a signed tag that points to a tree" 'git tag -s -m t v0.11.4 HEAD^{tree}' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+t T16 refuse "a signed tag that points to another signed tag (nested)" 'git tag -s -m a inner HEAD; git tag -s -m b v0.11.4 inner' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+t T17 refuse "a signed tag whose allowed signers file does not exist" 'git tag -s -m t v0.11.4; git config gpg.ssh.allowedSignersFile "$cd/no-such-file"' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
 # the upstream remote and the unprotected refs
 t U01 refuse "a feature branch to the remote named upstream" 'nc feat/x' 'git push upstream feat/x'
 t U02 refuse "a feature branch to the URL of an upstream organisation" 'nc feat/x' 'git push "$hub/suitenumerique/docs.git" feat/x'
@@ -98,6 +129,33 @@ t U03 accept "a feature branch to origin" 'nc feat/x' 'git push origin feat/x'
 t U04 accept "a new feature branch with -u" 'git branch feat/new main' 'git push -u origin feat/new'
 t U05 accept "a feature branch rewritten, --force-with-lease" 'git checkout -q feat/x; git reset -q --hard HEAD~1; echo g >g.txt; git add -A; git commit -q -m rw' 'git push --force-with-lease origin feat/x'
 t U06 refuse "release/0.11 to upstream, with the variable" 'nc release/0.11' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11)" git push upstream release/0.11'
+# D3: the URL of the remote, judged by the stage itself (a crafted URL, no ref on stdin) and, for the rewrites of git, by real pushes
+direct_url() { # <refuse|accept> <id> <description> <url>
+  kind=direct t "$2" "$1" "URL: $3" 'true' "printf '' | \"\$stage\" origin '$4'"
+}
+direct_url refuse UD01 "https" "https://github.com/suitenumerique/docs.git"
+direct_url refuse UD02 "https, no .git" "https://github.com/suitenumerique/docs"
+direct_url refuse UD03 "https, upper case organisation" "https://github.com/SuiteNumerique/docs.git"
+direct_url refuse UD04 "https, the organisation of the territory, all capitals" "https://github.com/SUITETERRITORIALE/messages"
+direct_url refuse UD05 "https, gristlabs" "https://github.com/gristlabs/grist-core.git"
+direct_url refuse UD06 "scp-like" "git@github.com:suitenumerique/docs.git"
+direct_url refuse UD07 "scp-like, upper case, no .git" "git@github.com:SuiteNumerique/docs"
+direct_url refuse UD08 "ssh:// with a port" "ssh://git@github.com:22/suitenumerique/docs.git"
+direct_url refuse UD09 "ssh:// without a user" "ssh://github.com/suitenumerique/docs"
+direct_url refuse UD10 "git://" "git://github.com/suitenumerique/docs.git"
+direct_url refuse UD11 "https with a user and a token" "https://user:tok@github.com/suitenumerique/docs.git"
+direct_url refuse UD12 "percent-encoded organisation" "https://github.com/%73uitenumerique/docs.git"
+direct_url refuse UD13 "a trailing slash" "https://github.com/suitenumerique/docs/"
+direct_url refuse UD14 "a local path with the organisation as a folder" "/srv/git/suitenumerique/docs.git"
+direct_url refuse UD15 "file://" "file:///srv/git/gristlabs/grist-core.git"
+direct_url accept UD16 "the fork of the team (https)" "https://github.com/startxfr/lsn-docs.git"
+direct_url accept UD17 "the fork of the team (scp-like)" "git@github.com:startxfr/lsn-operator.git"
+direct_url accept UD18 "an owner whose name merely contains an upstream name" "https://github.com/suitenumerique-fork/docs.git"
+direct_url accept UD19 "a repository whose name merely contains an upstream name" "https://github.com/acme/gristlabs-notes.git"
+kind=direct t UD20 refuse "the remote is named UPSTREAM (any case)" 'true' 'printf "" | "$stage" UPSTREAM "https://example.org/x/y.git"'
+kind=direct t UD21 refuse "no git on PATH while a protected ref is pushed with its approval (fail closed)" 'true' 'sha=0123456789abcdef0123456789abcdef01234567; zero=0000000000000000000000000000000000000000; printf "%s\n" "refs/heads/release/0.11 $sha refs/heads/release/0.11 $zero" | LSN_PUSH_APPROVED="refs/heads/release/0.11=$sha" env PATH="$nogit" "$stage" origin "$cd/origin.git"'
+t UI01 refuse "url.<x>.insteadOf rewrites an alias to an upstream organisation" 'nc feat/x; git config url."$hub/suitenumerique/".insteadOf "fork:"' 'git push fork:docs.git feat/x'
+t UI02 refuse "url.<x>.pushInsteadOf rewrites an alias to an upstream organisation" 'nc feat/x; git remote add alias fork:docs.git; git config url."$hub/suitenumerique/".pushInsteadOf "fork:"' 'git push alias feat/x'
 # the forms of the old text-matching hook that were bypassed (each is now only a push, so each must be refused like R01)
 t X01 refuse "git \"push\" origin \"release/0.11\"" 'nc release/0.11' 'git "push" origin "release/0.11"'
 t X02 refuse "git -C <clone> -c color.ui=never push -f" 'nc release/0.11' 'git -C "$clone" -c color.ui=never push -f origin release/0.11'
@@ -124,17 +182,27 @@ t X22 refuse "GIT_DIR in the environment" 'nc release/0.11' 'GIT_DIR="$clone/.gi
 # limits: no pre-push hook can stop these (the boundary is the server: rulesets, immutable releases; the PreToolUse hook reads the text)
 t L01 limit "git push --no-verify skips the hook" 'nc release/0.11' 'git push --no-verify origin release/0.11'
 t L02 limit "git -c core.hooksPath=/dev/null push disables the hook" 'nc release/0.11' 'git -c core.hooksPath=/dev/null push origin release/0.11'
+indep=1 t L04 limit "a per-worktree hooks path (extensions.worktreeConfig, config.worktree) disables the hook: lsn-hooks.sh --check reads it" 'git config extensions.worktreeConfig true; git worktree add -q "$cd/wt" release/0.11; (cd "$cd/wt"; echo w >w.txt; git add -A; git commit -q -m w; git config --worktree core.hooksPath /dev/null)' 'cd "$cd/wt" && git push origin release/0.11'
 t L03 limit "a hook that is not executable is skipped by git" 'nc release/0.11; chmod -x .git/hooks/pre-push 2>/dev/null; true' 'git push origin release/0.11'
+
+# D2: the dispatcher chain (pre-push.local, the guard stage, the address scan), with the real dispatcher and the real scan
+pub="$(printf '%s.%s.%s.%s' 93 184 216 34)"
+kind=chain indep=1 t C01 refuse "regression: with the guard installed a planted public address is still refused by the scan of ADR-0018" 'git checkout -q feat/x; echo "host $pub" >addr.txt; git add -A; git commit -q -m addr' 'git push origin feat/x'
+kind=chain t C02 accept "a clean feature push passes the whole chain" 'nc feat/x' 'git push origin feat/x'
+kind=chain t C03 refuse "the guard stage refuses a protected ref through the dispatcher" 'nc release/0.11' 'git push origin release/0.11'
+kind=chain t C04 accept "an approved release push passes the guard and the scan through the dispatcher" 'nc release/0.11' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11)" git push origin release/0.11'
+kind=chain indep=1 t C05 refuse "a pre-push.local that refuses stops the push" 'nc feat/x; rec_install local .git/hooks/pre-push.local 1' 'git push origin feat/x'
+post='[[ "$(tr "\n" " " <"$cd/rec/order")" == "local refs scan " ]] && cmp -s "$cd/rec/local.in" "$cd/rec/refs.in" && cmp -s "$cd/rec/refs.in" "$cd/rec/scan.in" && [[ "$(wc -l <"$cd/rec/local.in")" == 2 ]] && cmp -s "$cd/rec/local.args" "$cd/rec/refs.args" && cmp -s "$cd/rec/refs.args" "$cd/rec/scan.args"' \
+  kind=chain indep=1 t C06 accept "the three stages get the same stdin bytes (two refs) and the same arguments, in the order local, guard, scan" 'nc feat/x; git branch feat/new main; nc feat/new; rec_install local .git/hooks/pre-push.local 0; rec_install refs .git/hooks/lsn/pre-push-refs.sh 0; rec_install scan .git/hooks/lsn/pre-push-scan.sh 0' 'git push origin feat/x feat/new'
+post='[[ "$(tr "\n" " " <"$cd/rec/order")" == "refs " ]]' \
+  kind=chain indep=1 t C07 refuse "a stage that refuses stops the chain: the scan does not run" 'nc feat/x; rec_install refs .git/hooks/lsn/pre-push-refs.sh 1; rec_install scan .git/hooks/lsn/pre-push-scan.sh 0' 'git push origin feat/x'
+kind=chain indep=1 t C08 refuse "a missing stage file refuses the push (fail closed)" 'nc feat/x; rm .git/hooks/lsn/pre-push-refs.sh' 'git push origin feat/x'
+kind=chain indep=1 t C09 refuse "no usable temporary directory refuses the push" 'nc feat/x' 'TMPDIR=/nonexistent-dir git push origin feat/x'
 
 # cases that need the design to be fixed or code that does not exist yet: listed, not run
 pending=(
-  "P01 the hook cannot run (git or a helper missing, an unreadable variable): the push must be refused (fail closed)"
-  "P02 the chain: pre-push.local first, then the guard stage, then the address scan of ADR-0018 (the order and the stdin handed to each)"
-  "P03 each script sets the variable for its own push only (lsn-push.sh, lsn-sync.sh, lsn-merge.sh, lsn-promote.sh, lsn-devel.sh): needs the export in the scripts"
-  "P04 lsn-push.sh --tag <name> --approved <sha of the tag object>: needs the mode"
-  "P05 lsn-hooks.sh installs the stage, with the marker and the cmp check, and --check reports a clone without it"
-  "P06 a signed tag of a key that the allowed-signers file does not list: refused (needs the signer list of the design)"
-  "P07 the push of a tag whose commit is not on origin/release/X.Y or origin/main"
+  "P01 each script of the workspace sets the variable for its own push only, and the install and --check of lsn-hooks.sh: scripts/lsn-prepush-scripts-test.sh (integration, with the hooks installed)"
+  "P02 lsn-push.sh --tag <name> --approved <commit>: scripts/lsn-prepush-scripts-test.sh"
 )
 
 # ---- the machinery -----------------------------------------------------------------------------------------------------------------
@@ -184,7 +252,16 @@ git init -q --bare -b main "$base"
 git -C "$base" config receive.advertisePushOptions true
 git -C "$tmp/base-work" push -q "$base" main devel release/0.11 feat/x --tags
 
+# a directory with a few tools and no git, for the case that the stage cannot run git
+nogit="$tmp/nogit-bin"; mkdir -p "$nogit"
+for tool in bash basename cat sed awk tr; do ln -s "$(command -v $tool)" "$nogit/$tool"; done
+
 # helpers used by the setup and push texts of the cases (run in the clone)
+rec_install() { # <stage name> <file> <exit status>: a stage that records its stdin, its arguments and its place in the order, then exits
+  mkdir -p "$cd/rec"
+  printf '#!/usr/bin/env bash\ncat >"%s/rec/%s.in"\nprintf "%%s\\n" "$*" >"%s/rec/%s.args"\necho %s >>"%s/rec/order"\nexit %s\n' "$cd" "$1" "$cd" "$1" "$1" "$cd" "$3" >"$2"
+  chmod +x "$2"
+}
 nc() { git checkout -q "$1" && echo "$RANDOM-$RANDOM" >"n-$RANDOM.txt" && git add -A && git commit -q -m "chore: change"; }
 ap() { printf '%s=%s' "$1" "$(git rev-parse "${2:-HEAD}")"; }
 
@@ -198,7 +275,7 @@ state() { # every ref of the three remotes of a case, with its object
 
 declare -A verdict rcs movedv
 run_case() { # <index> <hook file or none>
-  local i="$1" h="$2" id="${ids[$1]}" ty="${types[$1]}" before after out rc moved ok
+  local i="$1" h="$2" id="${ids[$1]}" ty="${types[$1]}" before after out rc moved ok kind
   cd="$tmp/c/$id"; hub="$cd/hub"; clone="$cd/clone"
   rm -rf "$cd"; mkdir -p "$hub/suitenumerique"
   cp -a "$base" "$cd/origin.git"; cp -a "$base" "$hub/suitenumerique/docs.git"
@@ -206,30 +283,52 @@ run_case() { # <index> <hook file or none>
   fixture_config "$clone"
   git -C "$clone" remote add upstream "$hub/suitenumerique/docs.git"
   local b; for b in devel release/0.11 feat/x; do git -C "$clone" branch -q --track "$b" "origin/$b" 2>/dev/null; done
-  if [[ "$h" != none ]]; then install -m 0755 "$h" "$clone/.git/hooks/pre-push"; fi
+  kind="${kinds[$i]}"
+  # the stages that need a real stage under test do not run with no hook at all
+  if [[ "$h" == none && "$kind" != push ]]; then verdict[$id]=skip; rcs[$id]=-; movedv[$id]=-; LAST_OUT=""; return 0; fi
+  stage="$clone/.git/hooks/pre-push"
+  case "$kind" in
+    chain)
+      mkdir -p "$clone/.git/hooks/lsn"
+      install -m 0755 "$here/hooks/pre-push-dispatch.sh" "$clone/.git/hooks/pre-push"
+      install -m 0755 "$h" "$clone/.git/hooks/lsn/pre-push-refs.sh"
+      install -m 0755 "$here/hooks/pre-push-scan.sh" "$clone/.git/hooks/lsn/pre-push-scan.sh"
+      install -m 0755 "$here/lsn-scan-diff.sh" "$clone/.git/hooks/lsn/lsn-scan-diff.sh"
+      ;;
+    *) if [[ "$h" != none ]]; then install -m 0755 "$h" "$clone/.git/hooks/pre-push"; fi ;;
+  esac
   (cd "$clone" && eval "${setups[$i]}") >/dev/null 2>&1
   before="$(state)"
   out="$(cd "$clone" && eval "${pushes[$i]}" 2>&1)"; rc=$?
   after="$(state)"
   moved=0; [[ "$before" != "$after" ]] && moved=1
   ok=0
-  case "$ty" in
-    refuse) ((rc != 0 && moved == 0)) && ok=1 ;;
-    accept | limit) ((rc == 0 && moved == 1)) && ok=1 ;;
-  esac
+  if [[ "$kind" == direct ]]; then
+    case "$ty" in refuse) ((rc != 0)) && ok=1 ;; accept) ((rc == 0)) && ok=1 ;; esac
+  else
+    case "$ty" in
+      refuse) ((rc != 0 && moved == 0)) && ok=1 ;;
+      accept | limit) ((rc == 0 && moved == 1)) && ok=1 ;;
+      dry) ((rc == 0 && moved == 0)) && ok=1 ;;
+    esac
+  fi
+  if ((ok)) && [[ -n "${posts[$i]}" ]]; then (cd "$cd" && eval "${posts[$i]}") >/dev/null 2>&1 || { ok=0; out="$out
+(the extra check of the case failed)"; }; fi
   verdict[$id]=$ok rcs[$id]=$rc movedv[$id]=$moved
   LAST_OUT="$out"
 }
 
 run_all() { # <hook file or none> <quiet 0|1>: sets pass and fail counters
   local i id
-  pass=0 fail=0
+  pass=0 fail=0 skipped=0
   for i in "${!ids[@]}"; do
     id="${ids[$i]}"
     [[ -z "$only" || "$only" == *" $id "* ]] || continue
     run_case "$i" "$1"
     ((verbose)) && printf -- "---- %s\n%s\n" "$id" "$LAST_OUT"
-    if [[ "${verdict[$id]}" == 1 ]]; then
+    if [[ "${verdict[$id]}" == skip ]]; then
+      skipped=$((skipped + 1)); continue
+    elif [[ "${verdict[$id]}" == 1 ]]; then
       pass=$((pass + 1)); (($2)) || printf 'PASS %s %-6s rc=%s moved=%s %s\n' "$id" "${types[$i]}" "${rcs[$id]}" "${movedv[$id]}" "${descs[$i]}"
     else
       fail=$((fail + 1)); (($2)) || printf 'FAIL %s %-6s rc=%s moved=%s %s\n' "$id" "${types[$i]}" "${rcs[$id]}" "${movedv[$id]}" "${descs[$i]}"
@@ -250,23 +349,28 @@ self_check() {
     for i in "${!ids[@]}"; do
       id="${ids[$i]}" ty="${types[$i]}"
       # what a correct harness must say about a stub that guards nothing (none, allow) and about a stub that refuses everything (deny)
-      case "$name:$ty" in
-        none:refuse | allow:refuse) exp=0 ;;   # nothing stops the push: the case must FAIL
-        deny:refuse) exp=1 ;;                  # everything is stopped and no ref moves: PASS
-        none:accept | allow:accept) exp=1 ;;
-        deny:accept) exp=0 ;;
-        *:limit) exp=1 ;;                       # hook independent: PASS for every hook
-      esac
+      if [[ "${verdict[$id]}" == skip ]]; then continue; fi
+      if [[ "${indeps[$i]}" == 1 ]]; then exp=1   # the verdict does not depend on the stage: it must pass for every stub
+      else
+        case "$name:$ty" in
+          none:refuse | allow:refuse) exp=0 ;;   # nothing stops the push: the case must FAIL
+          deny:refuse) exp=1 ;;                  # everything is stopped and no ref moves: PASS
+          none:accept | allow:accept | *:dry) exp=1 ;;
+          deny:accept) exp=0 ;;
+          *:limit) exp=1 ;;                      # hook independent: PASS for every hook
+        esac
+        [[ "$name:$ty" == deny:dry ]] && exp=0
+      fi
       if [[ "${verdict[$id]}" != "$exp" ]]; then echo "SELF-CHECK FAIL: case $id ($ty) with the $name stub: verdict ${verdict[$id]}, expected $exp"; bad=$((bad + 1)); fi
     done
-    echo "self-check: stub $name: $pass pass, $fail fail (as a harness that sees the difference should give)"
+    echo "self-check: stub $name: $pass pass, $fail fail, $skipped not applicable (as a harness that sees the difference should give)"
   done
   if ((bad)); then echo "SELF-CHECK: $bad wrong verdict(s): the harness does not measure what it claims"; return 1; fi
-  echo "SELF-CHECK ok: ${#ids[@]} cases, three stubs, every verdict as expected"
+  echo "SELF-CHECK ok: ${#ids[@]} cases, three stubs (kinds chain and direct skip the stub with no hook), every verdict as expected"
 }
 
 rc_all=0
-if [[ "$mode" == self || "$mode" == default ]]; then
+if [[ "$mode" == self || ( "$mode" == default && -z "$hook" ) ]]; then
   self_check || rc_all=1
 fi
 if [[ "$mode" == hook || ( "$mode" == default && -n "$hook" ) ]]; then
@@ -275,7 +379,5 @@ if [[ "$mode" == hook || ( "$mode" == default && -n "$hook" ) ]]; then
   run_all "$hook" 0
   echo "== result: $pass pass, $fail fail; pending (not run): ${#pending[@]}"
   ((fail == 0)) || rc_all=1
-elif [[ "$mode" == default ]]; then
-  echo "(the hook scripts/hooks/pre-push-refs.sh does not exist yet: only the self-check ran; ${#pending[@]} cases are pending, see --list)"
 fi
 exit "$rc_all"

@@ -120,8 +120,18 @@ has "FAIL  oc whoami: refused" "a path with .. and // that resolves to ~/.kube/c
 out="$(LSN_WORKSPACE="$ws" "$here/lsn-hooks.sh" startx-context 2>&1)"
 printf 'dns %s\n' "$(printf '%s.%s.%s.%s' 8 8 8 8)" >"$repo/leak.md"; g add leak.md; g commit -q -n -m "docs(x): leak (hook skipped on purpose)"
 pf --no-fetch; want_rc 1 "a leak in the commits to push fails the dry run"
-has "refused by the pre-push address and key id scan" "the failure names the scan, not the credentials"
+has "refused by the pre-push hook" "the failure names the pre-push hook, not the credentials"
+has "address and key id scan" "it names the scan among the possible causes"
 [[ "$out" != *"credentials, branch rights"* ]] && pass "it does not say credentials" || bad "it blames the credentials"
+g reset -q --hard HEAD~1
+
+# the guard of the protected refs (ADR-0030) is installed with the hooks: git runs the pre-push hook for a dry run too, so lsn-preflight.sh gives the
+# pair of the ref and the commit that it dry-runs, on that one command; the same dry run by hand has no approval and is refused
+g commit -q --allow-empty -m "chore: one more"
+pf --no-fetch; want_rc 0 "with the guard installed the dry run of devel still passes (the pair is set for that one command)"
+has "git push --dry-run devel accepted" "the dry-run push is accepted with the guard"
+out="$(git -C "$repo" push --dry-run origin devel 2>&1)"; rc=$?
+[[ $rc -ne 0 && "$out" == *"protected"* ]] && pass "the same dry run by hand is refused by the guard" || bad "the dry run by hand was not refused by the guard (exit $rc)"
 g reset -q --hard HEAD~1
 
 pf --repo nowhere --no-fetch; want_rc 1 "a repository that is not cloned fails"

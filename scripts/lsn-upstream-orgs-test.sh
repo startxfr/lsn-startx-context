@@ -19,6 +19,11 @@ is_org() { (source "$here/lib.sh"; lsn_is_upstream_org "$1"); }
 for o in suitenumerique suiteterritoriale gristlabs; do is_org "$o" && pass "$o is an upstream organisation" || bad "$o is not in the list"; done
 for o in startxfr acme gristlabs-fork xgristlabs Gristlabs ""; do is_org "$o" && bad "'$o' must not be an upstream organisation" || pass "'$o' is not an upstream organisation"; done
 
+# --- the pre-push guard embeds the same list (it runs from .git/hooks/lsn, where lib.sh is not) -------------------------------------
+hook_orgs="$(sed -n 's/^upstream_orgs=(\(.*\))$/\1/p' "$here/hooks/pre-push-refs.sh")"
+lib_orgs="$(source "$here/lib.sh"; echo "${LSN_UPSTREAM_ORGS[*]}")"
+[[ -n "$hook_orgs" && "$hook_orgs" == "$lib_orgs" ]] && pass "the list of the pre-push guard equals LSN_UPSTREAM_ORGS" || bad "the list of the pre-push guard ($hook_orgs) differs from LSN_UPSTREAM_ORGS ($lib_orgs)"
+
 # --- lsn-fork.sh: the owner check ----------------------------------------------------------------------
 bin="$tmp/bin"; mkdir -p "$bin"; log="$tmp/gh.log"; : >"$log"
 printf '#!/usr/bin/env bash\necho "$*" >>"%s"\nexit 1\n' "$log" >"$bin/gh"; chmod +x "$bin/gh"

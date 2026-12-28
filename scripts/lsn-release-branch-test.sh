@@ -30,6 +30,9 @@ commit m0; g tag v0.11.0
 commit m1; g tag v0.11.1
 fork_point="$(g rev-parse HEAD)"; m0="$(g rev-parse HEAD~1)"
 g branch -q devel; g push -q origin main devel; g push -q origin --tags
+# The hooks of the workspace are installed in this repository from here on (ADR-0030): every push of lsn-push.sh below goes through the guard of the
+# protected refs and the address scan, so the approved pair that the script sets is what lets a release branch through.
+LSN_WORKSPACE="$ws" "$here/lsn-hooks.sh" startx-context >/dev/null 2>&1 || { echo "FAIL the hooks could not be installed"; exit 1; }
 g checkout -q -b release/0.11
 commit c1; c1="$(g rev-parse HEAD)"
 commit c2; c2="$(g rev-parse HEAD)"
@@ -70,7 +73,9 @@ g checkout -q -b scratch "$c2"; commit side; side="$(g rev-parse HEAD)"; g check
 push --approved "$side"; want_rc 1 "an approved commit that is not on the branch is refused"; has "is not on release/0.11" "the refusal says it is not on the branch"
 [[ "$(origin_ref release/0.11)" == "$c2" ]] && pass "origin did not move (not on the branch)" || bad "origin moved (not on the branch)"
 # the scan still runs
-pub="$(ip 8 8 8 8)"; printf 'dns %s\n' "$pub" >"$repo/leak.md"; g add leak.md; g commit -q -m "chore: leak"; leak="$(g rev-parse HEAD)"
+pub="$(ip 8 8 8 8)"; printf 'dns %s\n' "$pub" >"$repo/leak.md"; g add leak.md
+# made with plumbing: the pre-commit hook of the workspace (installed above) would refuse to commit this file, and the point here is the check of the push
+leak="$(g commit-tree "$(g write-tree)" -p HEAD -m "chore: leak")"; g reset -q --soft "$leak"
 push --approved "$leak"; want_rc 1 "an approved commit with a public address is refused"; has "leak.md:1:" "the scan names file:line"; hasnt "$pub" "the value is not printed"
 [[ "$(origin_ref release/0.11)" == "$c2" ]] && pass "origin did not move (leak)" || bad "origin moved (leak)"
 g reset -q --hard "$c2"
