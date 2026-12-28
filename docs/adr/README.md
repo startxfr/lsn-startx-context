@@ -39,3 +39,4 @@ ADR pointing to them ([rule R7](../rules.md#r7-adrs-and-work-packages-live-here-
 | [ADR-0027](ADR-0027-ci-supply-chain-rules.md) | Supply-chain rules for STARTX CI workflows | proposed | 2026-12-12 |
 | [ADR-0028](ADR-0028-grist-third-party-upstream-and-the-lsn-grist-fork.md) | Grist, a third-party upstream, and the fork lsn-grist-core | accepted | 2026-12-14 |
 | [ADR-0029](ADR-0029-release-branches-for-patches-of-startx-repositories.md) | Release branches for the patches of STARTX repositories | proposed | 2026-12-28 |
+| [ADR-0030](ADR-0030-pre-push-guard-for-protected-refs.md) | A pre-push guard for the protected refs of STARTX repositories | proposed | 2026-12-28 |
