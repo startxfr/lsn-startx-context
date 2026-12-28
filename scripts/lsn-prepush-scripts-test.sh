@@ -215,7 +215,7 @@ og tag -d v0.12.6 >/dev/null
 # M1 of round 2: GIT_CONFIG makes `git config --get` read another file (a tag of an unlisted signer must not land)
 ssh-keygen -q -t ed25519 -N '' -C unlisted -f "$tmp/unlisted-key" >/dev/null
 printf 'unlisted@example.com %s\n' "$(cut -d' ' -f1,2 "$tmp/unlisted-key.pub")" >"$tmp/signers-unlisted"
-printf '[gpg "ssh"]\n\tallowedSignersFile = %s\n' "$tmp/signers-unlisted" >"$tmp/gc-file"
+printf '[gpg]\n\tformat = ssh\n[user]\n\tsigningkey = %s\n[gpg "ssh"]\n\tallowedSignersFile = %s\n' "$tmp/unlisted-key" "$tmp/signers-unlisted" >"$tmp/gc-file"
 og config user.signingkey "$tmp/unlisted-key"
 GIT_CONFIG="$tmp/gc-file" run lsn-push.sh startx-context --tag v0.12.10 --approved "$msha"; want_rc 1 "GIT_CONFIG naming another signers file does not make an unlisted signer pass"
 eq "$(push_lines)" "0" "nothing was pushed for the unlisted signer"
