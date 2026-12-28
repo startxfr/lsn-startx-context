@@ -39,20 +39,24 @@ reaches the server; option (1) is reduced to what a pre-push hook cannot see.
 ### The chain and the guard stage
 
 The hook `.git/hooks/pre-push` of every workspace repository is the file `scripts/hooks/pre-push-dispatch.sh`, installed by `scripts/lsn-hooks.sh`.
-It reads standard input **once**, into a temporary file, and runs three stages with the same bytes on stdin and the same arguments, in this order:
+It reads standard input **once**, into a private temporary folder, and runs three stages, each on **its own copy** of those bytes (a stage that
+truncates its input, for instance through `/proc/self/fd/0`, cannot blind the next one) and with the same arguments, in this order:
 the repository's own `pre-push.local` (if any), the guard `.git/hooks/lsn/pre-push-refs.sh`, then the address and key id scan of ADR-0018
-(`pre-push-scan.sh`). The first stage that refuses stops the push, and a failure of the dispatcher itself (no temporary file, a missing stage)
-refuses it too (`set -eu`). The guard is `scripts/hooks/pre-push-refs.sh`. For each line of the push it applies these rules, and one failure
+(`pre-push-scan.sh`). The folder of the stages comes from `$0`, with no `dirname` and no `cd` (a `CDPATH`, or a `dirname` earlier on `PATH`, cannot
+move it). The first stage that refuses stops the push, and a failure of the dispatcher itself (no temporary folder, a missing stage, an unreadable
+input) refuses it too (`set -eu`). The guard is `scripts/hooks/pre-push-refs.sh`. For each line of the push it applies these rules, and one failure
 refuses the whole push, so nothing moves:
 
 1. **Remote.** The remote named `upstream` (any case), or a URL one of whose tokens is an upstream organisation, is refused for every ref. The
-   URL is percent-decoded, lowered, and split on `/`, `:` and `@`, so https, `ssh://` (with a port or a user), scp-like `git@host:org/repo`,
+   URL must be printable ASCII with no backslash, and is percent-decoded **once** (a `%` that is left, a `%` not followed by two hex digits, or a
+   backslash or control byte that the decoding makes is refused: a URL that cannot be read with certainty is refused, never accepted), lowered, and
+   cut at every character outside `a-z 0-9 . _ -` (a quote, a plus sign or `ext::` cannot hide a token), so https, `ssh://` (with a port or a user), scp-like `git@host:org/repo`,
    `git://`, `file://` and a local path are all read, with or without `.git`, with a user and a token in front of the host. The organisations are
    `suitenumerique`, `suiteterritoriale` and `gristlabs`, a list that `scripts/lsn-upstream-orgs-test.sh` keeps equal to `LSN_UPSTREAM_ORGS` of
    `lib.sh`. An owner or a repository that only contains the name (`suitenumerique-fork`, `gristlabs-notes`) is not an organisation. git hands the
    hook the URL **after** `url.<x>.insteadOf` and `pushInsteadOf`: observed on git 2.47.3, both are tested; see the limits for other versions.
-2. **Protected refs** are `refs/heads/release/*`, `refs/heads/main`, `refs/heads/master`, `refs/heads/devel` (in any case, so `refs/heads/Devel` is
-   refused too) and every `refs/tags/*`. A feature branch is not touched by this stage.
+2. **Protected refs** are `refs/heads/release/*`, `refs/heads/main`, `refs/heads/master`, `refs/heads/devel`, `refs/heads/stable` (the release branch that
+   the user's global rules name; in any case, so `refs/heads/Devel` is refused too) and every `refs/tags/*`. A feature branch is not touched by this stage.
 3. **Approval.** A protected ref may be updated only if `LSN_PUSH_APPROVED` lists the **remote ref** (the destination on the line that git sends, an
    exact string) with the exact local sha. The parse is strict: the whole variable must be `refs/(heads|tags)/<name>=<40 lower-case hex>` pairs,
    separated by single spaces (no leading or trailing space, no tab or newline, no `=` in a name), and two pairs for one ref are refused, even equal.
@@ -65,20 +69,32 @@ refuses the whole push, so nothing moves:
    the local sha. The server's `non_fast_forward` rule stays the boundary. The creation of a release branch at a commit of `origin/main` that holds the
    last tag of the line stays in `lsn-push.sh` (one place for that rule, not two).
 6. **Tags.** A tag is created and never updated: a tag that the remote has is refused, as the server's release-tags-immutable rule says too. The local
-   object must be an annotated tag object that points **straight to a commit** (a tag of a tree or of another tag is refused), and its SSH signature
-   must verify with `git verify-tag` against the allowed signers file **of the git configuration**: `gpg.format` must be `ssh` and
-   `gpg.ssh.allowedSignersFile` must name a file that exists and is not empty. A failed check for any reason (no file, an empty file, another format,
-   a key that the file does not list) refuses the tag. The sha of the pair of a tag is that of the **tag object**, which is what git hands the hook for an
-   annotated tag; a commit sha is refused.
-7. **Fail closed** (D7). The script runs with `set -euo pipefail`; all of stdin is read, and every line parsed (40 hex digits for both shas, a full
-   destination ref, four fields), before any decision; a command that fails inside a check refuses the push, and there is no `|| true` on a check.
-   The messages name the ref and the rule, never the value of the variable.
+   object must be an annotated tag object that points **straight to a commit** (a tag of a tree or of another tag is refused), whose `tag <name>`
+   header is **the name of the ref** (an old signed object cannot be replayed under a new name: `git tag v0.12.0 v0.12.0-rc.1` is refused), and whose
+   signature is an **SSH** one. `git verify-tag` takes its verifier from the armour of the object, not from `gpg.format`, so an OpenPGP or X.509 tag
+   would be checked against the GnuPG keyring and never against the signers file: every `-----BEGIN ` line of the object must be the SSH one, and
+   there must be one. The check then runs `git verify-tag` with its inputs pinned: `gpg.format=ssh`, `gpg.ssh.allowedSignersFile` read from the git
+   configuration files and required to be an **absolute** path to an existing, non-empty file (a relative path would resolve against the work tree,
+   i.e. committed content), `gpg.ssh.program` the `ssh-keygen` that was resolved once to an absolute path (a missing one refuses the tag), and the
+   OpenPGP and X.509 programs set to `false`. The `-c` and `--config-env` settings of the push (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`) are
+   not read. A failed check for any reason refuses the tag. The sha of the pair of a tag is that of the **tag object**, which is what git hands the
+   hook for an annotated tag; a commit sha is refused.
+7. **Fail closed** (D7). The script runs with `set -euo pipefail`; a closed standard input is refused first, all of stdin is read (a failed read, whose
+   status is that of `cat`, refuses the push, also when the stage runs alone, and the sentinel must be there before it is stripped), and every line is
+   parsed (40 hex digits for both shas, a full destination ref, four fields), before any decision; a command that fails inside a check refuses the push.
+   The checks that end in a comparison after `|| true` compare the value and fail closed when it is empty. The messages name the ref and the rule,
+   never the value of the variable, and the refusal for a missing approval names the scripts to use and says never to set the approval by hand.
+8. **The objects are judged as they are sent.** `git push` packs the real objects, so the guard switches replace refs and grafts off
+   (`GIT_NO_REPLACE_OBJECTS=1`, `GIT_GRAFT_FILE=/dev/null`) and refuses the push when the repository has a graft file (`info/grafts`) or the
+   environment names another one; `git replace --graft` and `git replace <tag> <signed tag>` can no longer make a rewrite look like a fast-forward or an
+   unsigned tag look signed. `LC_ALL=C` makes the lower-casing independent of the locale.
 
 **Why the allowed signers file is the user's configuration and not a file of the repository.** A signers file committed in this repository could be
 changed by any commit, and a commit is what a session writes: it would be a weaker trust input than the local configuration of the user, which only the
 user's account can edit. So the hook reads the effective git configuration (`~/.gitconfig-lsn` in the user's setup) and commits no signers file. The
-configuration is still a file that a session of the same account can write, so this is a mistake catcher too, not a boundary: the server verifies the
-signature of a tag as well, and the release workflow checks it.
+configuration is still a file that a session of the same account can write, so this is a mistake catcher too, not a boundary. The server does **not**
+verify the signature of a tag: the rulesets require signed commits on `main`, `devel` and `release/*` only, and the rules on tags cover their
+creation, update and deletion (restricted to the release path, with immutable releases); the release workflow checks what it checks.
 
 ### LSN_PUSH_APPROVED
 
@@ -94,9 +110,12 @@ command, never `export`ed, never in a profile) by the script that pushes, and on
 - `lsn-preflight.sh`: the dry run of `devel`, because git runs the pre-push hook for a dry run too; the same dry run by hand is refused.
 
 `lsn-push.sh <repo> --tag <name> --approved <commit>` exists: for a STARTX repository without upstream, a name `vX.Y.Z` or `vX.Y.Z-rc.N` (numbers
-without leading zeros), a commit that is on `origin/main` or on `origin/release/X.Y` as the server has them, a tag that the server does not have. It
-makes the signed annotated tag, checks it with `git verify-tag`, removes it again if it does not verify, and pushes it with the pair of the tag
-object. The user's go for a release tag stays the caller's job.
+without leading zeros, nothing else), a commit that is on `origin/main` or on `origin/release/X.Y` as the server has them, a tag that the server does
+not have, and `gpg.format` `ssh` (it refuses before it signs). It makes the signed annotated tag, or reuses a local one of an earlier run only when
+its object is the annotated tag of that commit **made for that name**, runs the guard stage itself once on the tag object (one set of rules, not two:
+SSH armour, name, signature against the signers file, pinned inputs, no replace ref), removes a tag that it has just made when the stage refuses
+it, and pushes the tag object with its pair (`<tag object>:refs/tags/<name>`). The user's go for a release tag stays the caller's job. Every push of
+the scripts passes `--no-follow-tags`, so that `push.followTags=true` cannot add a tag that has no pair.
 
 **It is not a secret.** A session can set the variable by itself. The guard catches a mistake, such as a bare `git push origin release/0.11`; it is
 not a boundary against a session that wants to push. The boundary is the server (the ruleset on `release/*`, creation of tags and release branches
@@ -105,11 +124,16 @@ pushed only by `lsn-main`, through `lsn-push.sh --approved`, with the user's go.
 
 ### Worktrees and the install
 
-`scripts/lsn-hooks.sh` installs the dispatcher and the two stages next to the pre-commit hook of ADR-0018. `lsn-hooks.sh --check` reports a clone
-whose hooks are missing, stale (a `cmp` of the dispatcher and of every copy), or not executable (git skips a hook that is not, with a hint only), and
-reads `core.hooksPath` **in every worktree** of the clone as git reads it for that worktree, with `extensions.worktreeConfig` and `config.worktree`,
-and compares the hooks folder that git would run with the one of the clone. A hooks path set for one worktree disables the guard there and no hook can
-see it; the check is what catches it.
+`scripts/lsn-hooks.sh` installs the dispatcher and the two stages next to the pre-commit hook of ADR-0018, **atomically**: every new file is first
+written under a temporary name in its own folder (a failure there leaves the repository as it was), a foreign hook is copied to its `.local` name
+while it stays in place, the stages are renamed over the old ones, and the two stubs last, so there is no moment with no pre-push hook.
+`lsn-hooks.sh --check` reports a clone whose hooks are missing, stale (a `cmp` of the dispatcher and of every copy), or not executable (git skips a
+hook that is not, with a hint only; every executable bit is pinned by a test), and finds what moves the hooks away from **every worktree**: it reads
+`config.worktree` of the clone and of every folder of `<git-common-dir>/worktrees` straight from the clone (a worktree that was moved with `mv`, or
+whose folder is gone, is still listed there and git still runs in it), lists the worktrees with `-z` (a path with a space or a newline is read
+whole), compares the hooks folder that git would run in each with the one of the clone, and **reports, never skips**, a listed worktree that is
+missing or moved, an unreadable configuration file, a failed listing, a folder that is not a git repository, and a clone whose `.git` is a file.
+A hooks path set for one worktree disables the guard there and no hook can see it; the check is what catches it.
 
 ### What the PreToolUse hook keeps
 
@@ -129,11 +153,25 @@ patterns are removed in a separate commit.
 - The URL: git 2.47.3 hands the hook the URL **after** `insteadOf` and `pushInsteadOf` (tested). That was not read in the source of git and not checked
   on another version; the tests run on the git of this workstation. A push by a bare URL that is neither `origin` nor `upstream`: the hook refuses
   upstream organisations, cannot know that another URL is the fork, and checks the protected refs on every remote.
-- The allowed signers file is in the user's git configuration, which a session of the same account can edit (see above); the signature is also
-  verified by the server and by the release workflow.
+- The allowed signers file is in the user's git configuration, which a session of the same account can edit (see above); the server does not verify
+  the signature of a tag. A tag that is signed by an expired key still passes (the verify time is the date in the tag, which the signer sets), any
+  principal of the file can sign, and the guard does not check that the commit of a tag is on `main` or on a release branch (`lsn-push.sh --tag` does).
+- The inputs that the guard reads are files and a few variables that the same account owns: the system, global, local, `include`, `includeIf` (an
+  `onbranch:` condition that sets `core.hooksPath` too) and `config.worktree` files, `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM`, `HOME`,
+  `XDG_CONFIG_HOME`, and `PATH` (git and `ssh-keygen` are resolved from it; `ssh-keygen` once, to an absolute path). The `-c` and `--config-env`
+  settings of the push itself are not read.
+- Pushes that do not run `pre-push`: `git send-pack` and a hand-driven remote helper (`devel` can be rewound or deleted that way); transport
+  overrides (`--receive-pack`, `--exec`, `GIT_SSH_COMMAND`, `core.sshCommand`, an `ext::` URL); and several push URLs on one remote, for which the hook
+  runs once per URL, so that the earlier URLs are pushed before a later one is refused.
+- The `PreToolUse` matcher is `Bash` only: the `Write` and `Edit` tools on `.git/config`, `.git/hooks` and `~/.gitconfig*` are never examined.
+- Every GitHub API write: `gh repo sync`, `merge-upstream`, a `contents` PUT, a `refs` PATCH, `gh release create --target`, and the web interface.
+  The server rules and immutable releases are the boundary.
+- GitHub redirects a renamed or transferred repository. The repositories of the map moved between `suitenumerique` and `suiteterritoriale`, both on
+  the list; no other former organisation name is known (`docs/analysis/la-suite-numerique-map.md`).
+- A new clone, a mirror or a clone made elsewhere has no hook. The cure is `init.templateDir` in the user's git configuration, which is an action of
+  the user (a script can be given); it is not part of this change.
 - Writes of refs that do not go through `git push`: `gh api` calls on `git/refs`, `gh release create --target` (it creates a tag on the server),
   `gh pr merge`, the web interface. Covered by the server rules and by immutable releases, not by the hook.
-- A clone where `lsn-hooks.sh` was not run (a new clone, or a clone made elsewhere) has no guard stage.
 - The rule "a release branch is created at a commit of `origin/main` that holds the last tag" lives only in `lsn-push.sh`: a push with the variable
   set by hand skips it. The `guard` job of the release workflow and the user's approval of the environment are the next layers.
 - The content of a signed tag or of a commit is not read here; that is the work of the review and of the release workflow.
@@ -143,20 +181,37 @@ patterns are removed in a separate commit.
   the guard and again by `git verify-tag` itself, which fails without one. The tests kill the mutants that remove the layers of a deletion and of an
   unreadable line together (H13b, H25b); the signers file layer of `git` cannot be mutated from here.
 
+- The scripts print the origin URL with its userinfo (`lib.sh`, pre-existing, outside this change): a v-next item.
+- bash 5.1 is required (`${x,,}`, `printf -v`, arrays); git 2.47.3 and OpenSSH 8.7 are the versions that were tested.
+
 ## How it is tested
 
 `scripts/lsn-prepush-guard-test.sh`: real pushes against a throwaway bare origin and a throwaway clone, judged by the exit status of `git push` and
-by the state of every remote ref before and after, so a refused push that still moved a ref fails. 130 cases of three kinds: the stage installed
-as the hook (the rules above, the forms that bypassed the text patterns, a linked worktree, dry runs, the signature and the object of a tag), the
-stage run by hand with a crafted URL or stdin (every URL form, junk lines, no `git` on the path), and the real dispatcher with the real scan
-(a planted public address is still refused with the guard installed, the three stages get the same stdin bytes and arguments in the right order, a
-refusing stage stops the chain, a missing stage or no temporary directory refuses). `--self-check` proves with three stub hooks (no hook, a hook
-that allows everything, a hook that refuses everything) that the harness tells a guard from no guard (`make prepush-selfcheck`, about 8 minutes).
-`scripts/lsn-prepush-scripts-test.sh` runs `lsn-push.sh`, `lsn-sync.sh`, `lsn-merge.sh`, `lsn-promote.sh`, `lsn-devel.sh` and `--tag` for a STARTX
-repository and for a fork in a throwaway workspace with the hooks installed, through a `git` wrapper that logs the variable of each push and flags any
-other git command that sees it; and the release branch, preflight and hooks tests run with the guard installed. Mutants run in a `git archive` copy (a script kept outside the repository; 45 mutants of the
-guard, the dispatcher, `lsn-hooks.sh` and the scripts, about one per rule): 42 are killed, 40 of them alone and 2 with the redundant layers
-below removed together; the 3 single mutants that survive alone are those layers. The 91 checks of `lsn-push.sh --approved` (`lsn-release-branch-test.sh`) stay.
+by the state of every remote ref before and after, so a refused push that still moved a ref fails. 163 cases of three kinds: the stage installed
+as the hook (the rules above, the forms that bypassed the text patterns, a linked worktree, dry runs, the signature, the armour, the name and the
+object of a tag, replace refs and grafts, the `-c` and `--config-env` forms), the stage run by hand with a crafted URL or stdin (every URL form, the
+backslash and double-encoding forms, junk lines, no `git`, no `cat`, no `ssh-keygen` on the path, a closed stdin), and the real dispatcher with the
+real scan (a planted public address is still refused with the guard installed, the three stages get the same stdin bytes, each its own copy, and
+the real arguments in the right order, a refusing stage stops the chain, a missing stage or no temporary directory refuses, a `CDPATH` and a
+`dirname` on `PATH` change nothing). The setup is hermetic: no network, no SSH agent, `HOME` and the XDG folders replaced, a private GnuPG home with a
+throwaway key, every setup step checked. `--self-check` proves with three stub hooks (no hook, a hook that allows everything, a hook that refuses
+everything) that the harness tells a guard from no guard (`make prepush-selfcheck`, about 8 minutes).
+`scripts/lsn-prepush-scripts-test.sh` (104 checks) runs `lsn-push.sh`, `lsn-sync.sh`, `lsn-merge.sh`, `lsn-promote.sh`, `lsn-devel.sh` and `--tag` for a
+STARTX repository and for a fork in a throwaway workspace with the hooks installed, through a `git` wrapper that logs the variable of each push and
+flags any other git command that sees it; it also covers the tag names, a reused OpenPGP tag, an alias of another tag, a replaced tag,
+`push.followTags=true` and the masked userinfo. `scripts/lsn-hooks-test.sh` (127 checks) covers the install, every executable bit, moved and odd-path
+worktrees, a clone whose `.git` is a file, a failed listing and an installation that fails half way; the release branch, preflight and guard tests run
+with the guard installed (the 91 checks of `lsn-push.sh --approved` stay).
+
+Mutants run in a `git archive` copy (a script kept outside the repository, one exact replacement per mutant): 83 mutants of the guard, the dispatcher,
+`lsn-hooks.sh` and the scripts, about one per rule and per fix of the review of `03f1a73`. 69 are killed. The 14 that survive alone are redundant
+layers by design, and each one is killed together with its twin: the deletion rule and the commit and ancestor checks (H13, H13b); the four-field check
+and the sha and full-ref checks (H25, H25b); the peeled and the direct type of a tag (H21a, H21b); the non-SSH armour rule and the OpenPGP and X.509
+program pins (G01, G03, G03b); the first and the second backslash check of the URL (G04, G04b); the graft file check and the switch-off of the graft
+file (G10, G11, G10b); and four that `git` or the rest of the script refuse anyway (a tag with no armour line, which `git verify-tag` refuses; a `%`
+with no hex digits, whose result holds a backslash; a missing `ssh-keygen`, which `git verify-tag` cannot run without; a folder that is not a
+repository, which the problem line refuses), plus two equivalents (`--tag` that does not switch replace refs off itself, because the guard stage it
+runs does; the tag pushed by name instead of by object, which is the same object). The signers file layer of `git` cannot be mutated from here.
 
 ## Consequences
 
