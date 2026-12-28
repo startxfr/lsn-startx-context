@@ -12,7 +12,7 @@ cmd="$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)"
 cwd="$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)"
 [[ -n "$cmd" ]] || exit 0
 
-UPSTREAM_ORGS_RE='(suitenumerique|suiteterritoriale|gristlabs)'
+UPSTREAM_ORGS_RE='(suitenumerique|suiteterritoriale|gristlabs|numerique-gouv)'
 
 deny() {
   printf 'Blocked by lsn-startx-context guard (docs/rules.md): %s\n' "$1" >&2
@@ -54,7 +54,12 @@ own_direct_devel() {
 }
 # is_managed TOP: a fork, or a STARTX repository whose main and devel are only
 # moved by the lsn-* scripts.
-is_managed() { is_fork "$1" || [[ -n "$(own_direct_devel "$1")" ]]; }
+is_managed() { is_fork "$1" || [[ -n "$(own_direct_devel "$1")" ]] || origin_is_startx "$1"; }
+# origin_is_startx TOP: the origin of the clone is a STARTX repository (startxfr/lsn-*), whatever the folder is called
+origin_is_startx() {
+  local u; u="$(git -C "$1" remote get-url origin 2>/dev/null || true)"
+  shopt -s nocasematch; [[ "$u" =~ github\.com[:/]startxfr/lsn- ]]; local rc=$?; shopt -u nocasematch; return $rc
+}
 
 # --- git push --------------------------------------------------------------
 if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push ]]; then
@@ -69,7 +74,7 @@ if [[ "$cmd" =~ git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push ]]
   # If the target repository cannot be determined, refuse to be safe.
   if ((allow_main_push == 0)) && [[ "$cmd" =~ push[^\;\&\|]*([[:space:]]|:)(main|master|devel)([[:space:]]|$) ]]; then
     top="$(target_repo push)"
-    if [[ -z "$top" ]] || is_managed "$top"; then
+    if [[ -z "$top" ]] || is_managed "$top" || ci_match "$cmd" 'github\.com[:/]startxfr/lsn-'; then
       deny "pushing main or devel of $(basename "${top:-this repository}") by hand is forbidden. Push devel with scripts/lsn-push.sh (ADR-0019); main moves with scripts/lsn-sync.sh and lsn-promote.sh."
     fi
   fi
@@ -145,5 +150,202 @@ fi
 # Known limits: a `-X GET` anywhere in a compound command (a write, then a read with -X GET, on one line) exempts the fields of the
 # whole line (the check reads the line, not each command); aliases, GIT_CONFIG_* variables and a script that does the same are not seen. This guard is a safety net against
 # mistakes, not a boundary against a hostile agent (the pre-push hook and the review of lsn-security are the other layers).
+
+# --- ADR-0030 D5, version 5: rules that a hook of the PreToolUse kind can add, and cannot prove -----------------------------------------------
+# NO REGRESSION BY CONSTRUCTION. Every check above this line is the live hook (plus a few extra refusals of the same kind), and it ran FIRST, on
+# the raw text, unchanged. Nothing below can skip it: a shortcut here (the readers-only line, the cd prefix, the heredoc and message strips, the
+# removal of quotes) only decides whether the NEW rules below look at a line. This block only adds refusals. The false positives of the live hook
+# stay (a command that spells a refused text is refused even in a grep or a message: write it with the Write tool, or split it).
+# These rules read views of the command. A text guard stays a text guard: see the limits at the end of this file.
+nl=$'\n'
+cj="${cmd//\\$'\n'/}"                                                           # a backslash-newline pair is a line continuation: the shell joins the words
+sep_re='[^;&|]*'                                                                 # one simple command (it may span words, not a separator)
+val_re='[[:space:]]+[^[:space:];&|<>-]'                                          # a value follows (not a redirection, a separator or an option)
+eow='([[:space:]]|$)'                                                            # the end of a word
+git_opts_re='([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*'   # git -C dir -c k=v --no-pager ... before the sub-command
+git_ro_opts_re='([[:space:]]+(-C[[:space:]]+[^[:space:]]+|--no-pager|--paginate|-P|-p))*'   # the options of a reader: never -c or --config-env
+qc="'\""                                                                         # the quote characters
+prot_push_re="push[^;&|]*[[:space:]:+][${qc}]*(refs/heads/)?(main|master|devel|stable|release/[^[:space:];&|${qc}]+)[${qc}]*([[:space:];&|)]|\$)"   # a protected branch (ADR-0008, ADR-0030) by its short or full name, after a plus or a quote
+
+# 1. A line of readers only (grep, git grep, git log, cat, echo...): the words in it are text, never a setting or a command, so the new rules skip it.
+#    Fail closed: no shortcut when the raw text holds $( or a backtick (a substitution runs inside double quotes), $' or $" (ANSI-C and translated
+#    strings: their quoting is not the one that is removed here), a program option; the quoted strings are removed left to right and, if ANY quote,
+#    backslash, separator, redirection or parenthesis is left, the line is not a reader line. A leading `cd dir &&` has a target with no quote,
+#    no blank and no metacharacter. A redirection of a digit descriptor (2>&1) or to /dev/null is not one.
+reader_only=0
+rd="$cj"
+cd_re="^[[:space:]]*cd[[:blank:]]+[^;&|<>\$\`()'\"\\\\${nl}[:blank:]]+[[:blank:]]*(&&|;)[[:space:]]*"
+while [[ "$rd" =~ $cd_re ]]; do rd="${rd:${#BASH_REMATCH[0]}}"; done
+rd="$(printf '%s' "$rd" | sed -E 's/[0-9]*>&[0-9-]+//g; s#[0-9]*>>?[[:space:]]*/dev/null##g')"
+# a redirection to a plain file name (letters, digits, dot, dash, underscore, slash; nothing that spells git, config, hooks, pre- or lsn, no glob) is not one
+red_re="(^|[^0-9<>&|])([0-9]*>>?)[[:blank:]]*([A-Za-z0-9_./-]+)"
+while [[ "$rd" =~ $red_re ]]; do
+  r0="${BASH_REMATCH[0]}" r1="${BASH_REMATCH[1]}" r3="${BASH_REMATCH[3]}"
+  [[ "$r3" =~ (git|config|hooks|pre-|lsn) ]] && break
+  rd="${rd/"$r0"/$r1}"
+done
+ansi1="\$'"; ansi2='$"'
+prog_opt_re='(^|[[:space:]])(-[A-Za-z]*O|--(open-files-in-pager|pre|pre-glob|output)([[:space:]=]|$))'   # runs a program or writes a file
+if [[ "$rd" != *'$('* && "$rd" != *'`'* && "$rd" != *"$ansi1"* && "$rd" != *"$ansi2"* && ! "$rd" =~ $prog_opt_re ]]; then
+  rdq="$(printf '%s' "$rd" | sed -E "s/\"([^\"\\\\]|\\\\.)*\"|'[^']*'//g" | tr -s '[:blank:]' ' ')" || rdq=""     # a failed sed or tr leaves no reader line; blanks squeezed to one space: a second blank must not satisfy a form; remote and branch forms are anchored at the END
+  reader_re="^[[:space:]]*(grep|egrep|fgrep|rg|ag|cat|head|tail|ls|wc|cut|tr|diff|nl|file|stat|echo|printf|true|test|git${git_ro_opts_re}[[:space:]]+(grep|log|show|diff|status|rev-parse|ls-files|blame|shortlog|describe|cat-file|remote([[:space:]]+(-v|--verbose))?[[:space:]]*\$|remote[[:space:]]+(get-url|show)([[:space:]]+-[^[:space:]]+)*[[:space:]]+[^[:space:]-][^[:space:]]*[[:space:]]*\$|branch([[:space:]]+(--list|-a|-r|-v|-vv|--all|--show-current|[^[:space:]-][^[:space:]]*))*[[:space:]]*\$|config[[:space:]]+(--get|--list|-l)[^;&|]*))${eow}"
+  if [[ -n "${rdq//[[:space:]]/}" && "$rdq" != *[\;\&\`\<\>\'\"\\\(\)]* && "$rdq" != *"$nl"* ]]; then       # a line with no word at all is no reader line
+    reader_only=1
+    IFS='|' read -r -a segs <<<"$rdq"
+    for seg in "${segs[@]}"; do
+      [[ "$seg" =~ $reader_re ]] || { reader_only=0; break; }
+    done
+  fi
+fi
+if ((reader_only)); then exit 0; fi
+
+# 2. The text that is data (for the new rules only): the body of a heredoc that goes to cat, tee or a commit or tag (a quoted delimiter, or a body with
+#    no substitution; the body ends at the FIRST line that is the delimiter, as in the shell, with the leading tabs removed for <<-; what follows is
+#    read), and the message (-m, --message, -b) of a commit, a tag or lsn-push.sh when the WHOLE line is that one simple command.
+nq="$cj"
+hd_open_re="^(([[:space:]]*(cat|tee|git[^;&|<>\`\$\"']*[[:space:]](commit|tag)))[^;&|<\`\$\"']*)<<(-?)[[:space:]]*([\"']?)([A-Za-z_][A-Za-z_0-9]*)\\6([^${nl}]*)\$"
+hd_rest_re="^[[:blank:]]*([0-9]*>>?[[:blank:]]*[^[:space:];&|<>\`\$\"']+)?[[:blank:]]*\$"
+if [[ "$nq" == *"$nl"* ]]; then
+  mapfile -t hl <<<"$nq"
+  if [[ "${hl[0]}" =~ $hd_open_re ]]; then
+    h_pre="${BASH_REMATCH[1]}" h_cmd="${BASH_REMATCH[3]}" h_dash="${BASH_REMATCH[5]}" h_q="${BASH_REMATCH[6]}" h_delim="${BASH_REMATCH[7]}" h_rest="${BASH_REMATCH[8]}"
+    h_ok=1
+    [[ "$h_rest" =~ $hd_rest_re ]] || h_ok=0
+    if [[ "$h_cmd" == git* ]]; then [[ "$h_pre" =~ (-F|--file)[[:space:]=]+-([[:space:]]|$) ]] || h_ok=0; fi
+    h_end=-1 h_body=""
+    for ((hi = 1; hi < ${#hl[@]}; hi++)); do
+      hline="${hl[$hi]}"
+      if [[ "$h_dash" == "-" ]]; then hline="${hline#"${hline%%[!$'\t']*}"}"; fi
+      if [[ "$hline" == "$h_delim" ]]; then h_end=$hi; break; fi
+      h_body+="${hl[$hi]}$nl"
+    done
+    if ((h_ok && h_end > 0)) && [[ -n "$h_q" || ( "$h_body" != *'$('* && "$h_body" != *'`'* ) ]]; then
+      nq="${hl[0]}"
+      for ((hi = h_end + 1; hi < ${#hl[@]}; hi++)); do nq+="$nl${hl[$hi]}"; done
+    fi
+  fi
+fi
+msg_dq='"[^"`$]*"'                                                               # a plain message: no substitution can run in it
+msg_sq="'[^']*'"
+msg_hd="\"\\\$\\(cat[[:space:]]+<<-?'[A-Za-z_]+'${nl}.*${nl}[A-Za-z_]+${nl}?\\)\""      # "$(cat <<'EOF' ... EOF)": a quoted heredoc is text
+msg_opt='(-m|--message|-b)(=|[[:space:]]+)?'
+sc_head="^[[:space:]]*(git${git_opts_re}[[:space:]]+(commit|tag)|[^[:space:];&|\`\$\"'<>]*lsn-push\\.sh)"
+word_re="[^[:space:];&|<>\`\$\"']+"
+one_cmd_re="${sc_head}(([[:space:]]+${word_re})|([[:space:]]+${msg_opt}(${msg_dq}|${msg_sq}|${msg_hd})))*[[:space:]]*\$"
+if [[ "$nq" =~ $one_cmd_re ]]; then
+  msg_re="^(.*)${msg_opt}(${msg_dq}|${msg_sq}|${msg_hd})(.*)\$"
+  while [[ "$nq" =~ $msg_re ]]; do nq="${BASH_REMATCH[1]}${BASH_REMATCH[5]}"; done
+fi
+# $IFS and ${IFS} are a space; $'...' and $"..." are a quoted string; every quote and backslash goes (core."hooksPath" and core.hooks''Path read as
+# core.hooksPath); then // and /./ in the paths
+nq="${nq//\$\{IFS\}/ }"; nq="${nq//\$IFS/ }"; nq="${nq//\$\'/\'}"; nq="${nq//\$\"/\"}"
+nq="${nq//[\'\"\\]/}"
+while [[ "$nq" == *//* ]]; do nq="${nq//\/\//\/}"; done
+while [[ "$nq" == */./* ]]; do nq="${nq//\/.\//\/}"; done
+# `nr`: the same without redirections, to tell a setting (`git config core.hooksPath x`) from a read (`git config --get core.hooksPath 2>/dev/null`)
+nr="$(printf '%s' "$nq" | sed -E 's/[0-9]*[<>]+&?[[:space:]]*[^[:space:];&|]*//g')"
+git_push_re="git${sep_re}[[:space:]]push${eow}"
+redir_re='(&>|>[|&]?>?)'                                                         # > >> >| >& >>& &>
+shopt -s nocasematch                                # git keys and options are not case sensitive
+# 3. core.hooksPath, set (in the repository, a worktree, `-c`, `--config-env`, the environment), also through include.path and includeIf.*.path
+if [[ "$nq" =~ (^|[[:space:]])(-c|--config-env)[[:space:]=]*core\.hooksPath ]] ||
+   [[ "$nr" =~ config${sep_re}core\.hooksPath${val_re} ]] ||
+   [[ "$cj" =~ config${sep_re}core\.hooksPath[[:space:]]+(\'\'|\"\") ]] ||
+   [[ "$nq" =~ GIT_CONFIG_(KEY_[0-9]+|PARAMETERS)=${sep_re}core\.hooksPath ]] ||
+   [[ "$nq" =~ (^|[[:space:]])(-c|--config-env)[[:space:]=]*include(if\.[^[:space:]=]+)?\.path ]] ||
+   [[ "$nr" =~ config${sep_re}[[:space:]]include(if\.[^[:space:]]+)?\.path${val_re} ]]; then
+  deny "changing core.hooksPath, or an include that can set it (in the repository, in a worktree, with -c, --config-env or the environment), disables the secret-scanning pre-commit hook and the pre-push guard (ADR-0018, ADR-0030)."
+fi
+# an editor that edits the configuration for the user: GIT_EDITOR="sed -i ..." git config -e
+if [[ "$nq" =~ (GIT_EDITOR|GIT_SEQUENCE_EDITOR|VISUAL|EDITOR)=${sep_re}git${sep_re}config${sep_re}[[:space:]](-e|--edit)${eow} ]]; then
+  deny "git config --edit with an editor set on the same line can rewrite the configuration (core.hooksPath) (ADR-0030)."
+fi
+# the push URL that scripts/lib.sh disables for the upstream remote (rule 1): set again by `git remote set-url --push` or remote.<n>.pushurl
+disabled='DISABLED-no-push-to-upstream'
+if { [[ "$nq" =~ remote${sep_re}[[:space:]]set-url${sep_re}--push ]] && ! [[ "$nq" =~ --push[[:space:]]+[^[:space:]]+[[:space:]]+${disabled}${eow} ]]; } ||
+   { [[ "$nr" =~ config${sep_re}remote\.[^[:space:]]+\.pushurl${val_re} ]] && ! [[ "$nr" =~ pushurl[[:space:]]+${disabled}${eow} ]]; } ||
+   [[ "$nq" =~ (^|[[:space:]])(-c|--config-env)[[:space:]=]*remote\.[^[:space:]=]+\.pushurl ]]; then
+  deny "git remote set-url --push and remote.<name>.pushurl change the push URL that scripts/lib.sh disables for upstream (rule 1, ADR-0030)."
+fi
+# 4. the configuration, the environment and the transport of a push: the pre-push hook trusts them (ADR-0030, limits)
+if [[ "$nq" =~ $git_push_re ]]; then
+  if [[ "$nq" =~ (^|[[:space:];\&\|\(])(export[[:space:]]+|env[[:space:]]+)?(GIT_CONFIG(_(GLOBAL|SYSTEM|NOSYSTEM|COUNT|PARAMETERS))?|GIT_SSH_COMMAND|GIT_SSH|GIT_EXEC_PATH|HOME|XDG_CONFIG_HOME)= ]] ||
+     [[ "$nq" =~ (^|[[:space:]])(-c|--config-env)[[:space:]=]*core\.sshCommand ]] ||
+     [[ "$nr" =~ config${sep_re}core\.sshCommand${val_re} ]]; then
+    deny "a push with GIT_CONFIG, GIT_CONFIG_GLOBAL, GIT_CONFIG_SYSTEM, GIT_EXEC_PATH, HOME, XDG_CONFIG_HOME, GIT_SSH_COMMAND or core.sshCommand set moves the configuration or the transport that the pre-push guard trusts (ADR-0030)."
+  fi
+  if [[ "$nq" =~ push${sep_re}--(receive-pack|exec)([[:space:]=]|$) ]]; then
+    deny "git push --receive-pack and --exec change the program on the other side of the push (ADR-0030)."
+  fi
+  # a push to an upstream organisation or to a STARTX repository BY URL, read on the text without its quotes (also ssh.github.com and a port)
+  if [[ "$nq" =~ (ssh\.)?github\.com(:[0-9]+)?[:/]${UPSTREAM_ORGS_RE}/ ]]; then
+    deny "pushing to an upstream organisation repository is forbidden (the URL is read without its quotes, ssh.github.com and a port included)."
+  fi
+  if [[ "$nq" =~ (ssh\.)?github\.com(:[0-9]+)?[:/]startxfr/lsn- ]] &&
+     { [[ "$nq" =~ $prot_push_re ]] || [[ "$nq" =~ push${sep_re}--(mirror|all|tags|follow-tags)${eow} ]] || [[ "$nq" =~ refs/tags/ ]]; }; then
+    deny "pushing a protected branch, a tag, --all, --tags or --mirror to a STARTX repository by its URL is forbidden: use scripts/lsn-push.sh, lsn-sync.sh or lsn-promote.sh (ADR-0019, ADR-0030)."
+  fi
+fi
+if ((allow_main_push == 0)) && [[ "$nq" =~ $git_push_re ]] && [[ "$nq" =~ $prot_push_re ]]; then
+  top="$(target_repo push)"
+  if [[ -z "$top" ]] || is_managed "$top"; then
+    deny "pushing main, master, devel, stable or a release branch of $(basename "${top:-this repository}") by hand is forbidden, however the name is written. Push devel with scripts/lsn-push.sh (ADR-0019); main moves with scripts/lsn-sync.sh and lsn-promote.sh."
+  fi
+fi
+if [[ "$nq" =~ (^|[[:space:];\&\|\(])git(-|${git_opts_re}[[:space:]]+)(send-pack|receive-pack)${eow} ]]; then
+  deny "git send-pack and git receive-pack skip the pre-push hook (ADR-0030)."
+fi
+if [[ "$nq" =~ git ]] && [[ "$nq" =~ (^|[[:space:]=])ext:: ]]; then
+  deny "an ext:: address runs a command instead of a transport and is not read by the pre-push guard (ADR-0030)."
+fi
+# 5. the approval of a protected ref is set only by the lsn-* scripts, on their own push (ADR-0030): never by hand
+if [[ "$nq" =~ LSN_PUSH_APPROVED[[:space:]]*\+?= ]] || [[ "$nq" =~ (export|declare|typeset|readonly)[[:space:]]${sep_re}LSN_PUSH_APPROVED ]]; then
+  deny "LSN_PUSH_APPROVED is set by scripts/lsn-push.sh, lsn-sync.sh and lsn-promote.sh for their own push: never set the approval by hand (ADR-0030)."
+fi
+shopt -u nocasematch
+# a reader that runs a program (git grep -O, rg --pre), and git config fed by xargs (the value comes from the pipe)
+if [[ "$nq" =~ (^|[[:space:];\&\|\(])git${sep_re}[[:space:]]grep${sep_re}[[:space:]](-[A-Za-z]*O|--open-files-in-pager) ]] ||
+   [[ "$nq" =~ (^|[[:space:];\&\|\(])(rg|ag)[[:space:]]${sep_re}--pre(-glob)?([[:space:]=]|$) ]]; then
+  deny "git grep -O (--open-files-in-pager) and rg --pre (--pre-glob) run a program given on the command line (ADR-0030)."
+fi
+if [[ "$nq" =~ xargs${sep_re}config${sep_re}core\.hooksPath ]] && ! [[ "$nq" =~ config[[:space:]]${sep_re}--(get|list)|config[[:space:]]+-l${eow} ]]; then
+  deny "git config core.hooksPath fed by xargs sets the value from the pipe (ADR-0018, ADR-0030)."
+fi
+# 6. the hooks and their copies, the configuration files that can move them, and the user's git configuration are managed by scripts/lsn-hooks.sh
+# and by git itself: no rm, mv, chmod, truncate, tee, sed -i, redirection... on them. A copy FROM them (cp .git/config backup), a read (ls, cat, grep,
+# tee out < .git/config) are not refused here. The target ends at a space or at one of ; | & ( ) < > `
+hooks_target='(\.git/(hooks/(pre-(commit|push)[^[:space:];\&|()<>`]*|lsn/[^[:space:];\&|()<>`]*)|config(\.worktree)?|worktrees/[^[:space:]/]+/config\.worktree)|(~|\$HOME|\$\{HOME\}|/home/[^/[:space:]]+)/\.(gitconfig[^[:space:]/;&|()<>]*|config/git/config))'
+rel_target='(config(\.worktree)?|hooks/(pre-(commit|push)[^[:space:];\&|()<>`]*|lsn/[^[:space:];\&|()<>`]*)|pre-(commit|push)[^[:space:];\&|()<>`]*|lsn/[^[:space:];\&|()<>`]*|worktrees/[^[:space:]/]+/config\.worktree)'
+tgt_end='([[:space:];&|()<>`]|$)'
+path_re='[^[:space:];&|<>]*'                                                      # a path word (the part before the target)
+dst_end='[[:space:]]*($|[;&|)])'                                                  # a destination is the last word of the command
+glob_re='[*?[]'                                                                   # a glob character
+sedi_re="sed[[:space:]]+(${sep_re}[[:space:]])?(-[A-Za-z]*i[^[:space:]]*|--in-place[^[:space:]]*)${eow}"
+writes_to() { # <target regex> <regex of the path in front of it>: a verb that writes, moves, removes or redirects to a path that ends in the target
+  local t="$1" pre="$2"
+  [[ "$nq" =~ (rm|mv|chmod|truncate|dd|perl[[:space:]]+-[^[:space:]]*i)[[:space:]](${sep_re}[[:space:]])?${pre}${t}${tgt_end} ]] ||
+    [[ "$nq" =~ ${sedi_re}(${sep_re}[[:space:]])?${pre}${t}${tgt_end} ]] ||
+    [[ "$nq" =~ (cp|install|ln|rsync|uniq)[[:space:]](${sep_re}[[:space:]])?${pre}${t}${dst_end} ]] ||
+    [[ "$nq" =~ (--output=?|[[:space:]]-o)[[:space:]]*${pre}${t}${tgt_end} ]] ||
+    [[ "$nq" =~ tee[^\;\&\|\<]*[[:space:]]${pre}${t}${tgt_end} ]] ||
+    [[ "$nq" =~ ${redir_re}[[:space:]]*${pre}${t}${tgt_end} ]]
+}
+# the same verbs on a path under .git/ with a glob character in it (rm .git/hooks/pre-p*): the glob may name a hook or a configuration file
+writes_glob() {
+  local t="${path_re}\\.git/${path_re}${glob_re}"
+  [[ "$nq" =~ (rm|mv|chmod|truncate|dd|cp|install|ln|rsync|uniq|tee)[[:space:]](${sep_re}[[:space:]])?${t} ]] ||
+    [[ "$nq" =~ ${sedi_re}(${sep_re}[[:space:]])?${t} ]] ||
+    [[ "$nq" =~ ${redir_re}[[:space:]]*${t} ]]
+}
+into_git_dir_re='(cp|mv|install|ln|rsync)[[:space:]]'"${sep_re}"'(-t|--target-directory)[[:space:]=]+'"${path_re}"'\.git(/hooks(/lsn)?)?/?'"${tgt_end}"
+in_git_dir_re='(^|[;&|[:space:]])cd[[:space:]]+[^;&|]*\.git(/hooks(/lsn)?)?/?[[:space:]]*(&&|;)'
+if writes_to "$hooks_target" "$path_re" || writes_glob ||
+   [[ "$nq" =~ $into_git_dir_re ]] ||
+   { [[ "$nq" =~ $in_git_dir_re ]] && writes_to "$rel_target" ""; }; then
+  deny "the pre-commit and pre-push hooks, their copies in .git/hooks/lsn/, the files .git/config and config.worktree (which can set core.hooksPath) and the user's git configuration are managed by scripts/lsn-hooks.sh and by git itself (ADR-0018, ADR-0030); do not edit or remove them by hand."
+fi
+# Known limits: a script, a variable that holds the words, another interpreter (perl, python, awk, ed, vi), a verb that is not listed (git log --output)
+# and $(git rev-parse --git-dir)/config are not seen; the Write and Edit tools are not examined at all (the matcher is Bash). This guard is a safety
+# net against mistakes, not a boundary against a hostile agent (the pre-push hook and the review of lsn-security are the other layers).
 
 exit 0
