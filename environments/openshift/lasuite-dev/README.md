@@ -45,6 +45,8 @@ State on 2026-12-22 (UTC, late): after the incident of the morning (the teardown
 
 State on 2026-12-23 (UTC, about 00:48): the lab runs lsn-operator **`v0.11.3`** (OLM upgrade from `v0.11.2`, InstallPlan `install-d794d`, CSV `Succeeded` at 00:41:40Z), see [2026-12-23-operator-v0.11.3.md](2026-12-23-operator-v0.11.3.md). F19 is closed on the lab: the leader-election ClusterRole that OLM promotes can read or change only the operator's own Lease; it can still create Leases and Events in any namespace (create cannot be limited by name), and read namespaces. No app rolled, and the probe across the upgrade passed (2184 requests, all 200).
 
+State on 2026-12-28 (UTC): the lab runs lsn-operator **`v0.11.4`** (OLM upgrade from `v0.11.3`, InstallPlan `install-4t7wb`, CSV `Succeeded` at 23:43:54Z on 2026-12-27), see [2026-12-28-operator-v0.11.4.md](2026-12-28-operator-v0.11.4.md). `v0.11.4` is the patch of the `NamespaceConflict` bug (a platform acting in a namespace that another platform owns), cut from `release/0.11`. No Running pod changed, and the probe across the upgrade passed (2168 requests, all 200).
+
 ## Known behaviour: API outages during certificate rotation
 
 On a single-node cluster, every new revision of the `kube-apiserver` static pod stops the API for 40 s to a few minutes, so the controllers lose their leader lease and restart
