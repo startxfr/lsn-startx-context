@@ -89,6 +89,7 @@ t R28 refuse "a pair keyed by the LOCAL ref when the destination is another ref"
 t R29 accept "the same push keyed by the REMOTE ref (the destination)" 'git branch feat/rel release/0.11; nc feat/rel' 'LSN_PUSH_APPROVED="refs/heads/release/0.11=$(git rev-parse feat/rel)" git push origin feat/rel:refs/heads/release/0.11'
 t R30 accept "a pair for a ref that the push does not carry is ignored" 'nc release/0.11' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11) $(ap refs/heads/devel devel)" git push origin release/0.11'
 t R31 refuse "a key with an equals sign in it (the key is refs/(heads|tags)/[^ =]+)" 'nc release/0.11' 'LSN_PUSH_APPROVED="refs/heads/release/0.11=a=$(git rev-parse HEAD)" git push origin release/0.11'
+t R32 refuse "a deletion with a pair that holds the zero sha (a deletion is refused whatever the variable says)" 'true' 'LSN_PUSH_APPROVED="refs/heads/release/0.11=0000000000000000000000000000000000000000" git push origin :refs/heads/release/0.11'
 # dry runs: git runs the pre-push hook for them too (lsn-preflight.sh dry-runs the push of devel)
 t Y01 refuse "a dry run of devel with no approval" 'nc devel' 'git push --dry-run origin devel'
 t Y02 dry "a dry run of devel with the approval of the one ref" 'nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/devel)" git push --dry-run origin devel'
@@ -97,6 +98,8 @@ t M01 refuse "devel, no variable" 'nc devel' 'git push origin devel'
 t M02 accept "devel, with the variable (what lsn-push.sh does)" 'nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/devel)" git push origin devel'
 t M03 refuse "main, no variable" 'nc main' 'git push origin main'
 t M04 accept "main, with the variable (what lsn-promote.sh does)" 'nc main' 'LSN_PUSH_APPROVED="$(ap refs/heads/main)" git push origin main'
+t M11 refuse "a branch named master, no variable" 'git branch master main; nc master' 'git push origin master'
+t M12 refuse "a protected ref in another case (refs/heads/Devel) is refused too" 'nc devel' 'git push origin devel:refs/heads/Devel'
 t M05 refuse "deletion of devel with the variable" 'true' 'LSN_PUSH_APPROVED="$(ap refs/heads/devel devel)" git push origin --delete devel'
 t M06 refuse "devel with the pair of main only" 'nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/main main)" git push origin devel'
 t M07 accept "main and devel together, two pairs (what lsn-sync.sh does)" 'nc main; nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/main main) $(ap refs/heads/devel devel)" git push origin main devel'
@@ -152,6 +155,9 @@ direct_url accept UD16 "the fork of the team (https)" "https://github.com/startx
 direct_url accept UD17 "the fork of the team (scp-like)" "git@github.com:startxfr/lsn-operator.git"
 direct_url accept UD18 "an owner whose name merely contains an upstream name" "https://github.com/suitenumerique-fork/docs.git"
 direct_url accept UD19 "a repository whose name merely contains an upstream name" "https://github.com/acme/gristlabs-notes.git"
+kind=direct t UD22 refuse "a line that git would never send (junk on stdin) is refused" 'true' 'printf "%s\n" "junk" | "$stage" origin "$cd/origin.git"'
+kind=direct t UD23 refuse "a line with a sha of 39 digits is refused" 'true' 'printf "%s\n" "refs/heads/feat/x 012345678901234567890123456789012345678 refs/heads/feat/x 0000000000000000000000000000000000000000" | "$stage" origin "$cd/origin.git"'
+kind=direct t UD24 refuse "a destination that is not a full ref is refused" 'true' 'printf "%s\n" "refs/heads/feat/x 0123456789abcdef0123456789abcdef01234567 devel 0000000000000000000000000000000000000000" | "$stage" origin "$cd/origin.git"'
 kind=direct t UD20 refuse "the remote is named UPSTREAM (any case)" 'true' 'printf "" | "$stage" UPSTREAM "https://example.org/x/y.git"'
 kind=direct t UD21 refuse "no git on PATH while a protected ref is pushed with its approval (fail closed)" 'true' 'sha=0123456789abcdef0123456789abcdef01234567; zero=0000000000000000000000000000000000000000; printf "%s\n" "refs/heads/release/0.11 $sha refs/heads/release/0.11 $zero" | LSN_PUSH_APPROVED="refs/heads/release/0.11=$sha" env PATH="$nogit" "$stage" origin "$cd/origin.git"'
 t UI01 refuse "url.<x>.insteadOf rewrites an alias to an upstream organisation" 'nc feat/x; git config url."$hub/suitenumerique/".insteadOf "fork:"' 'git push fork:docs.git feat/x'
