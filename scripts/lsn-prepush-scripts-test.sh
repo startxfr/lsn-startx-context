@@ -10,7 +10,13 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tmp_root="${LSN_TEST_TMPDIR:-${TMPDIR:-/tmp}/lsn-prepush-test}"
 mkdir -p "$tmp_root" || { echo "cannot create $tmp_root" >&2; exit 2; }
 tmp="$(mktemp -d "$tmp_root/scripts.XXXXXX")" || exit 2
-trap '[[ -n "${KEEP:-}" ]] && echo "kept: $tmp" || rm -rf "$tmp"' EXIT
+cleanup() {
+  if [[ -n "${GNUPGHOME:-}" && -d "$GNUPGHOME" ]]; then   # the agent of the throwaway key, by its home, and its socket folder under /run/user/<uid>/gnupg
+    gpgconf --homedir "$GNUPGHOME" --kill all >/dev/null 2>&1 || true; gpgconf --homedir "$GNUPGHOME" --remove-socketdir >/dev/null 2>&1 || true
+  fi
+  if [[ -n "${KEEP:-}" ]]; then echo "kept: $tmp"; else rm -rf "$tmp"; fi
+}
+trap cleanup EXIT
 fails=0 out="" rc=0
 
 pass() { echo "ok   $1"; }
@@ -108,6 +114,7 @@ eq "$("$real_git" -C "$obare" rev-parse --verify -q refs/heads/devel || echo non
 
 # ---- lsn-push.sh: devel of a STARTX repository --------------------------------------------------------------------------------------
 run lsn-push.sh startx-context; want_rc 0 "lsn-push.sh pushes devel through the guard"
+hasnt "graft" "B6 of round 3: the run prints no hint about the graft file (git 2.47 prints one for GIT_GRAFT_FILE=/dev/null)"
 sha="$(og rev-parse devel)"
 eq "$("$real_git" -C "$obare" rev-parse devel)" "$sha" "origin devel is the local devel"
 eq "$(push_var)" "refs/heads/devel=$sha" "the variable holds exactly the pair of devel and its commit"
@@ -224,16 +231,42 @@ og tag -d v0.12.10 >/dev/null 2>&1 || true
 og config user.signingkey "$tmp/key"
 
 # M3 of round 2: a replace graft that makes the lonely commit an ancestor of origin/main must not let it be tagged
-og replace --graft "$(og rev-parse origin/main)" "$lsha" 2>/dev/null || true
+if og replace --graft "$(og rev-parse origin/main)" "$lsha" 2>/dev/null; then pass "the replace graft is in place (setup)"; else bad "the replace graft could not be made (setup)"; fi
 run lsn-push.sh startx-context --tag v0.12.11 --approved "$lsha"; want_rc 1 "a replace graft cannot put a commit on origin/main"; has "not on origin/main" "the refusal says why"
 eq "$(push_lines)" "0" "nothing was pushed for the grafted commit"
 og replace -d "$(og rev-parse origin/main)" >/dev/null 2>&1 || true
+
+# S1 of round 3: a FORGED commit-graph that says a commit off main is an ancestor of origin/main must not let it be tagged (lsn_is_ancestor runs with core.commitGraph=false)
+root="$(og rev-list --max-parents=0 main | head -1)"; og checkout -q -b feat/off "$root"; echo off >"$own/off.md"; og add -A
+GIT_COMMITTER_DATE="1000000000 +0000" og commit -q -m "chore: off main"; offsha="$(og rev-parse HEAD)"; og checkout -q main; mainsha="$(og rev-parse origin/main)"
+og commit-graph write --reachable --no-changed-paths && chmod u+w "$own/.git/objects/info/commit-graph" \
+  && python3 -I "$here/lsn-prepush-forge-graph.py" "$own/.git/objects/info/commit-graph" "$(og rev-parse "$mainsha~1")" "$offsha" \
+  && og merge-base --is-ancestor "$offsha" "$mainsha" && ! og -c core.commitGraph=false merge-base --is-ancestor "$offsha" "$mainsha" \
+  && pass "the forged commit-graph makes a commit off main look like an ancestor of origin/main (setup)" || bad "the forged commit-graph does not work (setup)"
+run lsn-push.sh startx-context --tag v0.12.13 --approved "$offsha"; want_rc 1 "a forged commit-graph cannot put a commit on origin/main"; has "not on origin/main" "the refusal says why"
+eq "$(push_lines)" "0" "nothing was pushed for the commit that only a forged graph shows on main"
+eq "$("$real_git" -C "$obare" tag -l v0.12.13 | wc -l)" "0" "origin has no v0.12.13"
+og tag -d v0.12.13 >/dev/null 2>&1 || true
+rm -f "$own/.git/objects/info/commit-graph"; og branch -q -D feat/off
 
 # M2 of round 2: a registry that cannot be read is an error, never an empty list of repositories
 mv "$ctx/forks.tsv" "$ctx/forks.tsv.bak"
 run lsn-hooks.sh --check; want_rc 1 "--check with no forks.tsv fails (it used to say 0 and list nothing)"
 run lsn-hooks.sh; want_rc 1 "the installation with no forks.tsv fails"
 mv "$ctx/forks.tsv.bak" "$ctx/forks.tsv"
+
+# B5 of round 3: a missing or empty repos.tsv drops the STARTX repositories without a word: it is an error; an unreadable forks.tsv too
+mv "$ctx/repos.tsv" "$ctx/repos.tsv.bak"
+run lsn-hooks.sh --check; want_rc 1 "--check with no repos.tsv fails (it used to say 0 and drop the STARTX repositories)"
+run lsn-hooks.sh; want_rc 1 "the installation with no repos.tsv fails"
+printf '# name\trepo\tmain\tdirect\n' >"$ctx/repos.tsv"
+run lsn-hooks.sh --check; want_rc 1 "--check with a repos.tsv that has no row fails"
+mv "$ctx/repos.tsv.bak" "$ctx/repos.tsv"
+chmod 000 "$ctx/forks.tsv"
+if [[ -r "$ctx/forks.tsv" ]]; then pass "(running as a user that reads mode 000: the unreadable forks.tsv case is skipped)"; else
+  run lsn-hooks.sh --check; want_rc 1 "--check with an unreadable forks.tsv fails"
+fi
+chmod 644 "$ctx/forks.tsv"
 
 # M1: gpg.format is not ssh: no tag is made, and a reused OpenPGP tag is refused (throwaway GnuPG key in a private home)
 # GnuPG puts its agent sockets in the home when the path is short enough, else in /run/user/<uid>/gnupg: `gpgconf --kill` at the end stops that
@@ -267,7 +300,16 @@ og tag -a -m ft ft-tag devel
 run lsn-push.sh startx-context; want_rc 0 "push.followTags=true and an annotated local tag on the pushed commit: lsn-push.sh pushes devel and no tag"
 eq "$("$real_git" -C "$obare" tag -l ft-tag | wc -l)" "0" "the tag of the pushed commit did not go with it"
 og tag -d ft-tag >/dev/null
+og checkout -q -b feat/ft2 devel; commit "$own" ft2; og tag -a -m ft ft-tag2 HEAD
+run lsn-push.sh startx-context; want_rc 0 "push.followTags=true and an annotated local tag on a feature branch: lsn-push.sh pushes the branch and no tag"
+eq "$("$real_git" -C "$obare" tag -l ft-tag2 | wc -l)" "0" "the tag of the pushed feature branch did not go with it"
+og tag -d ft-tag2 >/dev/null; og checkout -q devel; og branch -q -D feat/ft2
 og config --unset push.followTags; og checkout -q main
+# every push of a script that sets the variable, or forces a branch, carries --no-follow-tags
+push_files=(); for f in "$here"/lsn-*.sh; do [[ "$f" == *-test.sh ]] || push_files+=("$f"); done
+n_push="$(grep -hE "push .*(LSN_PUSH_APPROVED=|force-with-lease)|(LSN_PUSH_APPROVED=|force-with-lease).* push " "${push_files[@]}" | grep -v -E "^[[:space:]]*#" | grep -c "git " || true)"
+n_nft="$(grep -hE "push .*(LSN_PUSH_APPROVED=|force-with-lease)|(LSN_PUSH_APPROVED=|force-with-lease).* push " "${push_files[@]}" | grep -v -E "^[[:space:]]*#" | grep "git " | grep -c -e "--no-follow-tags" || true)"
+[[ "$n_push" -gt 0 && "$n_push" == "$n_nft" ]] && pass "every push with a pair or a force carries --no-follow-tags ($n_nft of $n_push)" || bad "a push with a pair or a force has no --no-follow-tags ($n_nft of $n_push)"
 
 # S7: the origin URL in a refusal never shows its userinfo
 fg remote set-url origin 'https://someone:notasecret@github.com/other/repo.git'

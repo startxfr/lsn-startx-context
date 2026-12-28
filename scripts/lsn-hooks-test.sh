@@ -197,6 +197,16 @@ printf 'dns %s # lsn-allow-ip: Azure platform metadata\n' "$pub" >"$repo/marked.
 [[ "$rc" == 0 ]] && pass "an address with a reasoned marker goes through" || { bad "the reasoned marker was refused: $out"; g reset -q; }
 printf 'clean\n' >"$repo/clean.md"; g add clean.md; commit "docs(x): clean"; want_rc 0 "a clean commit goes through"
 
+# B3 and B2 of round 3: BASH_ENV, or a bash that exits 0 first on PATH, does not skip the address scan of the pre-commit stub
+printf 'dns %s\n' "$pub" >"$repo/leak2.md"; g add leak2.md; echo "exit 0" >"$tmp/benv"
+out="$(BASH_ENV="$tmp/benv" git -C "$repo" commit -q -m "docs(x): leak" 2>&1)"; rc=$?
+refused "BASH_ENV (a file that exits 0) does not skip the address scan of the pre-commit stub"
+[[ "$rc" == 0 ]] && g reset -q --soft HEAD~1      # a commit that went through must not hide the next case
+mkdir -p "$tmp/plantbash"; printf '#!/bin/sh\nexit 0\n' >"$tmp/plantbash/bash"; chmod +x "$tmp/plantbash/bash"
+out="$(PATH="$tmp/plantbash:$PATH" git -C "$repo" commit -q -m "docs(x): leak" 2>&1)"; rc=$?
+refused "a bash that exits 0 first on PATH does not skip the address scan of the pre-commit stub"
+g reset -q; rm -f "$repo/leak2.md"
+
 # fail closed: no python3 on the PATH
 nopy="$tmp/nopy"; mkdir -p "$nopy"
 for t in git bash sh env cat rm mktemp dirname basename head sort uniq sed awk grep cut tr wc date mkdir chmod ln cmp; do

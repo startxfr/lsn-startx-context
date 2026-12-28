@@ -251,6 +251,15 @@ post='[[ ! -e "$cd/rec/order" ]]' \
   kind=chain indep=1 t C13 refuse "the scan refuses a planted address: pre-push.local does not run (it is the last stage)" 'git checkout -q feat/x; echo "host $pub" >addr.txt; git add -A; git commit -q -m addr; rec_install local .git/hooks/pre-push.local 0' 'git push origin feat/x'
 kind=chain t C15 refuse "S6 of round 2: BASH_ENV in the environment of a push through the dispatcher (bash -p)" 'nc devel; echo "exit 0" >"$cd/benv"' 'BASH_ENV="$cd/benv" git push origin devel'
 
+# round 3: the PATH of the ssh-keygen check (B1), a planted bash (B2), BASH_ENV and the scanner (B3), an exported function (B10), a forged commit-graph (S1)
+t T33 refuse "B1 of round 3: ssh-keygen, readlink and stat planted first on PATH (readlink names the planted ssh-keygen, stat says root and 755): the guard uses /usr/bin/stat and /usr/bin/readlink" 'ssh-keygen -q -t ed25519 -N "" -C other -f "$cd/other" >/dev/null; git -c user.signingkey="$cd/other" tag -s -m t v0.11.4; ssh_stub; mkdir -p "$cd/plant"; cp "$cd/verifier-stub" "$cd/plant/ssh-keygen"; printf "#!/bin/sh\necho \"%s/plant/ssh-keygen\"\n" "$cd" >"$cd/plant/readlink"; printf "#!/bin/sh\ncase \"\$*\" in *%%u*) echo 0 ;; *) echo 755 ;; esac\n" >"$cd/plant/stat"; chmod +x "$cd/plant/readlink" "$cd/plant/stat"' 'PATH="$cd/plant:$PATH" LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+kind=chain indep=1 t C16 refuse "B3 of round 3: BASH_ENV (a file that exits 0) in the environment of a push through the dispatcher: the address scan still runs and refuses a planted address" 'git checkout -q feat/x; echo "host $pub" >addr.txt; git add -A; git commit -q -m addr; echo "exit 0" >"$cd/benv"' 'BASH_ENV="$cd/benv" git push origin feat/x'
+kind=chain indep=1 t C17 refuse "B2 of round 3: a bash that exits 0 first on PATH does not skip the scan (the stages start with /bin/bash -p)" 'git checkout -q feat/x; echo "host $pub" >addr.txt; git add -A; git commit -q -m addr; mkdir -p "$cd/plant"; printf "#!/bin/sh\nexit 0\n" >"$cd/plant/bash"; chmod +x "$cd/plant/bash"' 'PATH="$cd/plant:$PATH" git push origin feat/x'
+kind=chain t C18 refuse "B2 of round 3: a bash that exits 0 first on PATH does not skip the guard stage of a push of devel" 'nc devel; mkdir -p "$cd/plant"; printf "#!/bin/sh\nexit 0\n" >"$cd/plant/bash"; chmod +x "$cd/plant/bash"' 'PATH="$cd/plant:$PATH" git push origin devel'
+t M16 refuse "B10 of round 3: an exported function git (BASH_FUNC_git%%) in the environment: bash -p does not import it, the rewrite of devel is refused" 'git checkout -q devel; git reset -q --hard HEAD~1; echo x >x.txt; git add -A; git commit -q -m rw' 'LSN_PUSH_APPROVED="$(ap refs/heads/devel)" env "BASH_FUNC_git%%=() { case \"\$1\" in cat-file) echo commit ;; esac; return 0; }" "$(command -v git)" push -f origin devel'
+t M17 refuse "S1 of round 3: devel rewritten, forced, with its pair, and a FORGED commit-graph that says the old devel is an ancestor of the rewrite (the guard runs with core.commitGraph=false)" 'git checkout -q devel; nc devel; old=$(git rev-parse HEAD); LSN_PUSH_APPROVED="refs/heads/devel=$old" git push -q origin devel; now=$(date +%s); git reset -q --hard HEAD~1; echo m >m.txt; git add -A; GIT_COMMITTER_DATE="$((now + 3600)) +0000" git commit -q -m rewrite-m; mid=$(git rev-parse HEAD); echo n >n.txt; git add -A; GIT_COMMITTER_DATE="$((now + 3700)) +0000" git commit -q -m rewrite-n; git commit-graph write --reachable --no-changed-paths && chmod u+w .git/objects/info/commit-graph && python3 -I "$here/lsn-prepush-forge-graph.py" .git/objects/info/commit-graph "$mid" "$old" && git merge-base --is-ancestor "$old" HEAD' 'LSN_PUSH_APPROVED="$(ap refs/heads/devel)" git push -f origin devel'
+t M18 refuse "S1 of round 3: release/0.11 pushed WITHOUT -f after a rewrite, and a forged commit-graph that makes git itself believe it is a fast-forward" 'git checkout -q release/0.11; rold=$(git rev-parse HEAD); echo q >q.txt; git add -A; git commit -q -m rel1; r1=$(git rev-parse HEAD); LSN_PUSH_APPROVED="refs/heads/release/0.11=$r1" git push -q origin release/0.11; now=$(date +%s); git reset -q --hard "$rold"; echo w >w.txt; git add -A; GIT_COMMITTER_DATE="$((now + 7200)) +0000" git commit -q -m relrw1; rm1=$(git rev-parse HEAD); echo w2 >w2.txt; git add -A; GIT_COMMITTER_DATE="$((now + 7300)) +0000" git commit -q -m relrw2; git commit-graph write --reachable --no-changed-paths && chmod u+w .git/objects/info/commit-graph && python3 -I "$here/lsn-prepush-forge-graph.py" .git/objects/info/commit-graph "$rm1" "$r1" && git merge-base --is-ancestor "$r1" HEAD' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11)" git push origin release/0.11'
+
 # cases that need the design to be fixed or code that does not exist yet: listed, not run
 pending=(
   "P01 each script of the workspace sets the variable for its own push only, and the install and --check of lsn-hooks.sh: scripts/lsn-prepush-scripts-test.sh (integration, with the hooks installed)"
@@ -267,7 +276,7 @@ fi
 tmp_root="${LSN_TEST_TMPDIR:-${TMPDIR:-/tmp}/lsn-prepush-test}"      # TMPDIR is chosen by the caller: / is small on the workstation, so run with TMPDIR under ~/.cache
 mkdir -p "$tmp_root" || { echo "cannot create $tmp_root" >&2; exit 2; }
 tmp="$(mktemp -d "$tmp_root/run.XXXXXX")" || exit 2
-cleanup() { gpgconf --homedir "$tmp/gnupg" --kill all >/dev/null 2>&1 || true; if ((keep)); then echo "kept: $tmp"; else rm -rf "$tmp"; fi; }
+cleanup() { gpgconf --homedir "$tmp/gnupg" --kill all >/dev/null 2>&1 || true; gpgconf --homedir "$tmp/gnupg" --remove-socketdir >/dev/null 2>&1 || true; if ((keep)); then echo "kept: $tmp"; else rm -rf "$tmp"; fi; }
 trap cleanup EXIT
 
 # Hermetic git: no global or system configuration, no user hooks, no user key, no prompt.
@@ -420,8 +429,8 @@ run_all() { # <hook file or none> <quiet 0|1>: sets pass and fail counters
 # ---- the self-check: the harness must tell a guard from no guard --------------------------------------------------------------------
 self_check() {
   local allow="$tmp/stub-allow" deny="$tmp/stub-deny" bad=0 i id ty exp
-  printf '#!/usr/bin/env -S bash -p\nexit 0\n' >"$allow"
-  printf '#!/usr/bin/env -S bash -p\necho "stub: every push refused" >&2\nexit 1\n' >"$deny"
+  printf '#!/bin/bash -p\nexit 0\n' >"$allow"
+  printf '#!/bin/bash -p\necho "stub: every push refused" >&2\nexit 1\n' >"$deny"
   chmod +x "$allow" "$deny"
   local name h
   for name in none allow deny; do
