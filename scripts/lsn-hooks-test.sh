@@ -125,6 +125,17 @@ refused "an installation that cannot write its files"
 [[ -z "$(find "$hooks4" -name '*.new.*' -o -name '*.src.*' 2>/dev/null)" ]] && pass "no temporary file is left behind" || bad "temporary files were left behind"
 chmod 755 "$hooks4/lsn"
 
+# a foreign hook that cannot be copied to its .local name stops the installation before anything is replaced
+ws6="$tmp/ws6"; repo6="$ws6/lsn-startx-context"; git init -q -b devel "$repo6"; hooks6="$(git -C "$repo6" rev-parse --path-format=absolute --git-path hooks)"
+printf '#!/bin/sh\necho foreign-push\n' >"$hooks6/pre-push"; chmod 0311 "$hooks6/pre-push"
+out="$(LSN_WORKSPACE="$ws6" "$here/lsn-hooks.sh" startx-context 2>&1)"; rc=$?
+if [[ "$(id -u)" == 0 ]]; then pass "(skipped as root: a mode 0311 hook can still be read)"; else
+  refused "an installation that cannot copy the foreign pre-push hook"
+  [[ ! -e "$hooks6/pre-push.local" && ! -e "$hooks6/pre-commit" ]] && pass "nothing was moved and no pre-commit hook was installed" || bad "files were changed by an installation that failed"
+  [[ ! -e "$hooks6/lsn/pre-push-refs.sh" ]] && pass "no stage was put in place" || bad "a stage was put in place by an installation that failed"
+fi
+chmod 755 "$hooks6/pre-push"
+
 # CDPATH does not move the stubs: a commit through the installed pre-commit stub works with CDPATH=.
 echo clean >"$repo/cdpath.md"; g add cdpath.md
 out="$(cd "$repo" && CDPATH=. git commit -q -m "docs(x): clean" 2>&1)"; rc=$?
