@@ -8,7 +8,9 @@
 # Fail closed: a missing scanner or python3, or a scan that cannot run, refuses the push. Deleting a ref is not scanned.
 # Never bypass it with --no-verify (rule R10). Output names file:line, never the value.
 set -uo pipefail
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# the folder of this stage comes from its own path, with no dirname and no cd (a dirname earlier on PATH or a CDPATH cannot move it)
+case "${BASH_SOURCE[0]}" in */*) here="${BASH_SOURCE[0]%/*}" ;; *) here="." ;; esac
+case "$here" in /*) ;; *) here="$PWD/$here" ;; esac
 scanner="$here/lsn-scan-diff.sh"; [[ -x "$scanner" ]] || scanner="$here/../lsn-scan-diff.sh"
 top="$(git rev-parse --show-toplevel 2>/dev/null || git rev-parse --absolute-git-dir)" || exit 1
 name="$(basename "$top")"

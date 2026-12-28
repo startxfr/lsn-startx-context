@@ -4,9 +4,10 @@
 # them over (the remote name and URL as $1 and $2, and on stdin one line per ref: <local ref> <local sha> <remote ref> <remote sha>), never the
 # text of a command. One failed rule refuses the whole push: nothing moves.
 #
-#  1. The remote `upstream`, or a URL one of whose path or host tokens is an upstream organisation (case-insensitive, https, ssh://,
-#     scp-like git@host:org/repo, git://, with or without .git, percent-decoded): refused for every ref.
-#  2. A protected ref is refs/heads/release/*, main, master, devel and every refs/tags/*. A feature branch is not touched by this stage.
+#  1. The remote `upstream`, or a URL one of whose tokens is an upstream organisation (case-insensitive, https, ssh://, scp-like
+#     git@host:org/repo, git://, with or without .git, percent-decoded once): refused for every ref. The URL is cut at every character that is
+#     not a-z, 0-9, dot, dash or underscore; a URL with a backslash, a byte outside printable ASCII, or a % left after one decoding is refused.
+#  2. A protected ref is refs/heads/release/*, main, master, devel, stable and every refs/tags/*. A feature branch is not touched by this stage.
 #  3. A protected ref is updated only when LSN_PUSH_APPROVED lists the REMOTE ref (the destination, an exact string) with the exact local sha.
 #     LSN_PUSH_APPROVED is "<ref>=<40 hex> <ref>=<40 hex> ..." on the command line of one push. Strict: every token must be
 #     refs/(heads|tags)/<name>=<40 hex> separated by single spaces, two pairs for one ref are refused, and anything else refuses the whole push,
@@ -15,12 +16,29 @@
 #  5. main, master, devel and release/* are fast-forward only, always, with or without the variable: the remote sha must be known locally and an
 #     ancestor of the local sha.
 #  6. A tag is created, never updated: a tag that the remote already has is refused. The local object must be an annotated tag object that
-#     points straight to a commit and whose SSH signature verifies against the allowed signers file of the git configuration (gpg.format ssh,
-#     gpg.ssh.allowedSignersFile set, existing and not empty). The sha of a tag pair is that of the tag object.
-#  7. Fail closed: an unparsable line, a missing tool, a failed check for any reason refuses the push. All of stdin is read before any decision.
+#     points straight to a commit, whose `tag <name>` header is the name of the ref, and whose signature is an SSH signature (every armour line
+#     of the object is the SSH one: a PGP or X.509 tag is refused) that verifies against the allowed signers file of the git configuration
+#     (gpg.format ssh, gpg.ssh.allowedSignersFile an absolute path, existing and not empty), with the verifier programs pinned. The sha of a tag
+#     pair is that of the tag object.
+#  7. Fail closed: an unparsable line, a missing tool, a failed check for any reason refuses the push. All of stdin is read before any decision,
+#     and a failure of that read refuses the push (also when this stage runs alone, without the dispatcher).
+#  8. The objects are judged as they are sent: replace refs and grafts are switched off (a graft file in the repository refuses the push), and
+#     the -c / --config-env settings of the push (GIT_CONFIG_PARAMETERS, GIT_CONFIG_COUNT) are not read.
 # The variable is not a secret: a session can set it. This stage catches a mistake and is not a boundary; the boundary is the server (ADR-0030).
 # The messages name the ref and the rule, never the value of the variable. Never bypass it with --no-verify (rule R10).
 set -euo pipefail
+# A closed standard input is refused before anything else: a command substitution would hand the closed descriptor 0 to its own pipe, and the
+# read below would wait for itself for ever.
+{ : 9<&0; } 2>/dev/null || { printf '\n[lsn] push refused: standard input is closed\n' >&2; exit 1; }
+# A graft file named in the environment of the push is refused (the value /dev/null, which the scripts of the workspace set, is let through).
+if [[ -n "${GIT_GRAFT_FILE:-}" && "${GIT_GRAFT_FILE:-}" != /dev/null ]]; then
+  printf '\n[lsn] push refused: GIT_GRAFT_FILE is set: the history that git would send is not the one that the checks see\n' >&2; exit 1
+fi
+# The approval is copied out of the environment at once, so that no git or ssh-keygen that this stage runs ever sees it.
+approved_raw="${LSN_PUSH_APPROVED:-}"
+unset LSN_PUSH_APPROVED                      # no git or ssh-keygen that this stage runs sees the variable
+export LC_ALL=C GIT_NO_REPLACE_OBJECTS=1
+unset GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_GRAFT_FILE
 
 # The upstream organisations: the same list as LSN_UPSTREAM_ORGS in scripts/lib.sh (scripts/lsn-upstream-orgs-test.sh checks that they agree).
 upstream_orgs=(suitenumerique suiteterritoriale gristlabs)
@@ -31,21 +49,35 @@ refuse() { printf '\n[lsn] push refused in %s: %s\n' "$name" "$1" >&2; exit 1; }
 
 remote_name="${1:-}"
 remote_url="${2:-}"
-# All of stdin first (D7). The sentinel keeps the trailing newlines out of the way; a push without any ref sends nothing.
-stdin_all="$(cat; printf x)"
+# All of stdin first (D7). The sentinel keeps the trailing newlines out of the way; a push without any ref sends nothing. A failed read (no cat, a
+# closed or unreadable stdin) refuses the push: the status is that of cat, and the sentinel must be there before it is stripped.
+stdin_all="$(cat && printf x)" || refuse "standard input could not be read"
+[[ "${stdin_all: -1}" == x ]] || refuse "standard input could not be read"
 stdin_all="${stdin_all%x}"
+# A graft file would change what the history looks like to the checks below.
+graft_file="$(git rev-parse --path-format=absolute --git-path info/grafts 2>/dev/null)" || refuse "the git directory could not be read"
+[[ ! -e "$graft_file" ]] || refuse "this repository has a graft file (info/grafts): the history that git would send is not the one that the checks see"
+export GIT_GRAFT_FILE=/dev/null
 
 zero="0000000000000000000000000000000000000000"
 sha_re='^[0-9a-f]{40}$'
 
 # ---- 1. the remote ------------------------------------------------------------------------------------------------------------------
-url_names_upstream_org() { # <url>: any token of the decoded URL is an upstream organisation
-  local u="$1" dec tok o
+printable_re='^[ -~]*$'
+url_names_upstream_org() { # <url>: 0 = refuse (names an upstream organisation, or cannot be read with certainty), 1 = no upstream organisation
+  local u="$1" dec="" rest ch tok o
   local -a toks
-  dec="$(printf '%s' "$u" | sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')" || return 0     # cannot decode: take it as upstream
-  dec="$(printf '%b' "$dec")" || return 0
+  [[ "$u" =~ $printable_re && "$u" != *\\* ]] || return 0              # a backslash or a byte outside printable ASCII: not read, refused
+  rest="$u"
+  while [[ "$rest" == *%* ]]; do                                        # %XX decoded once, without printf %b (it reads \c and \x in the URL)
+    dec+="${rest%%\%*}"; rest="${rest#*%}"
+    [[ "$rest" =~ ^([0-9A-Fa-f]{2})(.*)$ ]] || return 0
+    printf -v ch "\\x${BASH_REMATCH[1]}"; dec+="$ch"; rest="${BASH_REMATCH[2]}"
+  done
+  dec+="$rest"
+  [[ "$dec" =~ $printable_re && "$dec" != *\\* && "$dec" != *%* ]] || return 0   # a % left (double encoding), or a decoded control or non-ASCII byte
   dec="${dec,,}"
-  IFS=$'/:@ \t\n' read -r -d '' -a toks <<<"$dec" || true
+  read -r -a toks <<<"${dec//[^a-z0-9._-]/ }" || true                   # every character outside [a-z0-9._-] cuts a token (/ : @ quotes, ext::)
   for tok in "${toks[@]}"; do
     tok="${tok%.git}"
     [[ -n "$tok" ]] || continue
@@ -57,20 +89,20 @@ url_names_upstream_org() { # <url>: any token of the decoded URL is an upstream 
 }
 [[ "${remote_name,,}" != "upstream" ]] || refuse "the remote is 'upstream': a push to the upstream repository is forbidden"
 if url_names_upstream_org "$remote_url"; then
-  refuse "the URL of the remote names an upstream organisation: a push to it is forbidden"
+  refuse "the URL of the remote names an upstream organisation, or holds a character that this guard does not read: a push to it is forbidden"
 fi
 
 # ---- the approvals (D1) ------------------------------------------------------------------------------------------------------------
 declare -A approved=()
-if [[ -n "${LSN_PUSH_APPROVED:-}" ]]; then
+if [[ -n "$approved_raw" ]]; then
   tok_re='refs/(heads|tags)/[^[:space:]=]+=[0-9a-f]{40}'
   all_re="^${tok_re}( ${tok_re})*\$"
-  [[ "$LSN_PUSH_APPROVED" =~ $all_re ]] || refuse "LSN_PUSH_APPROVED is not a list of <full ref>=<40 hex> pairs separated by single spaces"
-  IFS=' ' read -r -a pairs <<<"$LSN_PUSH_APPROVED"
+  [[ "$approved_raw" =~ $all_re ]] || refuse "LSN_PUSH_APPROVED is not a list of <full ref>=<40 hex> pairs separated by single spaces"
+  IFS=' ' read -r -a pairs <<<"$approved_raw"
   for p in "${pairs[@]}"; do
     pref="${p%%=*}"; psha="${p#*=}"
     [[ "$psha" =~ $sha_re ]] || refuse "LSN_PUSH_APPROVED holds a sha that is not 40 hex digits"
-    [[ -z "${approved[$pref]+x}" ]] || refuse "LSN_PUSH_APPROVED holds two pairs for $pref"
+    [[ -z "${approved[$pref]+x}" ]] || refuse "LSN_PUSH_APPROVED holds two pairs for one ref"
     approved[$pref]="$psha"
   done
 fi
@@ -89,13 +121,17 @@ done <<<"$stdin_all"
 protected() { # <remote ref>
   local r="${1,,}"
   case "$r" in
-    refs/heads/release/* | refs/heads/main | refs/heads/master | refs/heads/devel | refs/tags/*) return 0 ;;
+    refs/heads/release/* | refs/heads/main | refs/heads/master | refs/heads/devel | refs/heads/stable | refs/tags/*) return 0 ;;
   esac
   return 1
 }
 
-verify_tag() { # <tag object sha> (rule 6)
-  local obj="$1" fmt signers kind peeled direct hdr
+# The ssh-keygen that verifies the signature: resolved once to an absolute path (PATH picks it here and nowhere later), and refused when absent.
+ssh_keygen="$(command -v ssh-keygen 2>/dev/null || true)"
+
+verify_tag() { # <tag object sha> <tag name> (rule 6)
+  local obj="$1" want="$2" fmt signers kind peeled direct hdr tagname line armour=0
+  [[ "$ssh_keygen" == /* && -x "$ssh_keygen" ]] || return 1
   kind="$(git cat-file -t "$obj" 2>/dev/null)" || return 1
   [[ "$kind" == tag ]] || return 1
   peeled="$(git cat-file -t "$obj^{}" 2>/dev/null)" || return 1
@@ -103,11 +139,23 @@ verify_tag() { # <tag object sha> (rule 6)
   hdr="$(git cat-file tag "$obj" 2>/dev/null)" || return 1
   direct="$(awk '/^type /{print $2; exit} /^$/{exit}' <<<"$hdr")"
   [[ "$direct" == commit ]] || return 1
+  # the name inside the object is the name of the ref: an old signed object cannot be replayed under a new name
+  tagname="$(awk '/^tag /{print substr($0, 5); exit} /^$/{exit}' <<<"$hdr")"
+  [[ -n "$tagname" && "$tagname" == "$want" ]] || return 1
+  # git verify-tag takes the verifier from the armour of the object, not from gpg.format: every armour line must be the SSH one
+  while IFS= read -r line; do
+    if [[ "$line" == "-----BEGIN "* ]]; then
+      [[ "$line" == "-----BEGIN SSH SIGNATURE-----" ]] || return 1
+      armour=1
+    fi
+  done <<<"$hdr"
+  ((armour)) || return 1
   fmt="$(git config --get gpg.format 2>/dev/null || true)"
   [[ "$fmt" == ssh ]] || return 1
   signers="$(git config --type=path --get gpg.ssh.allowedSignersFile 2>/dev/null || true)"
-  [[ -n "$signers" && -f "$signers" && -s "$signers" ]] || return 1
-  git verify-tag "$obj" >/dev/null 2>&1
+  [[ "$signers" == /* && -f "$signers" && -s "$signers" ]] || return 1       # absolute: a relative path would resolve to committed content
+  git -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$signers" -c gpg.ssh.program="$ssh_keygen" \
+    -c gpg.program=false -c gpg.openpgp.program=false -c gpg.x509.program=false verify-tag "$obj" >/dev/null 2>&1
 }
 
 i=0
@@ -118,12 +166,12 @@ while ((i < ${#r_ref[@]})); do
   # 4. deletion
   [[ "$lsha" != "$zero" ]] || refuse "$rref is protected: a deletion of it is always refused"
   # 3. approval: the remote ref, exact, and the exact local sha
-  [[ "${approved[$rref]:-}" == "$lsha" ]] || refuse "$rref is protected and this push has no approval for it with this commit (LSN_PUSH_APPROVED, set by the lsn-* scripts)"
-  case "$rref" in
+  [[ "${approved[$rref]:-}" == "$lsha" ]] || refuse "$rref is protected and this push has no approval for it with this commit: use scripts/lsn-push.sh, lsn-sync.sh or lsn-promote.sh, and never set the approval by hand"
+  case "${rref,,}" in
     refs/tags/*)
       # 6. a tag is created, never updated; an annotated, signed object that points to a commit
       [[ "$rsha" == "$zero" ]] || refuse "$rref already exists on the remote: a published tag is never updated"
-      verify_tag "$lsha" || refuse "$rref is not a signed annotated tag that points to a commit, or its signature does not verify against the allowed signers"
+      verify_tag "$lsha" "${rref#refs/tags/}" || refuse "$rref is not an annotated tag of that name, SSH-signed, that points to a commit, with a signature that verifies against the allowed signers"
       ;;
     *)
       # 5. fast-forward only

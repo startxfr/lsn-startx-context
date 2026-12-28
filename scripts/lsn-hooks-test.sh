@@ -59,6 +59,77 @@ want_rc 1 "a foreign pre-push next to a pre-push.local stops the installation"; 
 [[ -x "$hooks2/pre-commit" && ! -e "$hooks2/pre-commit.local" ]] && pass "the foreign pre-commit was NOT moved (no half installation)" || bad "the pre-commit hook was moved although the installation stopped"
 [[ ! -e "$hooks2/lsn" ]] && pass "nothing was installed" || bad "files were installed although the installation stopped"
 
+# --check pins every executable bit (a missing -x test in up_to_date must be caught by one of these)
+for f in pre-commit pre-push lsn/pre-commit-secrets.sh lsn/pre-push-scan.sh lsn/pre-push-refs.sh lsn/lsn-scan-diff.sh; do
+  chmod a-x "$hooks/$f"; inst --check; want_rc 1 "$f not executable is reported by --check"
+  inst >/dev/null; inst --check; want_rc 0 "and repaired by a new installation ($f)"
+done
+
+# --check reads the worktrees that it cannot reach: moved, odd names, per-worktree hooks path, a failed listing (M6)
+g config extensions.worktreeConfig true
+g worktree add -q "$tmp/wt-moved" -b wt-moved >/dev/null 2>&1
+git -C "$tmp/wt-moved" config --worktree core.hooksPath /dev/null
+inst --check; want_rc 1 "a per-worktree hooks path (config.worktree) is reported"; has "the hooks path is set in" "the report names the configuration file"
+mv "$tmp/wt-moved" "$tmp/wt-moved-away"
+inst --check; want_rc 1 "a worktree that was moved with mv is still reported (git still runs in it)"; has "missing or was moved" "the report says that the worktree was moved"
+rm -rf "$tmp/wt-moved-away"; g worktree prune
+inst --check; want_rc 0 "after the worktree is pruned the check is happy again"
+g worktree add -q "$tmp/wt-plain" -b wt-plain >/dev/null 2>&1
+mv "$tmp/wt-plain" "$tmp/wt-plain-away"
+inst --check; want_rc 1 "a moved worktree with no hooks path of its own is still reported"; has "missing or was moved" "the report says that the worktree was moved"
+rm -rf "$tmp/wt-plain-away"; g worktree prune
+inst --check; want_rc 0 "and the check is happy once it is pruned"
+g worktree add -q "$tmp/wt with space " -b wt-space >/dev/null 2>&1
+git -C "$tmp/wt with space " config --worktree core.hooksPath /dev/null
+inst --check; want_rc 1 "a worktree whose path ends with a space and has a hooks path is reported"
+g worktree remove --force "$tmp/wt with space "
+nl_path="$tmp/wt"$'\n'"newline"
+g worktree add -q "$nl_path" -b wt-nl >/dev/null 2>&1
+git -C "$nl_path" config --worktree core.hooksPath /dev/null
+inst --check; want_rc 1 "a worktree whose path holds a newline and has a hooks path is reported"
+g worktree remove --force "$nl_path"
+g config --unset extensions.worktreeConfig
+inst --check; want_rc 0 "all worktrees gone: the check passes"
+mkdir -p "$tmp/failgit"
+printf '#!/usr/bin/env bash\nfor a in "$@"; do [[ "$a" == worktree ]] && exit 1; done\nexec %s "$@"\n' "$(command -v git)" >"$tmp/failgit/git"; chmod +x "$tmp/failgit/git"
+out="$(PATH="$tmp/failgit:$PATH" LSN_WORKSPACE="$ws" "$here/lsn-hooks.sh" --check startx-context 2>&1)"; rc=$?
+want_rc 1 "a failed git worktree list is reported, never skipped"; has "cannot be listed" "the report says that the worktrees cannot be listed"
+
+# a clone whose .git is a file (--separate-git-dir) is checked and installed, not skipped as "not cloned"
+ws3="$tmp/ws3"; repo3="$ws3/lsn-startx-context"; mkdir -p "$ws3"
+git init -q -b devel --separate-git-dir "$tmp/gitdir3" "$repo3"
+out="$(LSN_WORKSPACE="$ws3" "$here/lsn-hooks.sh" --check startx-context 2>&1)"; rc=$?
+want_rc 1 "a clone whose .git is a file is checked (not installed yet)"; hasnt "not cloned" "it is not reported as not cloned"
+out="$(LSN_WORKSPACE="$ws3" "$here/lsn-hooks.sh" startx-context 2>&1)"; rc=$?
+want_rc 0 "the hooks are installed in a clone whose .git is a file"
+out="$(LSN_WORKSPACE="$ws3" "$here/lsn-hooks.sh" --check startx-context 2>&1)"; rc=$?
+want_rc 0 "and the check passes"
+git -C "$repo3" config core.hooksPath /dev/null
+out="$(LSN_WORKSPACE="$ws3" "$here/lsn-hooks.sh" --check startx-context 2>&1)"; rc=$?
+want_rc 1 "a hooks path in a clone whose .git is a file is reported"
+git -C "$repo3" config --unset core.hooksPath
+
+# a directory that is not a git repository is reported, not skipped
+ws5="$tmp/ws5"; mkdir -p "$ws5/lsn-startx-context"
+out="$(LSN_WORKSPACE="$ws5" "$here/lsn-hooks.sh" --check startx-context 2>&1)"; rc=$?
+want_rc 1 "a registered folder that is not a git repository is reported"
+
+# the installation is atomic: a failure while writing leaves the foreign hooks exactly where they were (S4)
+ws4="$tmp/ws4"; repo4="$ws4/lsn-startx-context"; git init -q -b devel "$repo4"; hooks4="$(git -C "$repo4" rev-parse --path-format=absolute --git-path hooks)"
+printf '#!/bin/sh\necho foreign-push\n' >"$hooks4/pre-push"; printf '#!/bin/sh\necho foreign-commit\n' >"$hooks4/pre-commit"; chmod +x "$hooks4/pre-push" "$hooks4/pre-commit"
+mkdir -p "$hooks4/lsn"; chmod 555 "$hooks4/lsn"
+out="$(LSN_WORKSPACE="$ws4" "$here/lsn-hooks.sh" startx-context 2>&1)"; rc=$?
+refused "an installation that cannot write its files"
+[[ "$("$hooks4/pre-push")" == foreign-push && "$("$hooks4/pre-commit")" == foreign-commit ]] && pass "the foreign hooks are still in place" || bad "a foreign hook was changed by an installation that failed"
+[[ ! -e "$hooks4/pre-push.local" && ! -e "$hooks4/pre-commit.local" ]] && pass "and nothing was moved to .local" || bad "a .local file was made by an installation that failed"
+[[ -z "$(find "$hooks4" -name '*.new.*' -o -name '*.src.*' 2>/dev/null)" ]] && pass "no temporary file is left behind" || bad "temporary files were left behind"
+chmod 755 "$hooks4/lsn"
+
+# CDPATH does not move the stubs: a commit through the installed pre-commit stub works with CDPATH=.
+echo clean >"$repo/cdpath.md"; g add cdpath.md
+out="$(cd "$repo" && CDPATH=. git commit -q -m "docs(x): clean" 2>&1)"; rc=$?
+want_rc 0 "a clean commit goes through the pre-commit stub with CDPATH=."
+
 # --- pre-commit, by hand ------------------------------------------------------------------------------
 commit() { out="$(git -C "$repo" commit -q -m "$1" 2>&1)"; rc=$?; }
 printf 'dns %s\n' "$pub" >"$repo/leak.md"; g add leak.md; head0="$(g rev-parse HEAD)"

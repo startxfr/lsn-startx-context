@@ -13,7 +13,9 @@ set -uo pipefail
 
 # Installed copy: .git/hooks/lsn/{pre-commit-secrets.sh,gitleaks.toml}, independent of the
 # branch checked out in lsn-startx-context. Run from lsn-startx-context: ../../.gitleaks.toml.
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# the folder of this stage comes from its own path, with no dirname and no cd (a dirname earlier on PATH or a CDPATH cannot move it)
+case "${BASH_SOURCE[0]}" in */*) here="${BASH_SOURCE[0]%/*}" ;; *) here="." ;; esac
+case "$here" in /*) ;; *) here="$PWD/$here" ;; esac
 config="$here/gitleaks.toml"
 [[ -f "$config" ]] || config="$here/../../.gitleaks.toml"
 top="$(git rev-parse --show-toplevel)" || exit 1
