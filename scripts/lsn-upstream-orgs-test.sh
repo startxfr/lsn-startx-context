@@ -16,7 +16,7 @@ hasnt() { grep -qF -- "$1" <<<"$out" && bad "$2 (found \"$1\")" || pass "$2"; }
 
 # --- the list of lib.sh ------------------------------------------------------------------------------
 is_org() { (source "$here/lib.sh"; lsn_is_upstream_org "$1"); }
-for o in suitenumerique suiteterritoriale gristlabs; do is_org "$o" && pass "$o is an upstream organisation" || bad "$o is not in the list"; done
+for o in suitenumerique suiteterritoriale gristlabs numerique-gouv; do is_org "$o" && pass "$o is an upstream organisation" || bad "$o is not in the list"; done
 for o in startxfr acme gristlabs-fork xgristlabs Gristlabs ""; do is_org "$o" && bad "'$o' must not be an upstream organisation" || pass "'$o' is not an upstream organisation"; done
 
 # --- the pre-push guard embeds the same list (it runs from .git/hooks/lsn, where lib.sh is not) -------------------------------------

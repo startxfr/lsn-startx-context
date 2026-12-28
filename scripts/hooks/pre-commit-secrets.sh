@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/usr/bin/env -S bash -p
 # Git pre-commit check: refuse a commit whose staged changes contain a secret (ADR-0018).
 # Installed as .git/hooks/pre-commit in every workspace repository by scripts/lsn-hooks.sh.
 # Can also be run by hand from inside a repository, to check what is staged.

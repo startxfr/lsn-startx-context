@@ -53,11 +53,19 @@ hooks_path_problem() {
   local dir="$1" common listing wt hp got want rec cfg rc
   common="$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || { echo "the git directory of $dir cannot be read"; return 0; }
   want="$common/hooks"
-  for cfg in "$common/config.worktree" "$common"/worktrees/*/config.worktree; do
-    [[ -f "$cfg" ]] || continue
+  for cfg in "$common/config" "$common/config.worktree" "$common"/worktrees/*/config.worktree; do
+    [[ -e "$cfg" ]] || continue
+    [[ -r "$cfg" ]] || { echo "the configuration file $cfg cannot be read"; continue; }
     rc=0; hp="$(git config --file "$cfg" --includes --get core.hooksPath 2>/dev/null)" || rc=$?
     case $rc in
-      0) echo "the hooks path is set in $cfg" ;;
+      0) [[ "$cfg" == "$common/config" ]] || echo "the hooks path is set in $cfg" ;;
+      1) ;;
+      *) echo "the configuration file $cfg cannot be read" ;;
+    esac
+    # an include or an includeIf in a repository file can set the hooks path later (an onbranch condition follows the branch): it is not a check
+    rc=0; git config --file "$cfg" --no-includes --get-regexp '^include' >/dev/null 2>&1 || rc=$?
+    case $rc in
+      0) echo "the file $cfg has an include or includeIf: a hooks path can come from it after this check, which cannot be checked" ;;
       1) ;;
       *) echo "the configuration file $cfg cannot be read" ;;
     esac
@@ -69,6 +77,10 @@ hooks_path_problem() {
       wt="${rec#worktree }"
       if [[ ! -d "$wt" ]]; then
         echo "the worktree $wt is missing or was moved: it cannot be checked (git worktree prune, or git worktree repair)"
+        continue
+      fi
+      if [[ "$(git -C "$wt" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)" != "$common" ]]; then
+        echo "the folder $wt is not that worktree (the old path of a prunable entry holds something else): it cannot be checked"
         continue
       fi
       hp="$(git -C "$wt" config --get core.hooksPath 2>/dev/null || true)"
@@ -96,7 +108,13 @@ while read -r name; do
     continue
   fi
   if ! git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
-    lsn_warn "$name: $dir is not a git repository (not checked)"
+    lsn_warn "$name: $dir is not a git repository, or its configuration cannot be read (not checked)"
+    missing=1
+    continue
+  fi
+  # the folder must be the top of its own clone: a plain folder inside another repository would be written into the hooks of the parent
+  if [[ "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || true)" != "$(cd "$dir" && pwd -P)" ]]; then
+    lsn_warn "$name: $dir is not the top of a clone (it is inside another repository, or bare): not checked, nothing installed"
     missing=1
     continue
   fi
@@ -118,7 +136,7 @@ while read -r name; do
   push_hook="$hooks/pre-push"
   # every check first, then every write: a refusal must leave the repository as it was (never one hook moved, the other not)
   for h in "$hook" "$push_hook"; do
-    if [[ -e "$h" ]] && ! grep -qF "$marker" "$h" && [[ -e "$h.local" ]]; then
+    if [[ -e "$h" ]] && ! grep -qF "$marker" "$h" && [[ -e "$h.local" ]] && ! cmp -s "$h" "$h.local"; then
       lsn_die "$name: both $h and $h.local exist; merge them by hand first (nothing was changed)"
     fi
   done
@@ -154,7 +172,8 @@ EOF
   stage_file "$src_dispatch" "$push_hook" 0755
   for h in "$hook" "$push_hook"; do
     if [[ -e "$h" ]] && ! grep -qF "$marker" "$h"; then
-      cp -p "$h" "$h.local" || lsn_die "$name: cannot keep the existing $(basename "$h") hook as $(basename "$h").local (nothing was replaced)"
+      # a byte-identical .local (an installation that stopped half way) is the copy already: nothing to do
+      [[ -e "$h.local" ]] || cp -p "$h" "$h.local" || lsn_die "$name: cannot keep the existing $(basename "$h") hook as $(basename "$h").local (nothing was replaced)"
       lsn_info "$name: existing $(basename "$h") hook kept as $(basename "$h").local"
     fi
   done

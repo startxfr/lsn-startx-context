@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/usr/bin/env -S bash -p
 # Pre-push guard for the protected refs of a workspace repository (ADR-0030). A stage of the pre-push chain, run before the address and key id
 # scan (ADR-0018): installed as .git/hooks/lsn/pre-push-refs.sh by scripts/lsn-hooks.sh. It judges the REFS that the push updates, as git hands
 # them over (the remote name and URL as $1 and $2, and on stdin one line per ref: <local ref> <local sha> <remote ref> <remote sha>), never the
@@ -37,11 +37,15 @@ fi
 # The approval is copied out of the environment at once, so that no git or ssh-keygen that this stage runs ever sees it.
 approved_raw="${LSN_PUSH_APPROVED:-}"
 unset LSN_PUSH_APPROVED                      # no git or ssh-keygen that this stage runs sees the variable
+# `bash -p` (the shebang) ignores BASH_ENV and SHELLOPTS. Nothing of the configuration of the push is read: -c, --config-env and GIT_CONFIG_*
+# (GIT_CONFIG makes `git config --get` read another file), and the commit-graph is not used (a forged one can say that any commit is an
+# ancestor of another): the commands of this stage run with core.commitGraph=false.
 export LC_ALL=C GIT_NO_REPLACE_OBJECTS=1
-unset GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_GRAFT_FILE
+unset GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_GRAFT_FILE
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.commitGraph GIT_CONFIG_VALUE_0=false
 
 # The upstream organisations: the same list as LSN_UPSTREAM_ORGS in scripts/lib.sh (scripts/lsn-upstream-orgs-test.sh checks that they agree).
-upstream_orgs=(suitenumerique suiteterritoriale gristlabs)
+upstream_orgs=(suitenumerique suiteterritoriale gristlabs numerique-gouv)
 
 top="$(git rev-parse --show-toplevel 2>/dev/null || git rev-parse --absolute-git-dir 2>/dev/null || echo "?")"
 name="$(basename "$top")"
@@ -67,6 +71,7 @@ printable_re='^[ -~]*$'
 url_names_upstream_org() { # <url>: 0 = refuse (names an upstream organisation, or cannot be read with certainty), 1 = no upstream organisation
   local u="$1" dec="" rest ch tok o
   local -a toks
+  ((${#u} <= 2048)) || return 0                                          # a URL of more than 2048 bytes: not read, refused
   [[ "$u" =~ $printable_re && "$u" != *\\* ]] || return 0              # a backslash or a byte outside printable ASCII: not read, refused
   rest="$u"
   while [[ "$rest" == *%* ]]; do                                        # %XX decoded once, without printf %b (it reads \c and \x in the URL)
@@ -127,11 +132,25 @@ protected() { # <remote ref>
 }
 
 # The ssh-keygen that verifies the signature: resolved once to an absolute path (PATH picks it here and nowhere later), and refused when absent.
-ssh_keygen="$(command -v ssh-keygen 2>/dev/null || true)"
+ssh_keygen=""
+# Only a root-owned ssh-keygen in a root-owned folder that nobody else can write is used: a planted one on PATH cannot beat rule 6.
+not_group_or_world_writable() { # <path>
+  local m
+  m="$(stat -c %a -- "$1" 2>/dev/null)" || return 1
+  (((8#$m & 8#022) == 0))
+}
+for cand in /usr/bin/ssh-keygen /bin/ssh-keygen /usr/local/bin/ssh-keygen "$(command -v ssh-keygen 2>/dev/null || true)"; do
+  [[ "$cand" == /* && -x "$cand" ]] || continue
+  real="$(readlink -f -- "$cand" 2>/dev/null)" || continue
+  dir="${real%/*}"
+  [[ "$(stat -c %u -- "$real" 2>/dev/null)" == 0 && "$(stat -c %u -- "$dir" 2>/dev/null)" == 0 ]] || continue
+  not_group_or_world_writable "$real" && not_group_or_world_writable "$dir" || continue
+  ssh_keygen="$real"; break
+done
 
 verify_tag() { # <tag object sha> <tag name> (rule 6)
   local obj="$1" want="$2" fmt signers kind peeled direct hdr tagname line armour=0
-  [[ "$ssh_keygen" == /* && -x "$ssh_keygen" ]] || return 1
+  [[ -n "$ssh_keygen" ]] || return 1
   kind="$(git cat-file -t "$obj" 2>/dev/null)" || return 1
   [[ "$kind" == tag ]] || return 1
   peeled="$(git cat-file -t "$obj^{}" 2>/dev/null)" || return 1

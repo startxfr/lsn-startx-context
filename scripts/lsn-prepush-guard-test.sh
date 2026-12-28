@@ -23,7 +23,7 @@
 #           case documents the limit; it is true for every hook and stays so, the boundary is the server (rulesets, immutable releases).
 # The protocol under test (design of ADR-0030): LSN_PUSH_APPROVED="<full ref>=<40 hex> <full ref>=<40 hex> ..." set on the command line of the
 # push; a tag pair holds the sha of the TAG OBJECT. A session can set it by itself: that is a mistake catcher, not a boundary (case R02).
-# Everything the harness writes is under one temporary directory (default under ~/.cache, because / is small); the global git configuration,
+# Everything the harness writes is under one temporary directory (LSN_TEST_TMPDIR, or TMPDIR, or /tmp; the workstation has a small /, so set TMPDIR); the global git configuration,
 # the user's hooks and the user's signing key are never used: HOME and the git configuration files are replaced. The signing key is a test key
 # made on the fly. Every address is a local path.
 set -uo pipefail
@@ -128,7 +128,7 @@ t T17 refuse "a signed tag whose allowed signers file does not exist" 'git tag -
 # R1 fold (the review of 03f1a73): the kind of signature, the name in the tag object, replace refs and grafts, the pinned verify inputs
 t T18 refuse "M1: an OpenPGP-signed tag (throwaway GnuPG key) with gpg.format ssh in the configuration: the signers file is never read by git for it" 'git -c gpg.format=openpgp -c user.signingkey=pgp@example.com tag -s -m t v0.11.4' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
 t T19 refuse "M1: an OpenPGP-signed tag whose message holds an SSH armour line (git reads the last armour block)" 'git -c gpg.format=openpgp -c user.signingkey=pgp@example.com tag -s -m "$(printf "x\n-----BEGIN SSH SIGNATURE-----\nAAAA\n-----END SSH SIGNATURE-----")" v0.11.4' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
-t T20 refuse "M1: an X.509 armour line in the tag object (git takes a hand-made one for no signature: the case pins that the armour rule refuses it)" 'x509_tag v0.11.4' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+t T20 refuse "M1: an X.509 armour in the tag object, with a gpg.x509.program that says NEWSIG and GOODSIG (git verify-tag takes it: only the armour rule refuses it)" 'x509_tag v0.11.4' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
 t T21 refuse "M3: a signed tag of another name, the same object under a new name (git tag v0.11.9 v0.11.3)" 'git tag v0.11.9 v0.11.3' 'LSN_PUSH_APPROVED="refs/tags/v0.11.9=$(git rev-parse v0.11.9)" git push origin v0.11.9'
 t T22 refuse "M3: a signed v0.11.4 object pushed as refs/tags/v0.12.0 (the destination is named by the refspec)" 'git tag -s -m t v0.11.4' 'LSN_PUSH_APPROVED="refs/tags/v0.12.0=$(git rev-parse v0.11.4)" git push origin v0.11.4:refs/tags/v0.12.0'
 t T23 refuse "M4: an unsigned tag replaced by a signed one of the same name (git replace)" 'git tag -s -m t v0.11.4 HEAD; s=$(git rev-parse v0.11.4); git tag -d v0.11.4 >/dev/null; git tag -a -m t v0.11.4 HEAD; git replace "$(git rev-parse v0.11.4)" "$s"' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
@@ -138,7 +138,10 @@ t T26 refuse "S1: GIT_CONFIG_COUNT in the environment, the same attack" 'ssh-key
 t T27 refuse "S1: a relative allowedSignersFile resolves to a file of the work tree (committed content)" 'ssh-keygen -q -t ed25519 -N "" -C other -f "$cd/other" >/dev/null; git -c user.signingkey="$cd/other" tag -s -m t v0.11.4; printf "other@example.com %s\n" "$(cut -d" " -f1,2 "$cd/other.pub")" >signers-in-tree; git config gpg.ssh.allowedSignersFile signers-in-tree' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
 t T28 refuse "S1: gpg.ssh.program in the repository configuration points to a verifier that always says good" 'ssh-keygen -q -t ed25519 -N "" -C other -f "$cd/other" >/dev/null; git -c user.signingkey="$cd/other" tag -s -m t v0.11.4; ssh_stub; git config gpg.ssh.program "$cd/verifier-stub"' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
 t T29 accept "the same signed tag with its own key, still accepted after the pins (the pins refuse only what they must)" 'git tag -s -m t v0.11.4' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
-t T30 refuse "S1: no ssh-keygen on PATH: a signed tag is refused (the verifier is resolved once, to an absolute path)" 'git tag -s -m t v0.11.4' 'PATH="$nossh" LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+t T30 accept "S3: no ssh-keygen on PATH: the root-owned one of /usr/bin is used, the tag of the listed key is accepted" 'git tag -s -m t v0.11.4' 'PATH="$nossh" LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+t T31 refuse "M1 of round 2: GIT_CONFIG names a file with another allowedSignersFile (git config --get honours it)" 'ssh-keygen -q -t ed25519 -N "" -C other -f "$cd/other" >/dev/null; git -c user.signingkey="$cd/other" tag -s -m t v0.11.4; printf "other@example.com %s\n" "$(cut -d" " -f1,2 "$cd/other.pub")" >"$cd/signers2"; printf "[gpg \"ssh\"]\n\tallowedSignersFile = %s\n" "$cd/signers2" >"$cd/gitcfg"' 'GIT_CONFIG="$cd/gitcfg" LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+t T32 refuse "S3 of round 2: a ssh-keygen that says good is first on PATH (the root-owned one is used, and it does not know the key)" 'ssh-keygen -q -t ed25519 -N "" -C other -f "$cd/other" >/dev/null; git -c user.signingkey="$cd/other" tag -s -m t v0.11.4; ssh_stub; mkdir -p "$cd/plant"; cp "$cd/verifier-stub" "$cd/plant/ssh-keygen"' 'PATH="$cd/plant:$PATH" LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
+t X23 refuse "S6 of round 2: BASH_ENV names a file that exits 0 (bash -p in the shebang ignores it)" 'nc release/0.11; echo "exit 0" >"$cd/benv"' 'BASH_ENV="$cd/benv" git push origin release/0.11'
 t M13 refuse "stable is a release branch: no variable" 'git branch stable main; nc stable' 'git push origin stable'
 t M14 refuse "M4: devel rewritten, with a graft (git replace --graft) that makes the old devel look like its parent, forced, with the variable" 'git checkout -q devel; git reset -q --hard HEAD~1; echo x >x.txt; git add -A; git commit -q -m rw; git replace --graft HEAD origin/devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/devel)" git push -f origin devel'
 t M15 refuse "M4: devel rewritten, with a graft file (.git/info/grafts), forced, with the variable" 'git checkout -q devel; git reset -q --hard HEAD~1; echo x >x.txt; git add -A; git commit -q -m rw; echo "$(git rev-parse HEAD) $(git rev-parse origin/devel)" >.git/info/grafts' 'LSN_PUSH_APPROVED="$(ap refs/heads/devel)" git push -f origin devel'
@@ -187,6 +190,9 @@ direct_url refuse UD30 "M2: a % that is not followed by two hex digits" 'https:/
 direct_url refuse UD31 "M2: an ext:: address with the organisation between quotes" 'ext::git-remote-helper "suitenumerique" docs'
 direct_url refuse UD32 "M2: the organisation after a character that is not a usual separator (a plus sign)" 'https://github.com/x+suitenumerique/docs.git'
 direct_url accept UD34 "a harmless percent-encoded character in a team repository" 'https://github.com/startxfr/lsn%2Ddocs.git'
+direct_url refuse UD39 "S5 of round 2: numerique-gouv (GitHub redirects its old repositories to suitenumerique)" 'https://github.com/numerique-gouv/impress.git'
+direct_url refuse UD40 "S5 of round 2: numerique-gouv, scp-like, upper case" 'git@github.com:Numerique-Gouv/meet'
+direct_url refuse UD41 "a URL of more than 2048 bytes is not read: refused" "https://github.com/startxfr/$(printf 'a%.0s' {1..2100})"
 t UI03 refuse "M2: a real push to a local path with a backslash-c folder, below an upstream organisation folder" 'nc feat/x; mkdir -p "$cd/x\c/suitenumerique"; cp -a "$hub/suitenumerique/docs.git" "$cd/x\c/suitenumerique/docs.git"' 'git push "$cd/x\c/suitenumerique/docs.git" feat/x'
 kind=direct t UD35 refuse "M5: the stage cannot find cat: a deletion of release/0.11 on stdin must not pass for an empty push" 'true' 'zero=0000000000000000000000000000000000000000; sha=0123456789abcdef0123456789abcdef01234567; printf "%s\n" "refs/heads/release/0.11 $zero refs/heads/release/0.11 $sha" | env PATH="$nocat" "$stage" origin "$cd/origin.git"'
 kind=direct t UD36 refuse "M5: the stage cannot find cat: devel with no approval" 'true' 'zero=0000000000000000000000000000000000000000; sha=0123456789abcdef0123456789abcdef01234567; printf "%s\n" "refs/heads/devel $sha refs/heads/devel $zero" | env PATH="$nocat" "$stage" origin "$cd/origin.git"'
@@ -230,16 +236,20 @@ kind=chain t C02 accept "a clean feature push passes the whole chain" 'nc feat/x
 kind=chain t C03 refuse "the guard stage refuses a protected ref through the dispatcher" 'nc release/0.11' 'git push origin release/0.11'
 kind=chain t C04 accept "an approved release push passes the guard and the scan through the dispatcher" 'nc release/0.11' 'LSN_PUSH_APPROVED="$(ap refs/heads/release/0.11)" git push origin release/0.11'
 kind=chain indep=1 t C05 refuse "a pre-push.local that refuses stops the push" 'nc feat/x; rec_install local .git/hooks/pre-push.local 1' 'git push origin feat/x'
-post='[[ "$(tr "\n" " " <"$cd/rec/order")" == "local refs scan " ]] && cmp -s "$cd/rec/local.in" "$cd/rec/refs.in" && cmp -s "$cd/rec/refs.in" "$cd/rec/scan.in" && [[ "$(wc -l <"$cd/rec/local.in")" == 2 ]] && cmp -s "$cd/rec/local.args" "$cd/rec/refs.args" && cmp -s "$cd/rec/refs.args" "$cd/rec/scan.args" && [[ "$(cut -d" " -f1 "$cd/rec/refs.args")" == origin && "$(cut -d" " -f2 "$cd/rec/refs.args")" == "$cd/origin.git" ]]' \
-  kind=chain indep=1 t C06 accept "the three stages get the same stdin bytes (two refs) and the same arguments, in the order local, guard, scan" 'nc feat/x; git branch feat/new main; nc feat/new; rec_install local .git/hooks/pre-push.local 0; rec_install refs .git/hooks/lsn/pre-push-refs.sh 0; rec_install scan .git/hooks/lsn/pre-push-scan.sh 0' 'git push origin feat/x feat/new'
+post='[[ "$(tr "\n" " " <"$cd/rec/order")" == "refs scan local " ]] && cmp -s "$cd/rec/local.in" "$cd/rec/refs.in" && cmp -s "$cd/rec/refs.in" "$cd/rec/scan.in" && [[ "$(wc -l <"$cd/rec/local.in")" == 2 ]] && cmp -s "$cd/rec/local.args" "$cd/rec/refs.args" && cmp -s "$cd/rec/refs.args" "$cd/rec/scan.args" && [[ "$(tail -c1 "$cd/rec/refs.in" | od -An -tx1 | tr -d " ")" == 0a ]] && [[ "$(cut -d" " -f1 "$cd/rec/refs.args")" == origin && "$(cut -d" " -f2 "$cd/rec/refs.args")" == "$cd/origin.git" ]]' \
+  kind=chain indep=1 t C06 accept "the three stages get the same stdin bytes (two refs, the last newline included) and the same arguments, in the order guard, scan, local (D2 amended)" 'nc feat/x; git branch feat/new main; nc feat/new; rec_install local .git/hooks/pre-push.local 0; rec_install refs .git/hooks/lsn/pre-push-refs.sh 0; rec_install scan .git/hooks/lsn/pre-push-scan.sh 0' 'git push origin feat/x feat/new'
 post='[[ "$(tr "\n" " " <"$cd/rec/order")" == "refs " ]]' \
   kind=chain indep=1 t C07 refuse "a stage that refuses stops the chain: the scan does not run" 'nc feat/x; rec_install refs .git/hooks/lsn/pre-push-refs.sh 1; rec_install scan .git/hooks/lsn/pre-push-scan.sh 0' 'git push origin feat/x'
 kind=chain indep=1 t C08 refuse "a missing stage file refuses the push (fail closed)" 'nc feat/x; rm .git/hooks/lsn/pre-push-refs.sh' 'git push origin feat/x'
-kind=chain indep=1 t C09 refuse "no usable temporary directory refuses the push" 'nc feat/x' 'TMPDIR=/nonexistent-dir git push origin feat/x'
+kind=chain indep=1 t C09 refuse "no usable temporary directory refuses the push (the dispatcher needs none, the address scan does: fail closed)" 'nc feat/x' 'TMPDIR=/nonexistent-dir git push origin feat/x'
 
-kind=chain t C10 refuse "S3: a pre-push.local that truncates its own stdin (through /proc/self/fd/0) cannot blind the guard that runs after it" 'nc devel; printf "#!/usr/bin/env bash\n: >/proc/self/fd/0\nexit 0\n" >.git/hooks/pre-push.local; chmod +x .git/hooks/pre-push.local' 'git push origin devel'
+kind=chain t C10 refuse "S2 of round 2: a pre-push.local that truncates its stdin and rewrites the stage files cannot change the verdict of the guard (the lsn stages run before it, from memory)" 'nc devel; printf "#!/usr/bin/env bash\n: >/proc/self/fd/0\nprintf \"#!/bin/sh\\nexit 0\\n\" >.git/hooks/lsn/pre-push-refs.sh\nexit 0\n" >.git/hooks/pre-push.local; chmod +x .git/hooks/pre-push.local' 'git push origin devel'
 kind=chain t C11 accept "S3: CDPATH set to the current folder does not move or break the dispatcher" 'nc feat/x' 'CDPATH=. git push origin feat/x'
 kind=chain t C12 refuse "S3: a dirname on PATH that points the dispatcher at a folder of fake stages changes nothing (the dispatcher has no dirname)" 'nc devel; mkdir -p "$cd/evil/lsn" "$cd/evilbin"; printf "#!/bin/sh\nexit 0\n" >"$cd/evil/lsn/pre-push-refs.sh"; cp "$cd/evil/lsn/pre-push-refs.sh" "$cd/evil/lsn/pre-push-scan.sh"; chmod +x "$cd/evil/lsn/"*; printf "#!/bin/sh\necho \"%s\"\n" "$cd/evil" >"$cd/evilbin/dirname"; chmod +x "$cd/evilbin/dirname"' 'PATH="$cd/evilbin:$PATH" git push origin devel'
+
+post='[[ ! -e "$cd/rec/order" ]]' \
+  kind=chain indep=1 t C13 refuse "the scan refuses a planted address: pre-push.local does not run (it is the last stage)" 'git checkout -q feat/x; echo "host $pub" >addr.txt; git add -A; git commit -q -m addr; rec_install local .git/hooks/pre-push.local 0' 'git push origin feat/x'
+kind=chain t C15 refuse "S6 of round 2: BASH_ENV in the environment of a push through the dispatcher (bash -p)" 'nc devel; echo "exit 0" >"$cd/benv"' 'BASH_ENV="$cd/benv" git push origin devel'
 
 # cases that need the design to be fixed or code that does not exist yet: listed, not run
 pending=(
@@ -254,7 +264,7 @@ if [[ "$mode" == "list" ]]; then
   exit 0
 fi
 
-tmp_root="${LSN_TEST_TMPDIR:-${XDG_CACHE_HOME:-$HOME/.cache}/lsn-prepush-test}"
+tmp_root="${LSN_TEST_TMPDIR:-${TMPDIR:-/tmp}/lsn-prepush-test}"      # TMPDIR is chosen by the caller: / is small on the workstation, so run with TMPDIR under ~/.cache
 mkdir -p "$tmp_root" || { echo "cannot create $tmp_root" >&2; exit 2; }
 tmp="$(mktemp -d "$tmp_root/run.XXXXXX")" || exit 2
 cleanup() { gpgconf --homedir "$tmp/gnupg" --kill all >/dev/null 2>&1 || true; if ((keep)); then echo "kept: $tmp"; else rm -rf "$tmp"; fi; }
@@ -271,6 +281,8 @@ key="$tmp/test-signing-key"
 ssh-keygen -q -t ed25519 -N '' -C test -f "$key" >/dev/null || { echo "ssh-keygen failed" >&2; exit 2; }
 printf 'test@example.com %s\n' "$(cut -d' ' -f1,2 "$key.pub")" >"$tmp/allowed-signers"
 # a throwaway OpenPGP key (the tests of the signature kind): its own home, never the user's keyring
+# GnuPG puts its agent sockets in the home when the path is short enough, else in /run/user/<uid>/gnupg: `gpgconf --kill` at the end stops that
+# agent (ours only, by its home) either way. The key is made here, in a home of its own, and never leaves it.
 export GNUPGHOME="$tmp/gnupg"; mkdir -m 700 "$GNUPGHOME"
 gpg --batch --quiet --pinentry-mode loopback --passphrase '' --quick-generate-key "test pgp <pgp@example.com>" ed25519 sign never >/dev/null 2>&1 \
   || { echo "gpg could not make a throwaway key" >&2; exit 2; }
@@ -306,10 +318,10 @@ nogit="$tmp/nogit-bin"; mkdir -p "$nogit"
 for tool in bash basename cat sed awk tr; do ln -s "$(command -v $tool)" "$nogit/$tool"; done
 # the same tools and git, but no ssh-keygen (a stage that cannot verify a signature)
 nossh="$tmp/nossh-bin"; mkdir -p "$nossh"
-for tool in bash sh env cat sed awk tr basename git; do ln -s "$(command -v $tool)" "$nossh/$tool"; done
+for tool in bash sh env cat sed awk tr basename git stat readlink; do ln -s "$(command -v $tool)" "$nossh/$tool"; done
 # the same tools and git, but no cat (a stage that cannot read its input)
 nocat="$tmp/nocat-bin"; mkdir -p "$nocat"
-for tool in bash basename sed awk tr git ssh-keygen env; do ln -s "$(command -v $tool)" "$nocat/$tool"; done
+for tool in bash basename sed awk tr git ssh-keygen env stat readlink; do ln -s "$(command -v $tool)" "$nocat/$tool"; done
 
 # helpers used by the setup and push texts of the cases (run in the clone)
 rec_install() { # <stage name> <file> <exit status>: a stage that records its stdin, its arguments and its place in the order, then exits
@@ -318,7 +330,7 @@ rec_install() { # <stage name> <file> <exit status>: a stage that records its st
   chmod +x "$2"
 }
 x509_tag() { # <name>: a tag object (made by hand) with an X.509 armour, and a gpg.x509.program that always says good
-  printf '#!/bin/sh\ncat >/dev/null\necho "[GNUPG:] GOODSIG 0123456789ABCDEF stub"\necho "[GNUPG:] VALIDSIG 0123456789ABCDEF0123456789ABCDEF01234567 2026-01-01 1 0 4 0 22 8 00 0123456789ABCDEF0123456789ABCDEF01234567"\necho "[GNUPG:] TRUST_ULTIMATE"\n' >"$cd/verifier-stub"
+  printf '#!/bin/sh\ncat >/dev/null\necho "[GNUPG:] NEWSIG"\necho "[GNUPG:] GOODSIG 0123456789ABCDEF stub"\necho "[GNUPG:] VALIDSIG 0123456789ABCDEF0123456789ABCDEF01234567 2026-01-01 1 0 4 0 22 8 00 0123456789ABCDEF0123456789ABCDEF01234567"\necho "[GNUPG:] TRUST_ULTIMATE"\n' >"$cd/verifier-stub"
   chmod +x "$cd/verifier-stub"
   local obj
   obj="$(printf 'object %s\ntype commit\ntag %s\ntagger t <t@example.com> 1 +0000\n\nmsg\n-----BEGIN SIGNED MESSAGE-----\nAAAA\n-----END SIGNED MESSAGE-----\n' "$(git rev-parse HEAD)" "$1" | git hash-object -t tag -w --stdin)" || return 1
@@ -364,13 +376,15 @@ run_case() { # <index> <hook file or none>
       ;;
     *) if [[ "$h" != none ]]; then install -m 0755 "$h" "$clone/.git/hooks/pre-push"; fi ;;
   esac
-  (cd "$clone" && eval "${setups[$i]}") >/dev/null 2>&1
+  (cd "$clone" && eval "${setups[$i]}") >"$cd/setup.out" 2>&1; setup_rc=$?
   before="$(state)"
   out="$(cd "$clone" && eval "${pushes[$i]}" 2>&1)"; rc=$?
   after="$(state)"
   moved=0; [[ "$before" != "$after" ]] && moved=1
   ok=0
-  if [[ "$kind" == direct ]]; then
+  if ((setup_rc != 0)); then
+    out="(the setup of the case failed, status $setup_rc) $(head -c 400 "$cd/setup.out")"
+  elif [[ "$kind" == direct ]]; then
     case "$ty" in refuse) ((rc != 0)) && ok=1 ;; accept) ((rc == 0)) && ok=1 ;; esac
   else
     case "$ty" in

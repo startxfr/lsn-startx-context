@@ -52,7 +52,7 @@ inst >/dev/null; inst --check; want_rc 0 "and repaired"
 
 # a refusal leaves the repository as it was: a foreign pre-commit, a foreign pre-push AND a pre-push.local already there
 ws2="$tmp/ws2"; repo2="$ws2/lsn-startx-context"; git init -q -b devel "$repo2"; hooks2="$(git -C "$repo2" rev-parse --path-format=absolute --git-path hooks)"
-printf '#!/bin/sh\nexit 0\n' >"$hooks2/pre-commit"; printf '#!/bin/sh\nexit 0\n' >"$hooks2/pre-push"; printf '#!/bin/sh\nexit 0\n' >"$hooks2/pre-push.local"
+printf '#!/bin/sh\nexit 0\n' >"$hooks2/pre-commit"; printf '#!/bin/sh\nexit 0\n' >"$hooks2/pre-push"; printf '#!/bin/sh\nexit 1\n' >"$hooks2/pre-push.local"
 chmod +x "$hooks2/pre-commit" "$hooks2/pre-push" "$hooks2/pre-push.local"
 out="$(LSN_WORKSPACE="$ws2" "$here/lsn-hooks.sh" startx-context 2>&1)"; rc=$?
 want_rc 1 "a foreign pre-push next to a pre-push.local stops the installation"; has "nothing was changed" "the refusal says nothing was changed"
@@ -136,6 +136,45 @@ if [[ "$(id -u)" == 0 ]]; then pass "(skipped as root: a mode 0311 hook can stil
 fi
 chmod 755 "$hooks6/pre-push"
 
+# S4: a registered folder that is NOT a clone, inside another repository, is not installed into the hooks of the parent
+ws7="$tmp/ws7"; mkdir -p "$ws7/lsn-startx-context"; git init -q -b devel "$ws7"
+hooks7="$(git -C "$ws7" rev-parse --path-format=absolute --git-path hooks)"
+printf '#!/bin/sh\necho parent-push\n' >"$hooks7/pre-push"; chmod +x "$hooks7/pre-push"
+out="$(LSN_WORKSPACE="$ws7" "$here/lsn-hooks.sh" startx-context 2>&1)"; rc=$?
+refused "a folder inside another repository is not installed"; has "not the top of a clone" "the refusal says why"
+[[ "$("$hooks7/pre-push")" == parent-push && ! -e "$hooks7/pre-push.local" && ! -e "$hooks7/lsn" ]] && pass "the hooks of the enclosing repository are untouched" || bad "the enclosing repository was changed"
+out="$(LSN_WORKSPACE="$ws7" "$here/lsn-hooks.sh" --check startx-context 2>&1)"; rc=$?
+want_rc 1 "--check reports it too"
+
+# S8: a prunable entry whose old path holds ANOTHER repository, an include in a repository file, an unreadable file
+g worktree add -q "$tmp/wt-reuse" -b wt-reuse >/dev/null 2>&1
+mv "$tmp/wt-reuse" "$tmp/wt-reuse-away"; git init -q "$tmp/wt-reuse"
+inst --check; want_rc 1 "a prunable worktree whose old path holds another repository is reported"; has "is not that worktree" "the report says that it is not that worktree"
+rm -rf "$tmp/wt-reuse" "$tmp/wt-reuse-away"; g worktree prune
+inst --check; want_rc 0 "and the check is happy once it is pruned"
+g config include.path /dev/null
+inst --check; want_rc 1 "an include in the config of the clone is reported (a hooks path can come from it later)"; has "include or includeIf" "the report says why"
+g config --unset include.path
+g config 'includeIf.onbranch:feat/x.path' /dev/null
+inst --check; want_rc 1 "an includeIf onbranch in the config of the clone is reported"
+g config --unset 'includeIf.onbranch:feat/x.path'
+inst --check; want_rc 0 "without the includes the check is happy"
+if [[ "$(id -u)" != 0 ]]; then
+  g config extensions.worktreeConfig true; printf '[core]\n\tbare = false\n' >"$repo/.git/config.worktree"; chmod 000 "$repo/.git/config.worktree"
+  inst --check; want_rc 1 "an unreadable config.worktree is reported, not skipped"; has "cannot be read" "the report says that it cannot be read"
+  chmod 644 "$repo/.git/config.worktree"; rm -f "$repo/.git/config.worktree"; g config --unset extensions.worktreeConfig
+fi
+
+# S9: an installation that stopped half way left a byte-identical pre-push.local: the next run finishes it
+ws8="$tmp/ws8"; repo8="$ws8/lsn-startx-context"; git init -q -b devel "$repo8"; hooks8="$(git -C "$repo8" rev-parse --path-format=absolute --git-path hooks)"
+printf '#!/bin/sh\necho foreign-push\n' >"$hooks8/pre-push"; chmod +x "$hooks8/pre-push"; cp -p "$hooks8/pre-push" "$hooks8/pre-push.local"
+out="$(LSN_WORKSPACE="$ws8" "$here/lsn-hooks.sh" startx-context 2>&1)"; rc=$?
+want_rc 0 "a byte-identical pre-push.local next to a foreign pre-push is accepted"
+[[ "$("$hooks8/pre-push.local")" == foreign-push ]] && cmp -s "$here/hooks/pre-push-dispatch.sh" "$hooks8/pre-push" && pass "the foreign hook is still pre-push.local and the dispatcher is installed" || bad "the second run did not finish the installation"
+printf '#!/bin/sh\necho other\n' >"$hooks8/pre-push.local"; printf '#!/bin/sh\necho foreign-push\n' >"$hooks8/pre-push"
+out="$(LSN_WORKSPACE="$ws8" "$here/lsn-hooks.sh" startx-context 2>&1)"; rc=$?
+want_rc 1 "a pre-push.local that differs from the foreign pre-push still stops the installation"
+
 # CDPATH does not move the stubs: a commit through the installed pre-commit stub works with CDPATH=.
 echo clean >"$repo/cdpath.md"; g add cdpath.md
 out="$(cd "$repo" && CDPATH=. git commit -q -m "docs(x): clean" 2>&1)"; rc=$?
@@ -175,13 +214,14 @@ printf '#!/usr/bin/env bash\ncat >/dev/null\nexit 0\n' >"$hooks/lsn/pre-push-ref
 push() { out="$(git -C "$repo" push -q "$@" 2>&1)"; rc=$?; }
 printf 'dns %s\n' "$pub" >"$repo/late.md"; g add late.md; g commit -q -n -m "docs(x): late (hook skipped on purpose)"
 before="$(origin_head)"
+rm -f "$tmp/local-ran"
 push origin devel; refused "a push by hand of a commit with a public address"; has "late.md:1:" "the push refusal names file:line"; hasnt "$pub" "the push refusal does not print the value"
 [[ "$(origin_head)" == "$before" ]] && pass "origin did not move" || bad "origin moved"
 g rm -q -f late.md; g commit -q -n -m "docs(x): late, removed"
 push origin devel; refused "a push of an address added then removed"; has "late.md:1:" "the history is read, not the net diff"
 [[ "$(origin_head)" == "$before" ]] && pass "origin did not move (history)" || bad "origin moved (history)"
 g reset -q --hard HEAD~2
-[[ -e "$tmp/local-ran" ]] && pass "the own pre-push hook runs first, even when the scan then refuses" || bad "the own pre-push hook did not run"
+[[ ! -e "$tmp/local-ran" ]] && pass "the own pre-push hook runs after the lsn stages: it did not run when the scan refused" || bad "the own pre-push hook ran although the scan refused"
 rm -f "$tmp/local-ran"
 
 push origin devel; want_rc 0 "a clean push by hand goes through"; [[ "$(origin_head)" == "$(g rev-parse HEAD)" ]] && pass "origin has the commits" || bad "origin lacks the commits"
