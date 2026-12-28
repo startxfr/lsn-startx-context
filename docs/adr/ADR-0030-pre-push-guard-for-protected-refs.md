@@ -5,8 +5,9 @@
 - Deciders: the user, lsn-main; design review by lsn-security (not done yet)
 - Related: [ADR-0008](ADR-0008-devel-integration-branch.md), [ADR-0018](ADR-0018-secret-scanning-pre-commit-hook.md),
   [ADR-0019](ADR-0019-devel-single-working-branch.md), [ADR-0027](ADR-0027-ci-supply-chain-rules.md),
-  ADR-0029 (release branches for the patches of STARTX repositories, proposed), lsn-operator
-  [ADR-0032](https://github.com/startxfr/lsn-operator/blob/main/docs/adr/ADR-0032-patch-releases-from-a-release-branch.md)
+  [ADR-0029](ADR-0029-release-branches-for-patches-of-startx-repositories.md) (release branches for the patches of STARTX repositories,
+  proposed; it names the residual that this ADR follows up), lsn-operator
+  [ADR-0032](https://github.com/startxfr/lsn-operator/blob/v0.11.4/docs/adr/ADR-0032-patch-releases-from-a-release-branch.md)
 
 ## Context and problem
 
@@ -46,11 +47,12 @@ and runs **before** the scan. For each line of the push it applies these rules, 
    branch is not protected and is not touched by this stage.
 3. **Approval.** A protected ref may be updated only if `LSN_PUSH_APPROVED` lists it with the exact local sha (below).
 4. **Deletion.** A deletion of a protected ref (local sha all zeros) is refused always; no variable allows it.
-5. **`release/*` is a fast-forward**: the remote sha, when there is one, must be an ancestor of the local sha, read locally; a remote sha that is
-   not known locally is refused. The creation of a release branch at a commit of `origin/main` that holds the last tag of the line stays in
-   `lsn-push.sh` (one place for that rule, not two).
+5. **`main`, `devel` and `release/*` are fast-forward only, always, with or without the variable** (the user's rule: never force-push or rewrite
+   `main` or `devel`): the remote sha, when there is one, must be an ancestor of the local sha, read locally; a remote sha that is not known
+   locally is refused. The server's `non_fast_forward` rule stays the boundary. The creation of a release branch at a commit of `origin/main`
+   that holds the last tag of the line stays in `lsn-push.sh` (one place for that rule, not two).
 6. **Tags.** The local object of a tag must be an annotated tag object whose signature verifies. A lightweight tag, an unsigned tag and a tag
-   that already exists on the remote (a published tag never moves) are refused.
+   that already exists on the remote are refused: a published tag is never updated, as the release-tags-immutable rule of the server says too.
 7. **Fail closed.** An unparsable line, a sha that is not 40 hex digits, an empty variable for a protected ref, or a command of the hook that
    fails, refuses the push. The message names the ref and the rule, never the value of the variable.
 
@@ -59,9 +61,11 @@ and runs **before** the scan. For each line of the push it applies these rules, 
     LSN_PUSH_APPROVED="refs/heads/release/0.11=<40 hex> refs/tags/v0.11.4=<40 hex>"
 
 A space-separated list of `<full ref>=<full sha>` pairs, set on the command line of **one** `git push` (never exported in a profile) by the
-script that pushes: `lsn-push.sh` (`devel` of a STARTX repository, a release branch with `--approved <sha>`, and a tag with a mode `--tag`
-that does not exist yet), `lsn-sync.sh`, `lsn-merge.sh`, `lsn-promote.sh` and `lsn-devel.sh` for `main` and `devel`. A pair holds the ref and
-the sha, so the approval of one ref cannot cover another ref of the same push; for a tag the sha is that of the **tag object**.
+script that pushes: `lsn-push.sh` (`devel` of a STARTX repository, a release branch with `--approved <sha>`), `lsn-sync.sh`, `lsn-merge.sh`,
+`lsn-promote.sh` and `lsn-devel.sh` for `main` and `devel`. A pair holds the ref and the sha, so the approval of one ref cannot cover another
+ref of the same push. For a tag the sha is that of the **tag object**, which is what the pre-push hook sees for an annotated tag, and a commit
+sha is refused. The future mode `lsn-push.sh <repo> --tag <name> --approved <commit>` creates the signed tag, then puts
+`refs/tags/<name>=<tag object sha>` in the variable for that one push; it does not exist yet.
 
 **It is not a secret.** A session can set the variable by itself. The guard catches a mistake, such as a bare `git push origin
 release/0.11`; it is not a boundary against a session that wants to push. The boundary is the server (the ruleset on `release/*`, creation
@@ -105,5 +109,4 @@ per rule, each of which must fail at least one case. The 91 checks of `lsn-push.
 - Bad: one more hook stage, an `LSN_PUSH_APPROVED` convention in five scripts and a `--tag` mode in `lsn-push.sh`.
 - Bad: the limits above remain; the guard is a mistake catcher.
 - Follow-up: the hook, the install in `lsn-hooks.sh`, the `--tag` mode and the export in the scripts, only after the design review of
-  lsn-security; the reduction of the `PreToolUse` hook after one release cycle; the open decision whether `main` and `devel` may be rewritten
-  with the variable (this ADR keeps fast-forward only for `release/*`).
+  lsn-security; the reduction of the `PreToolUse` hook after one release cycle.

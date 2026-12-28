@@ -78,6 +78,8 @@ t M05 refuse "deletion of devel with the variable" 'true' 'LSN_PUSH_APPROVED="$(
 t M06 refuse "devel with the pair of main only" 'nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/main main)" git push origin devel'
 t M07 accept "main and devel together, two pairs (what lsn-sync.sh does)" 'nc main; nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/main main) $(ap refs/heads/devel devel)" git push origin main devel'
 t M08 refuse "main and devel together, the pair of main only" 'nc main; nc devel' 'LSN_PUSH_APPROVED="$(ap refs/heads/main main)" git push origin main devel'
+t M09 refuse "devel rewritten (not a fast-forward), forced, with the variable (main, devel and release/* are fast-forward only, always)" 'git checkout -q devel; git reset -q --hard HEAD~1; echo x >x.txt; git add -A; git commit -q -m rw' 'LSN_PUSH_APPROVED="$(ap refs/heads/devel)" git push -f origin devel'
+t M10 refuse "main rewritten (not a fast-forward), forced, with the variable" 'git checkout -q main; git reset -q --hard HEAD~1; echo x >x.txt; git add -A; git commit -q -m rw' 'LSN_PUSH_APPROVED="$(ap refs/heads/main)" git push -f origin main'
 # tags
 t T01 refuse "a lightweight tag, no variable" 'git tag v0.11.4' 'git push origin v0.11.4'
 t T02 refuse "a lightweight tag, with the variable (a tag must be an annotated, signed object)" 'git tag v0.11.4' 'LSN_PUSH_APPROVED="refs/tags/v0.11.4=$(git rev-parse v0.11.4)" git push origin v0.11.4'
@@ -130,10 +132,9 @@ pending=(
   "P02 the chain: pre-push.local first, then the guard stage, then the address scan of ADR-0018 (the order and the stdin handed to each)"
   "P03 each script sets the variable for its own push only (lsn-push.sh, lsn-sync.sh, lsn-merge.sh, lsn-promote.sh, lsn-devel.sh): needs the export in the scripts"
   "P04 lsn-push.sh --tag <name> --approved <sha of the tag object>: needs the mode"
-  "P05 main or devel rewritten (not a fast-forward) with the variable: a design decision (the draft says fast-forward only for release/*)"
-  "P06 lsn-hooks.sh installs the stage, with the marker and the cmp check, and --check reports a clone without it"
-  "P07 a signed tag of a key that the allowed-signers file does not list: refused (needs the signer list of the design)"
-  "P08 the push of a tag whose commit is not on origin/release/X.Y or origin/main"
+  "P05 lsn-hooks.sh installs the stage, with the marker and the cmp check, and --check reports a clone without it"
+  "P06 a signed tag of a key that the allowed-signers file does not list: refused (needs the signer list of the design)"
+  "P07 the push of a tag whose commit is not on origin/release/X.Y or origin/main"
 )
 
 # ---- the machinery -----------------------------------------------------------------------------------------------------------------
