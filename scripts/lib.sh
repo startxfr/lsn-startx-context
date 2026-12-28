@@ -13,7 +13,7 @@ LSN_OWN_REGISTRY="$LSN_CONTEXT_DIR/repos.tsv"
 LSN_FORK_OWNER="${LSN_FORK_OWNER:-startxfr}"
 LSN_FORK_PREFIX="lsn-"
 # Organisations considered upstream: never written to.
-LSN_UPSTREAM_ORGS=(suitenumerique suiteterritoriale gristlabs)
+LSN_UPSTREAM_ORGS=(suitenumerique suiteterritoriale gristlabs numerique-gouv)
 # A release tag (vX.Y.Z, or vX.Y.Z-rc.N): numbers without leading zeros, at most nine digits each (ADR-0030, lsn-push.sh --tag).
 LSN_TAG_RE='^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})(-rc\.(0|[1-9][0-9]{0,8}))?$'
 # Value used as push URL for the upstream remote, so `git push upstream` always fails.
@@ -115,8 +115,8 @@ lsn_require_clone() {
 # fork followed by every STARTX repository without upstream.
 lsn_targets() {
   if (($# == 0)); then
-    lsn_registry_names
-    lsn_own_names
+    lsn_registry_names || return 1
+    lsn_own_names || return 1
   else
     local n; for n in "$@"; do lsn_normalize_name "$n"; echo; done
   fi
@@ -179,7 +179,7 @@ lsn_valid_release_branch() { [[ "$1" =~ $LSN_RELEASE_BRANCH_RE ]]; }  # <branch>
 lsn_is_reserved_branch() { [[ "$1" == "$2" || "$1" == "$LSN_DEVEL_BRANCH" || "$1" == release/* ]]; } # <branch> <main>
 
 lsn_has_ref() { git -C "$1" rev-parse --verify --quiet "$2" >/dev/null; } # <dir> <ref>
-lsn_is_ancestor() { git -C "$1" merge-base --is-ancestor "$2" "$3"; }      # <dir> <a> <b>
+lsn_is_ancestor() { git -c core.commitGraph=false -C "$1" merge-base --is-ancestor "$2" "$3"; }      # <dir> <a> <b>
 
 # Sign-off (DCO) is an upstream requirement: forks only. STARTX repositories use
 # Conventional Commits without sign-off.

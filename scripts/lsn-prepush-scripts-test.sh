@@ -7,7 +7,7 @@
 # LSN_PUSH_APPROVED, and flags any other git command that sees the variable (a leak). Offline, light. Usage: scripts/lsn-prepush-scripts-test.sh
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-tmp_root="${LSN_TEST_TMPDIR:-${XDG_CACHE_HOME:-$HOME/.cache}/lsn-prepush-test}"
+tmp_root="${LSN_TEST_TMPDIR:-${TMPDIR:-/tmp}/lsn-prepush-test}"
 mkdir -p "$tmp_root" || { echo "cannot create $tmp_root" >&2; exit 2; }
 tmp="$(mktemp -d "$tmp_root/scripts.XXXXXX")" || exit 2
 trap '[[ -n "${KEEP:-}" ]] && echo "kept: $tmp" || rm -rf "$tmp"' EXIT
@@ -164,7 +164,7 @@ msha="$(fg rev-parse main)"
 eq "$("$real_git" -C "$fbare" rev-parse main)" "$msha" "the fork has the promoted main"
 eq "$(push_var)" "refs/heads/main=$msha" "promote of a fork: the pair of main"
 eq "$(grep -c '^LEAK' "$log")" "0" "promote of a fork: no other git command saw the variable"
-grep -rn 'export LSN_PUSH_APPROVED' "$here"/*.sh | grep -v 'lsn-prepush-scripts-test.sh' >/dev/null && bad "a script exports LSN_PUSH_APPROVED" || pass "no script exports LSN_PUSH_APPROVED"
+grep -rnE '(export|declare +-[a-zA-Z]*x|typeset +-[a-zA-Z]*x|readonly) +[^;&|]*LSN_PUSH_APPROVED|set +-a|set +-o +allexport' "$here"/*.sh "$here"/hooks/*.sh | grep -v 'lsn-prepush-scripts-test.sh' >/dev/null && bad "a script exports LSN_PUSH_APPROVED (export, declare -x or set -a)" || pass "no script exports LSN_PUSH_APPROVED (export, declare -x, set -a)"
 
 # ---- lsn-push.sh --tag ---------------------------------------------------------------------------------------------------------------
 ssh-keygen -q -t ed25519 -N '' -C test -f "$tmp/key" >/dev/null
@@ -212,7 +212,32 @@ eq "$(push_lines)" "0" "nothing was pushed for the alias"
 eq "$("$real_git" -C "$obare" tag -l v0.12.6 | wc -l)" "0" "origin has no v0.12.6"
 og tag -d v0.12.6 >/dev/null
 
+# M1 of round 2: GIT_CONFIG makes `git config --get` read another file (a tag of an unlisted signer must not land)
+ssh-keygen -q -t ed25519 -N '' -C unlisted -f "$tmp/unlisted-key" >/dev/null
+printf 'unlisted@example.com %s\n' "$(cut -d' ' -f1,2 "$tmp/unlisted-key.pub")" >"$tmp/signers-unlisted"
+printf '[gpg "ssh"]\n\tallowedSignersFile = %s\n' "$tmp/signers-unlisted" >"$tmp/gc-file"
+og config user.signingkey "$tmp/unlisted-key"
+GIT_CONFIG="$tmp/gc-file" run lsn-push.sh startx-context --tag v0.12.10 --approved "$msha"; want_rc 1 "GIT_CONFIG naming another signers file does not make an unlisted signer pass"
+eq "$(push_lines)" "0" "nothing was pushed for the unlisted signer"
+eq "$("$real_git" -C "$obare" tag -l v0.12.10 | wc -l)" "0" "origin has no v0.12.10"
+og tag -d v0.12.10 >/dev/null 2>&1 || true
+og config user.signingkey "$tmp/key"
+
+# M3 of round 2: a replace graft that makes the lonely commit an ancestor of origin/main must not let it be tagged
+og replace --graft "$(og rev-parse origin/main)" "$lsha" 2>/dev/null || true
+run lsn-push.sh startx-context --tag v0.12.11 --approved "$lsha"; want_rc 1 "a replace graft cannot put a commit on origin/main"; has "not on origin/main" "the refusal says why"
+eq "$(push_lines)" "0" "nothing was pushed for the grafted commit"
+og replace -d "$(og rev-parse origin/main)" >/dev/null 2>&1 || true
+
+# M2 of round 2: a registry that cannot be read is an error, never an empty list of repositories
+mv "$ctx/forks.tsv" "$ctx/forks.tsv.bak"
+run lsn-hooks.sh --check; want_rc 1 "--check with no forks.tsv fails (it used to say 0 and list nothing)"
+run lsn-hooks.sh; want_rc 1 "the installation with no forks.tsv fails"
+mv "$ctx/forks.tsv.bak" "$ctx/forks.tsv"
+
 # M1: gpg.format is not ssh: no tag is made, and a reused OpenPGP tag is refused (throwaway GnuPG key in a private home)
+# GnuPG puts its agent sockets in the home when the path is short enough, else in /run/user/<uid>/gnupg: `gpgconf --kill` at the end stops that
+# agent (ours only, by its home) either way. The key is made here, in a home of its own, and never leaves it.
 export GNUPGHOME="$tmp/gnupg"; mkdir -m 700 "$GNUPGHOME"
 gpg --batch --quiet --pinentry-mode loopback --passphrase '' --quick-generate-key "test pgp <pgp@example.com>" ed25519 sign never >/dev/null 2>&1 || { echo "gpg could not make a throwaway key" >&2; exit 2; }
 og config gpg.format openpgp

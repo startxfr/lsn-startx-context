@@ -31,6 +31,10 @@
 # devel, devel itself can be committed on and pushed. main never.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lsn_require git
+# The history and the configuration are read as the push will send them (ADR-0030): no replace refs, no graft file, nothing of the -c,
+# --config-env, GIT_CONFIG or GIT_CONFIG_* of the caller. This is before every check of the script (the ancestor checks included).
+export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
+unset GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
 
 [[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,24p' "$0"; exit 0; }
 name="$(lsn_normalize_name "$1")"; shift
@@ -87,9 +91,7 @@ if [[ -n "$tag" ]]; then
     if lsn_is_ancestor "$dir" "$sha" "$bsha"; then on_origin=1; break; fi
   done
   ((on_origin)) || lsn_die "refusing to tag: the approved commit is not on origin/$branch or on origin/release/$major.$minor"
-  # The tag is judged as it is sent: no replace refs, no graft file, no -c or --config-env of the caller. The signature must be an SSH one.
-  export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
-  unset GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
+  # The tag is judged as it is sent (the environment is set at the top of the script). The signature must be an SSH one.
   made=0
   if git -C "$dir" rev-parse --verify -q "refs/tags/$tag" >/dev/null; then
     # a local tag of that name (an earlier run that stopped before the push): usable only if it is the annotated tag of this commit, made for
@@ -289,7 +291,7 @@ fi
 
 scan_or_die "the commits to push" --range "$sha" --not --remotes=origin --remotes=upstream
 # --force-with-lease: needed after a rebase on a new devel, safe against overwriting others' pushes.
-git -C "$dir" push --quiet --force-with-lease origin "$sha:refs/heads/$cur"
+git -C "$dir" push --quiet --no-follow-tags --force-with-lease origin "$sha:refs/heads/$cur"
 git -C "$dir" branch --set-upstream-to="origin/$cur" "$cur" >/dev/null 2>&1 || true
 lsn_ok "pushed $cur to $fork"
 echo
