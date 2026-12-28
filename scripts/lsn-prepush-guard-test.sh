@@ -420,8 +420,8 @@ run_all() { # <hook file or none> <quiet 0|1>: sets pass and fail counters
 # ---- the self-check: the harness must tell a guard from no guard --------------------------------------------------------------------
 self_check() {
   local allow="$tmp/stub-allow" deny="$tmp/stub-deny" bad=0 i id ty exp
-  printf '#!/usr/bin/env bash\nexit 0\n' >"$allow"
-  printf '#!/usr/bin/env bash\necho "stub: every push refused" >&2\nexit 1\n' >"$deny"
+  printf '#!/usr/bin/env -S bash -p\nexit 0\n' >"$allow"
+  printf '#!/usr/bin/env -S bash -p\necho "stub: every push refused" >&2\nexit 1\n' >"$deny"
   chmod +x "$allow" "$deny"
   local name h
   for name in none allow deny; do
