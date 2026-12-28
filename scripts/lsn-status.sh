@@ -21,7 +21,9 @@ for a in "$@"; do
   esac
 done
 
-mapfile -t targets < <(lsn_targets "${args[@]+"${args[@]}"}")
+targets_out="$(lsn_targets "${args[@]+"${args[@]}"}")" || lsn_die "cannot read the list of repositories"
+targets=()
+[[ -z "$targets_out" ]] || mapfile -t targets <<<"$targets_out"
 
 for name in "${targets[@]}"; do
   upstream="$(lsn_registry_get "$name" upstream)"

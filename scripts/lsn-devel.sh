@@ -25,7 +25,9 @@ done
 
 dev="$LSN_DEVEL_BRANCH"
 failed=0
-mapfile -t targets < <(lsn_targets "${args[@]+"${args[@]}"}")
+targets_out="$(lsn_targets "${args[@]+"${args[@]}"}")" || lsn_die "cannot read the list of repositories"
+targets=()
+[[ -z "$targets_out" ]] || mapfile -t targets <<<"$targets_out"
 for name in "${targets[@]}"; do
   echo "== $name"
   dir="$(lsn_fork_dir "$name")"

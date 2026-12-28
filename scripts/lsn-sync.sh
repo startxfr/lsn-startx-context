@@ -34,7 +34,9 @@ while (($#)); do
   shift
 done
 
-mapfile -t targets < <(lsn_targets "${args[@]+"${args[@]}"}")
+targets_out="$(lsn_targets "${args[@]+"${args[@]}"}")" || lsn_die "cannot read the list of repositories"
+targets=()
+[[ -z "$targets_out" ]] || mapfile -t targets <<<"$targets_out"
 if [[ -n "$rebase_branch" && ${#targets[@]} -ne 1 ]]; then
   lsn_die "--rebase needs exactly one fork"
 fi

@@ -35,6 +35,9 @@ lsn_require git
 # --config-env, GIT_CONFIG or GIT_CONFIG_* of the caller. This is before every check of the script (the ancestor checks included).
 export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
 unset GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
+# GIT_CONFIG_GLOBAL, GIT_CONFIG_SYSTEM, HOME and XDG_CONFIG_HOME are not unset: they still choose the global and system files (a written
+# limit of ADR-0030). git 2.47 prints a hint about GIT_GRAFT_FILE=/dev/null on every command: it is switched off for this run.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=advice.graftFileDeprecated GIT_CONFIG_VALUE_0=false
 
 [[ $# -ge 1 && "$1" != -* ]] || { sed -n '2,24p' "$0"; exit 0; }
 name="$(lsn_normalize_name "$1")"; shift

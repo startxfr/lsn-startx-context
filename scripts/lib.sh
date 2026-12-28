@@ -66,7 +66,7 @@ lsn_is_registered() { lsn_registry_rows | awk -F'\t' -v n="$1" '$1 == n { found=
 
 # STARTX repositories without upstream: name<TAB>repo<TAB>branch<TAB>direct-devel
 lsn_own_rows() {
-  [[ -f "$LSN_OWN_REGISTRY" ]] || return 0
+  [[ -f "$LSN_OWN_REGISTRY" ]] || lsn_die "registry not found: $LSN_OWN_REGISTRY"      # a missing registry is an error, never an empty list (ADR-0030)
   awk -F'\t' '!/^[[:space:]]*#/ && NF >= 4 { print $1 "\t" $2 "\t" $3 "\t" $4 }' "$LSN_OWN_REGISTRY"
 }
 lsn_own_names() { lsn_own_rows | cut -f1; }
@@ -112,11 +112,15 @@ lsn_require_clone() {
 }
 
 # Resolve the list of repositories to act on: explicit names, or every registered
-# fork followed by every STARTX repository without upstream.
+# fork followed by every STARTX repository without upstream. A registry that cannot be read, or that has no row at all, is an error
+# (status 1): a list without the STARTX repositories would let a check or an install skip them without a word.
 lsn_targets() {
   if (($# == 0)); then
-    lsn_registry_names || return 1
-    lsn_own_names || return 1
+    local forks own
+    forks="$(lsn_registry_names)" || return 1
+    own="$(lsn_own_names)" || return 1
+    [[ -n "$forks" && -n "$own" ]] || { lsn_warn "the registry of forks or of STARTX repositories has no row"; return 1; }
+    printf '%s\n%s\n' "$forks" "$own"
   else
     local n; for n in "$@"; do lsn_normalize_name "$n"; echo; done
   fi
